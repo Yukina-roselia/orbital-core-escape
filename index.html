@@ -91,7 +91,8 @@ body.playing{cursor:none}
 @media(max-aspect-ratio:6/5){#art{object-position:70% 44%}.shade{background:linear-gradient(0deg,#010c16 0%,#091824ac 44%,#0b162230 81%)}.cover{top:auto;bottom:16%;transform:none}h1{font-size:13vw}.specs{margin:3vh 0 4vh}.actions{--h:54px}.primary{width:44vw;padding:0 1em}.ghost{padding:0 1em}}
 @media(max-width:580px){.brand{font-size:15px}nav button{font-size:12px}.specs{font-size:12px}.specs span+span{margin-left:.85em;padding-left:.85em}.cover{left:var(--edge)}.sub{font-size:16px}.primary{font-size:18px}.ghost{font-size:13px}footer{gap:.7em}#bindings{grid-template-columns:1fr}dialog,article{padding:25px}}
 @media(max-height:550px){:root{--pad:16px}.specs{margin:15px 0 20px}.cover{transform:translateY(-45%);top:50%;bottom:auto}.actions{--h:43px}h1{font-size:11vh}article{padding:15px}h2{font-size:30px}.brand{font-size:15px}}
-@media(max-height:720px){dialog{padding:22px 30px}dialog h2{margin-bottom:10px}label{min-height:49px}#bindings{margin:12px 0}#bindings>div{min-height:38px}#reset{margin-top:16px}}
+@media(max-height:820px){#bindings{margin:12px 0}#bindings>div{min-height:38px}}
+@media(max-height:720px){dialog{padding:22px 30px}dialog h2{margin-bottom:10px}label{min-height:49px}#reset{margin-top:16px}}
 @media(prefers-reduced-motion:reduce){#motes{display:none}}
 
 /* The two modes share the launch screen. Keep the guide secondary. */
@@ -287,7 +288,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer><span><b class="status"></b>系统就绪</span><i></i><span class="mono">VER. 0.8.1</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer><span><b class="status"></b>系统就绪</span><i></i><span class="mono">VER. 0.8.2</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -846,6 +847,34 @@ function createLayout(){
     return h;
   }
   const barriers=solids.concat(lab.solids,east.solids);
+  // A lean offsets the eyes only. Sweep against the same walls, window
+  // panes, rails and props on both clients, leaving room for the near plane.
+  function leanView(x,y,z,angle,low,flat,lean,viewHeight){
+    // Head bob is visual only and must not change clearance along an edge.
+    const eye=y+1.65-.56*low-.64*flat,side=Math.sign(lean);
+    const reach=.46-.06*low-.16*flat,dx=side*Math.cos(angle),dz=side*Math.sin(angle);
+    let dist=Math.abs(lean)*reach;
+    const pad=.155,ix=1/(dx||1e-9),iz=1/(dz||1e-9);
+    for(const b of barriers){
+      if(b.base>eye+.11||b.h<eye-.20||x<b.x1-dist-pad||x>b.x2+dist+pad||
+         z<b.z1-dist-pad||z>b.z2+dist+pad)continue;
+      const near=Math.max(0,((dx>=0?b.x1-pad:b.x2+pad)-x)*ix,((dz>=0?b.z1-pad:b.z2+pad)-z)*iz);
+      if(near>=dist)continue;
+      const far=Math.min(((dx>=0?b.x2+pad:b.x1-pad)-x)*ix,((dz>=0?b.z2+pad:b.z1-pad)-z)*iz);
+      if(near<=far)dist=near;
+    }
+    lean=side*dist/reach;
+    return {x:x+dist*dx,y,z:z+dist*dz,angle,lean,eye:(viewHeight??eye)-.42*dist*dist};
+  }
+  // Feet stay put. Follow the torso and head instead of leaving an invisible
+  // target in the upright position. Preserve the original bounds when upright.
+  function playerParts(x,y,z,height,radius,view,visit){
+    if(!view?.lean){visit(x,z,y,height,radius);return}
+    const dx=view.x-x,dz=view.z-z;
+    visit(x,z,y,height*.42,radius);
+    visit(x+dx*.48,z+dz*.48,y+height*.42,height*.33,radius);
+    visit(view.x,view.z,y+height*.75,height*.25,radius);
+  }
   function trace(x,y,z,dx,dy,dz,range){
     let dist=range;
     if(dy<0){
@@ -867,7 +896,7 @@ function createLayout(){
     }
     return dist;
   }
-  return {east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,can,walkable,ground,overhead,floorY,trace,spawns,spawn,supply,ceiling,hall,landing,office,suite};
+  return {east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,can,walkable,ground,overhead,floorY,leanView,playerParts,trace,spawns,spawn,supply,ceiling,hall,landing,office,suite};
 }
 
 // East approach, orange gallery and the lower test hall. No stacked paths
@@ -2583,15 +2612,18 @@ function buildStation(scene,L){
       const recoil=hit*live, stagger=sin(dead*PI), jolt=flash*live;
       const flat=kit?T.MathUtils.clamp(state.flat||0,0,1)*live:0;
       const low=kit?T.MathUtils.clamp(state.low||0,0,1)*live*(1-flat):0;
+      // The avatar faces local +Z, so the player's right is local -X.
+      const lean=(state.lean||0)*live,shift=lean*(.072-.05*flat);
+      const bendAngle=lean*(.56-.09*low-.26*flat);
       const pitch=flat*1.32;
       const height=mix(.903+.006*breath-.039*aim-.034*m+.028*bounce-.043*recoil,.171,flat)-.381*low;
-      pelvis.position.set(.026*step,mix(height,.166,drop)-.13*stagger, -.48*falling-.182*low-.34*flat);
+      pelvis.position.set(.026*step-shift,mix(height,.166,drop)-.13*stagger, -.48*falling-.182*low-.34*flat);
       pelvis.rotation.set(pitch-1.54*falling,.071*step+.12*falling,-.036*step+.058*falling);
       chest.rotation.set(mix(.035+.084*aim+.097*m+.008*breath-.26*recoil-.03*jolt-.22*stagger,-.19,flat)+.386*low,
-        -.128*step+.1*recoil-.084*falling,.039*step-.14*recoil+.01*falling);
+        -.128*step+.1*recoil-.084*falling,.039*step-.14*recoil+.01*falling+bendAngle);
       head.position.set(-.032*aim,.718,.022+.035*aim+.012*m);
       head.rotation.set(-pitch-chest.rotation.x*.82-.033*aim+.046*breath-.138*recoil-.044*falling,
-        -chest.rotation.y*.84+.21*sin(time*.87+seed)*(1-aim)*live+.46*falling,.093*aim+.046*recoil);
+        -chest.rotation.y*.84+.21*sin(time*.87+seed)*(1-aim)*live+.46*falling,.093*aim+.046*recoil-.68*bendAngle);
       tool.position.set(-.115+.033*aim-.24*falling,.314+.075*aim+.009*breath-.235*falling,
         .225+.026*aim-.03*jolt-.209*falling);
       tool.rotation.set(.39-.521*aim-.11*jolt-.09*recoil+.035*step+1.01*falling,
@@ -2613,7 +2645,7 @@ function buildStation(scene,L){
         reach(up,fore,end,.278,.252);
         thigh.position.set(s*.103,-.013,0);
         const lift=Math.max(0,s*cos(phase))*m;
-        foot.position.set(s*(.155+.052*aim+.148*falling),
+        foot.position.set(s*(.155+.052*aim+.148*falling)+shift,
           mix(.09-height,-.786,falling)+.115*lift,
           .032+s*(.07*live+.08*aim+.237*step)-.056*falling+(.144-s*.042)*low);
         if(flat){
@@ -7216,7 +7248,7 @@ function createMatch(L,name,invitation,events){
  let phase='lobby',round=0,deadline=0,scores=[0,0],winner=null,reason='',closed=false;
  let started=false,joined=isHost,seen=clock(),tick=0,lastSnap=-1,out=0,life=-1;
  let effectSeq=0,lastEffect=0;
- let lastInput='',lastMove=0,lastPulse=0,relayAt=0,lastLobby='',frameAt=0;
+ let lastInput='',lastLean=0,lastMove=0,lastPulse=0,relayAt=0,lastLobby='',frameAt=0;
  const spawns=[
    [[32.86,4.23,-4.2,-.17],[35.76,5.32,-4.2,-.54],[38.63,4.48,-4.2,-.96],[41.37,4.6,-4.2,-1.12]],
    [[-42.55,-42.2,-10.6,Math.PI],[-46.47,-41.53,-10.6,-2.85],[-38.13,-42.37,-10.6,Math.PI],[-44.66,-43.53,-10.6,2.73]]
@@ -7230,7 +7262,7 @@ function createMatch(L,name,invitation,events){
    const spots=spawns[b.team],occupied=Array.from(roster.values()).filter(q=>q!==b&&q.hp>0&&q.pos);
    const free=spots.find(([x,z])=>occupied.every(q=>Math.hypot(q.pos[0]-x,q.pos[2]-z)>1.15));
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
-   b.pos=[s.x,s.y,s.z,s.angle,0,0,0];
+   b.pos=[s.x,s.y,s.z,s.angle,0,0,0];b.peek=null;
    b.life++;b.hp=100;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
  }
  // Match test hook
@@ -7241,7 +7273,7 @@ function createMatch(L,name,invitation,events){
    if(!force&&now-frameAt<(running?.049:1.7))return;
    frameAt=now;
    const players=Array.from(roster.values(),b=>({
-     id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,
+     id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,lean:b.peek?.lean||0,
      spawnIn:b.hp?0:Math.max(.01,b.spawn-now),shield:Math.max(0,b.shield-now)
    }));
    const m={kind:'state',seq:++tick,round,phase,goal,scores:scores.slice(),winner,reason,
@@ -7260,6 +7292,7 @@ function createMatch(L,name,invitation,events){
    if(!m.players.every(b=>b&&typeof b.id==='string'&&typeof b.name==='string'&&b.name.length<=12&&
       [b.hp,b.life,b.kills,b.deaths,b.spawnIn,b.shield].every(n=>Number.isFinite(n)&&n>=0)&&
       (b.team===0||b.team===1)&&
+      (b.lean===undefined||Number.isFinite(b.lean)&&Math.abs(b.lean)<=1)&&
       (m.phase==='lobby'||Array.isArray(b.pos)&&b.pos.length===7&&b.pos.every(Number.isFinite))))return;
    const me=m.players.find(b=>b.id===id);
    if(!me){if(joined)events.error('已离开房间，请重新加入');return}
@@ -7312,7 +7345,8 @@ function createMatch(L,name,invitation,events){
       !Number.isSafeInteger(m.seq)||m.seq<=b.latest)return;
    const v=m.pos;
    if(!Array.isArray(v)||v.length!==7||!v.every(Number.isFinite))return;
-   const [x,y,z,angle,low,flat,move]=v,now=clock();
+   const [x,y,z,angle,low,flat,move]=v,now=clock(),lean=m.lean??0;
+   if(!Number.isFinite(lean)||Math.abs(lean)>1)return;
    if(Math.abs(angle)>1e6||Math.min(low,flat,move)<0||Math.max(low,flat,move)>1.001)return;
    // Keep a high-water mark even for a dropped sample. A later arrival
    // cannot replace a fresher position just because that sample was invalid.
@@ -7336,6 +7370,9 @@ function createMatch(L,name,invitation,events){
      b.sent=sent;
    }
    b.pos=v;b.seq=m.seq;b.last=now;
+   // Keep the seven movement fields compatible with earlier rooms. Peeking
+   // never consumes movement credit or changes the player's floor.
+   b.peek=lean?L.leanView(x,y,z,angle,low,flat,lean):null;
    if(m.dir)fire(b,m,now);
  }
  function fire(b,m,now){
@@ -7343,21 +7380,25 @@ function createMatch(L,name,invitation,events){
      Math.abs(Math.hypot(...m.dir)-1)>.01)return;
    const slot=m.slot===1?1:0;
    b.fireAt=now+(slot?.093:.081);b.shield=0;
-   const [x,y,z,,low,flat]=b.pos,eye=y+1.65-.56*low-.64*flat,[dx,dy,dz]=m.dir;
+   const [px,y,pz,,low,flat]=b.pos,[dx,dy,dz]=m.dir;
+   const {x,eye,z}=b.peek||{x:px,eye:y+1.65-.56*low-.64*flat,z:pz};
    let dist=L.trace(x,eye,z,dx,dy,dz,82),victim;
    // Vertical capsules shrink with the same crouch and prone blend as the camera.
    for(const q of roster.values()){
      if(!q.hp||q.team===b.team||q.shield>now)continue;
-     const [u,h,w,,c,f]=q.pos,top=h+1.86-.56*c-.64*f;
-     const sx=u-x,sz=w-z,den=dx*dx+dz*dz;
-     const t=(sx*dx+sz*dz)/(den||1e-9);
-     const gap=.37**2-(sx-dx*t)**2-(sz-dz*t)**2;
-     if(gap<0)continue;
-     const half=Math.sqrt(gap/(den||1e-9));
-     if(!dy&&(eye>top||eye<h))continue;
-     const near=Math.max(0,t-half,dy?((dy>0?h:top)-eye)/dy:-Infinity);
-     const far=Math.min(t+half,dy?((dy>0?top:h)-eye)/dy:Infinity);
-     if(near<=far&&near<dist){dist=near;victim=q}
+     const [u,h,w,,c,f]=q.pos;
+     const height=q.peek?q.peek.eye-h+.21:1.86-.56*c-.64*f;
+     L.playerParts(u,h,w,height,.37,q.peek,(cx,cz,base,size,radius)=>{
+       const top=base+size,sx=cx-x,sz=cz-z,den=dx*dx+dz*dz;
+       const t=(sx*dx+sz*dz)/(den||1e-9);
+       const gap=radius*radius-(sx-dx*t)**2-(sz-dz*t)**2;
+       if(gap<0)return;
+       const half=Math.sqrt(gap/(den||1e-9));
+       if(!dy&&(eye>top||eye<base))return;
+       const near=Math.max(0,t-half,dy?((dy>0?base:top)-eye)/dy:-Infinity);
+       const far=Math.min(t+half,dy?((dy>0?top:base)-eye)/dy:Infinity);
+       if(near<=far&&near<dist){dist=near;victim=q}
+     });
    }
    if(victim){
      victim.hp=Math.max(0,victim.hp-(slot?33:56));
@@ -7371,14 +7412,17 @@ function createMatch(L,name,invitation,events){
    if(scores[b.team]>=goal)finish('达到目标分数');
    else if(victim)publish(true);
  }
- function input(pos,dir,slot){
+ function input(pos,dir,slot,lean=0){
    if(closed||phase!=='play'||life<0)return;
    const now=clock(),direct=isHost||net.direct('host');
-   if(!dir&&now-lastMove<(direct?.032:.094))return;
+   // Deliver the release even when pausing stops the frame loop.
+   lean=Math.round(lean*1000)/1000;
+   const release=lastLean!==0&&lean===0;
+   if(!dir&&!release&&now-lastMove<(direct?.032:.094))return;
    const raw=JSON.stringify(pos);
-   if(!dir&&lastInput===raw&&now-lastMove<.85)return;
-   lastInput=raw;lastMove=now;
-   const m={kind:'pose',round,seq:++out,life,pos,dir,slot,at:Math.round(now*1000),transient:!dir};
+   if(!dir&&lastLean===lean&&lastInput===raw&&now-lastMove<.85)return;
+   lastInput=raw;lastMove=now;lastLean=lean;
+   const m={kind:'pose',round,seq:++out,life,pos,dir,slot,lean,at:Math.round(now*1000),transient:!dir&&!release};
    if(isHost)accept(roster.get(id),m);
    else net.send('host',m);
  }
@@ -7519,7 +7563,7 @@ function bindings(){
  const rows=[
    ['移动','W A S D'],['转动视角','鼠标'],['开火','左键'],[settings.aimMode?'点击切换开镜':'按住开镜','右键'],
    ['单点 / 全自动','C'],['换弹','R'],['主装备','1'],['备用装备','2'],
-   ['奔跑','Shift'],['按住蹲下','Ctrl'],['趴下 / 起身','Z'],['跳跃','Space'],[a?.pvp?'地图与战绩':'平面图','Tab'],[a?.pvp?'对战菜单':'暂停','Esc'],['备用视角','← ↑ ↓ →']
+   ['奔跑','Shift'],['按住蹲下','Ctrl'],['趴下 / 起身','Z'],['跳跃','Space'],['左探头 / 右探头（按住）','Q E'],[a?.pvp?'地图与战绩':'平面图','Tab'],[a?.pvp?'对战菜单':'暂停','Esc'],['备用视角','← ↑ ↓ →']
  ];
  for(const [action,combo] of rows){
    const el=document.createElement('div');el.textContent=action;const k=document.createElement('span');
@@ -7638,6 +7682,7 @@ function initRound(){
 function stopFire(){fireHeld=false;queued=0}
 function resetInput(){
  keys.clear();stopFire();mouseAim=false;
+ if(p)p.peek=null;
  if(a)a.bigMap=false;
 }
 function tip(s,t=2){a.tipText=s;a.tip=t}
@@ -7669,6 +7714,7 @@ function pause(){
  if(mode!=='playing')return;
  pauseAt=performance.now();
  if(a.pvp){
+   if(a.hp>0)match.input(playerPose());
    roomLabels(true);
    $('objective').textContent='对局仍在进行　·　'+(a.pvp.team?'蓝队':'橙队')+'　·　'+a.pvp.scores.join(' : ');
  }else $('objective').textContent=L.zones[a.zone].name+'　·　'+hud.clock(a.t)+'　·　'+('已清除 '+a.kills+' / '+a.bots.length+' 名守卫');
@@ -7726,6 +7772,9 @@ window.addEventListener('pagehide',()=>{if(match)leaveRoom()});
 function playerPose(){
  return [p.x,p.y,p.z,p.angle,p.low,p.flat,a.move].map(v=>Math.round(v*1000)/1000);
 }
+function sendPose(dir,slot){
+ match.input(playerPose(),dir,slot,p.peek?.lean);
+}
 function setPosition([x,y,z]){
  Object.assign(p,{x,y,z,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
  a.zone=L.zoneAt(x,z,y);
@@ -7760,7 +7809,7 @@ function syncRoom(state,me){
    const now=performance.now()/1000;
    if(!b||b.life!==q.life){
      b={id:q.id,name:q.name,team:q.team,life:q.life,x,y,z,angle:Math.PI-yaw,
-       dead:0,alert:1,phase:0,flash:0,hit:0,stamp:now,interval:.055,blend:0};
+       dead:0,alert:1,phase:0,flash:0,hit:0,lean:0,stamp:now,interval:.055,blend:0};
    }else if(x!==b.goal[0]||y!==b.goal[1]||z!==b.goal[2]){
      // Keep a short, adaptive interpolation window. A repeated snapshot
      // must not restart the blend or move the avatar past its target.
@@ -7769,7 +7818,7 @@ function syncRoom(state,me){
      b.blend=gap>.36?.11:b.interval;
      b.stamp=now;
    }
-   Object.assign(b,{actor:cache[index],goal:q.pos,hp:q.hp,low,flat,move,shield:q.shield});
+   Object.assign(b,{actor:cache[index],goal:q.pos,hp:q.hp,low,flat,move,leanGoal:q.lean||0,shield:q.shield});
    next.push(b);
  }
  for(let i=0;i<2;i++)for(let j=used[i];j<avatars[i].length;j++)avatars[i][j].root.visible=false;
@@ -7791,6 +7840,7 @@ function animatePeers(dt){
    b.x+=(x-b.x)*u;b.y+=(y-b.y)*u;b.z+=(z-b.z)*u;
    b.blend=Math.max(0,b.blend-dt);
    b.angle+=ease(0,Math.atan2(sin(turn),cos(turn)),24,dt);
+   b.lean=ease(b.lean,b.hp?b.leanGoal:0,25,dt);
    b.phase+=dt*b.move*10;
    b.hit=Math.max(0,b.hit-5*dt);b.flash=Math.max(0,b.flash-11*dt);
    if(!b.hp)b.dead=Math.min(1,b.dead+dt*1.27);
@@ -7952,13 +8002,13 @@ function shoot(){
  if(!gun.mag){stopFire();if(gun.stock)autoLoad=.44}
  const u=rand()*TAU,r=Math.sqrt(rand())*a.spread;
  const dir=direction();dir.x+=r*cos(u)*cos(p.angle);dir.z+=r*cos(u)*sin(p.angle);dir.y+=r*sin(u);dir.normalize();
- const x=p.x,y=p.eye,z=p.z;
+ const {x,eye:y,z}=p.peek||p;
  const dist=L.trace(x,y,z,dir.x,dir.y,dir.z,82);
  trail(x,y,z,dir,dist,true,a.slot?33:56);
  impulse();
  a.shock=Math.min(.016,a.shock+.008);a.sprint=0;
  vm.fire();audio.play(a.slot?'side':'fire');
- if(a.pvp)match.input(playerPose(),dir.toArray(),a.slot);
+ if(a.pvp)sendPose(dir.toArray(),a.slot);
 }
 function hitGuard(b,damage,critical){
  b.hp-=damage*(critical?2.55:1);b.hit=1;b.next=0;b.seen=4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
@@ -8000,7 +8050,9 @@ function updateFx(dt){
      };
      if(!a.pvp&&f.own){
        for(let b of a.bots)if(b.hp>0)test(b,b.x,b.z,b.y+.02,1.86,.398);
-     }else if(!a.pvp)test(p,p.x,p.z,p.y,p.eye-p.y+.17,.34);
+     }else if(!a.pvp){
+       L.playerParts(p.x,p.y,p.z,(p.peek||p).eye-p.y+.17,.34,p.peek,(...args)=>test(p,...args));
+     }
      const x=f.x+d.x*end,y=f.y+d.y*end,z=f.z+d.z*end;
      f.traveled=end;f.ttl-=dt;
      if(m)m.position.set(x,y,z);
@@ -8029,7 +8081,8 @@ function patrol(b){
 }
 function guardAI(b,dt){
  if(b.hp<=0){b.dead=Math.min(1,b.dead+dt*1.27);b.hit=Math.max(0,b.hit-dt*5);return}
- const dx=p.x-b.x,dz=p.z-b.z,dy=p.eye-.195-b.y-1.37,d=hypot(dx,dz)||.01,D=hypot(d,dy);
+ const v=p.peek||p;
+ const dx=v.x-b.x,dz=v.z-b.z,dy=v.eye-.195-b.y-1.37,d=hypot(dx,dz)||.01,D=hypot(d,dy);
  const range=[18.5,21.2,23.5][b.type],ang=Math.atan2(dx,dz);
  const focused=cos(b.angle-ang)>-.36||d<8||b.seen>0||a.cooldown>0||a.sprint>.55;
  const sees=d<range&&focused&&L.trace(b.x,b.y+1.37,b.z,dx/D,dy/D,dz/D,D)>=D-.02;
@@ -8049,8 +8102,8 @@ function guardAI(b,dt){
        for(let i of [-1,1]){
          const x=b.x+i*dz*2.6/d,z=b.z-i*dx*2.6/d;
          if(!clearPath(b,x,z))continue;
-         let q=hypot(x-p.x,dy,z-p.z);
-         if(L.trace(x,L.floorY(x,z,b.y)+1.37,z,(p.x-x)/q,dy/q,(p.z-z)/q,q)<q-.1)b.side=i*1.31;
+         let q=hypot(x-v.x,dy,z-v.z);
+         if(L.trace(x,L.floorY(x,z,b.y)+1.37,z,(v.x-x)/q,dy/q,(v.z-z)/q,q)<q-.1)b.side=i*1.31;
        }
      }
    }
@@ -8095,6 +8148,15 @@ function guardAI(b,dt){
  b.y=L.floorY(b.x,b.z,b.y);
  const moved=hypot(b.x-bx,b.z-bz);
  b.phase+=moved*5.05;b.move=ease(b.move,clamp(moved/dt*.86),11,dt);b.alert=ease(b.alert,b.seen>0?1:0,8,dt);
+}
+function updateLean(dt){
+ const target=a.bigMap||a.complete?0:down('KeyE')-down('KeyQ');
+ if(!target&&!p.peek)return;
+ let lean=ease(p.peek?.lean||0,target,19,dt);
+ if(Math.abs(lean-target)<.005)lean=target;
+ if(!lean){p.peek=null;return}
+ // Never feed the offset back into movement, footsteps or floor selection.
+ p.peek=L.leanView(p.x,p.y,p.z,p.angle,p.low,p.flat,lean,p.eye);
 }
 function movePlayer(dt){
  const turn=(down('ArrowRight')-down('ArrowLeft'))*1.9*dt;
@@ -8160,6 +8222,7 @@ function step(dt){
  a.swayX*=Math.exp(-dt*9);a.swayY*=Math.exp(-dt*9);
  a.spread=(.009+.012*a.move+.012*a.sprint+.004*a.slot+a.shock)*(1-a.ads)*(.99-p.low*.37);
  movePlayer(dt);if(mode!=='playing')return;
+ updateLean(dt);
  if(!a.cooldown&&(queued>0||(fireHeld&&gun.auto)))shoot();
  queued=Math.max(0,queued-dt);
  if(!a.pvp)for(let b of a.bots)guardAI(b,dt);
@@ -8167,32 +8230,34 @@ function step(dt){
 }
 const actorsInView=new T.Frustum(),viewProjection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2.1);
 function render(dt){
- if(p.x< -14.76){
-   portal.normal.set(p.z+9.96,0,-14.76-p.x).normalize();
+ const v=p.peek||p,lean=v.lean||0;
+ if(v.x< -14.76){
+   portal.normal.set(v.z+9.96,0,-14.76-v.x).normalize();
    portal.constant=14.76*portal.normal.x+9.96*portal.normal.z;
  }else{portal.normal.set(0,0,1);portal.constant=500}
- camera.position.set(p.x,p.eye,p.z);
- camera.rotation.set(lookPitch(),-lookYaw(),0,'YXZ');
+ camera.position.set(v.x,v.eye,v.z);
+ camera.rotation.set(lookPitch(),-lookYaw(),-.155*lean,'YXZ');
  const hfov=horizontalFov(settings.fov*(1-.304*a.ads),camera.aspect);
  camera.fov=360/Math.PI*Math.atan(Math.tan(hfov/2)/camera.aspect);camera.updateProjectionMatrix();
- camera.layers.mask=p.x>=28?1:west.visibleLayers(camera,p);
+ camera.layers.mask=v.x>=28?1:west.visibleLayers(camera,v);
  camera.updateMatrixWorld();
  actorsInView.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  for(let b of a.bots){
    b.actor.root.position.set(b.x,b.y,b.z);b.actor.root.rotation.y=b.angle;
-   b.actor.root.visible=b.x>=19.7?p.x> -19:L.inLab(b.x,b.z)
-     ? (p.x< -14&&p.z< -12||p.x<=-23)
-     : (camera.layers.mask&2)!==0||b.x< -11.7&&p.x> -23;
+   b.actor.root.visible=b.x>=19.7?v.x> -19:L.inLab(b.x,b.z)
+     ? (v.x< -14&&v.z< -12||v.x<=-23)
+     : (camera.layers.mask&2)!==0||b.x< -11.7&&v.x> -23;
    if(!b.actor.root.visible)continue;
    bounds.center.set(b.x,b.y+.85,b.z);
    if(!actorsInView.intersectsSphere(bounds)){b.actor.root.visible=false;continue}
-   b.actor.update(dt,{time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,shield:b.shield});
+   b.actor.update(dt,{time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield});
  }
  station.animate(a.t);
+ vm.camera.rotation.z=.10*lean;
  vm.update(dt,{time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swap:a.swap,skin:settings.skin});
  renderer.clear();renderer.render(scene,camera);
- if(p.x<24)west.render(camera,p);
- east.render(camera,p);
+ if(v.x<24)west.render(camera,v);
+ east.render(camera,v);
  renderer.clearDepth();renderer.render(vm.scene,vm.camera);
  hud.draw(a);
 }
@@ -8209,7 +8274,7 @@ function frame(now){
    let d=Math.min(remaining,1/90);step(d);remaining-=d;
  }
  if(mode!=='playing')return;
- if(a.pvp&&a.hp>0)match.input(playerPose());
+ if(a.pvp&&a.hp>0)sendPose();
  render(dt);if(mode==='playing')schedule();
 }
 window.addEventListener('load',()=>{document.fonts.ready.then(()=>setTimeout(makeScene,240))},{once:true});
