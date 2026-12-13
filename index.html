@@ -288,7 +288,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer><span><b class="status"></b>系统就绪</span><i></i><span class="mono">VER. 0.9.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer><span><b class="status"></b>系统就绪</span><i></i><span class="mono">VER. 0.9.1</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -599,11 +599,12 @@ function createLabFloor(){
  }
  // The closest surface with a slight downward bias stays attached during
  // jumps. Upper and lower flights are separated by at least five metres.
+ const floorsAt=indexFootprints(floors,0),blocksAt=indexFootprints(blocks),roofsAt=indexFootprints(roofs,0);
  function surface(x,z,y){
    if(x>=-45.63&&x<=-43.63&&z>=-28&&z<=-24.35)
      return -5.6-Math.max(0,z+27.85)*1.74/3.5;
    let best,dist=Infinity;
-   for(const f of floors){
+   for(const f of floorsAt(x,z)){
      if(x<f.l||x>f.r||z<f.n||z>f.s)continue;
      const h=f.h+f.slope*(z-f.n),diff=Math.abs(h-y+.35);
      if(diff<dist){dist=diff;best=h}
@@ -611,22 +612,22 @@ function createLabFloor(){
    return best;
  }
  function floor(x,z,y=0){return surface(x,z,y)??y}
- function can(x,z,y=0,r=.36){
+ function can(x,z,y=0,r=.36,hit){
    const h=surface(x,z,y);
    if(h===undefined||h>y+.185||h<y-2.75)return false;
    if(h< -7.3&&z>=-24.86-r&&z<=-10+r&&x>=-25.21-r&&x<=-23)return false;
-   for(const b of blocks){
+   for(const b of blocksAt(x,z,r)){
      if(b.h<=h+.12||b.base>=Math.max(h,y)+1.81)continue;
      if(x<=b.x1-r||x>=b.x2+r||z<=b.z1-r||z>=b.z2+r)continue;
      const dx=Math.max(0,b.x1-x,x-b.x2),dz=Math.max(0,b.z1-z,z-b.z2);
-     if(dx*dx+dz*dz<r*r||r===0)return false;
+     if(dx*dx+dz*dz<r*r||r===0){if(hit)hit.block=b;return false}
    }
    return true;
  }
  function overhead(x,z,y=0){
    const h=floor(x,z,y);
    let top=7.6;
-   for(const b of roofs){
+   for(const b of roofsAt(x,z)){
      if(b.base< h+1.8||b.base>=top||x<b.x1||x>b.x2||z<b.z1||z>b.z2)continue;
      top=b.base;
    }
@@ -639,6 +640,21 @@ function createLabFloor(){
 </script>
 <script>
 'use strict';
+// Static broad phase for repeated foot, clearance and wall queries. Keep input
+// order within each cell, including overlapping decks in the same stairwell.
+function indexFootprints(items,pad=.5,cellSize=3){
+  const cells=new Map(),empty=[];
+  const cell=v=>Math.floor(v/cellSize);
+  for(const b of items){
+    const r=cell((b.x2??b.r)+pad),s=cell((b.z2??b.s)+pad);
+    for(let x=cell((b.x1??b.l)-pad);x<=r;x++)for(let z=cell((b.z1??b.n)-pad);z<=s;z++){
+      const id=x*128+z;
+      if(!cells.has(id))cells.set(id,[]);
+      cells.get(id).push(b);
+    }
+  }
+  return (x,z,r=0)=>r>pad?items:cells.get(cell(x)*128+cell(z))||empty;
+}
 function createLayout(){
   // North is -Z. The two links are aligned to the supplied overhead plan.
   const zones=[{x:0,z:0,w:24,d:32,name:'总裁室',en:'EXECUTIVE',tone:'#ff8a39'}];
@@ -825,26 +841,67 @@ function createLayout(){
     return landing+.6*Math.min(1,Math.max(0,(z-4.98)/1.6));
   }
   const blocks=solids.filter(b=>b.kind!=='deck'&&b.kind!=='step');
-  function can(x,z,y,r=.36){
-    const k=extra.section(x,z,y);if(k)return extra.can(k,x,z,y,r);
-    if(inLab(x,z))return lab.can(x,z,y,r);
-    if(x>=19.34&&!east.can(x,z,y,r))return false;
+  const blocksAt=indexFootprints(blocks),propsAt=indexFootprints(props);
+  function can(x,z,y,r=.36,hit){
+    const k=extra.section(x,z,y);if(k)return extra.can(k,x,z,y,r,hit);
+    if(inLab(x,z))return lab.can(x,z,y,r,hit);
+    if(x>=19.34&&!east.can(x,z,y,r,hit))return false;
     // Keep touching footprints connected at the shared edge of the west passage.
     if(x<19.7&&!footprint.some(b=>Math.abs(x-b.x)<=b.w/2+1e-6&&Math.abs(z-b.z)<=b.d/2+1e-6))return false;
     if(floorY(x,z)>y+.185)return false;
-    for(const b of blocks){
+    for(const b of blocksAt(x,z,r)){
       if(b.base>y+1.81||b.h<=y+.15)continue;
       if(x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)continue;
-      if(overlap(b,x,z,r))return false;
+      if(overlap(b,x,z,r)){if(hit)hit.block=b;return false}
     }
     return true;
+  }
+  // Each physics step is shorter than a quarter of the body radius.
+  // Resolve the attempted motion as one vector, so a grazing hit on a
+  // rounded corner retains its tangent even with only W held down.
+  const hit={block:null};
+  function travel(p,dx,dz,bots){
+    if(!dx&&!dz)return;
+    const ox=p.x,oz=p.z,limit=dx*dx+dz*dz;
+    function clear(x,z){
+      hit.block=null;
+      if(!can(x,z,p.y,.36,hit))return false;
+      for(const b of bots){
+        if(b.hp<=0||Math.abs(p.y-b.y)>=1.75)continue;
+        const d=(x-b.x)**2+(z-b.z)**2;
+        if(d<=.64**2&&d<=(ox-b.x)**2+(oz-b.z)**2)return false;
+      }
+      return true;
+    }
+    let x=ox+dx,z=oz+dz;
+    for(let i=0;i<3;i++){
+      if(clear(x,z)){p.x=x;p.z=z;return}
+      const b=hit.block;
+      if(!b)break;
+      const nx=x-Math.max(b.x1,Math.min(b.x2,x)),nz=z-Math.max(b.z1,Math.min(b.z2,z));
+      const dist=Math.sqrt(nx*nx+nz*nz);
+      if(dist<.00001)break;
+      const push=(.36001-dist)/dist;
+      x+=nx*push;z+=nz*push;
+      // A second contact must never push us backwards or add speed.
+      if((x-ox)*dx+(z-oz)*dz<=0)break;
+      const length2=(x-ox)**2+(z-oz)**2;
+      if(length2>limit){
+        const ratio=Math.sqrt(limit/length2);
+        x=ox+(x-ox)*ratio;z=oz+(z-oz)*ratio;
+      }
+    }
+    // No surface normal at a missing floor, another player or a height
+    // limit. Allow the unobstructed axis only, still checking the full body.
+    if(dx&&clear(ox+dx,oz)){p.x=ox+dx;return}
+    if(dz&&clear(ox,oz+dz))p.z=oz+dz;
   }
   function walkable(x,z,r=.36,y=0){return can(x,z,floorY(x,z,y),r)}
   function ground(x,z,r=.36,y=0){
     const k=extra.section(x,z,y);if(k)return extra.support(k,x,z,y);
     if(inLab(x,z))return lab.floor(x,z,y);
     let h=floorY(x,z);
-    for(const b of props)if(b.h>h&&overlap(b,x,z,r))h=b.h;
+    for(const b of propsAt(x,z,r))if(b.h>h&&overlap(b,x,z,r))h=b.h;
     return h;
   }
   function overhead(x,z,r=.36,y=0){
@@ -852,7 +909,7 @@ function createLayout(){
     if(inLab(x,z))return lab.overhead(x,z,y);
     if(x>19.97+r)return east.overhead(x,z,r);
     let h=x>=19.7?4.1:ceiling;
-    for(const b of blocks)if(b.kind==='beam'&&b.base<h&&overlap(b,x,z,r))h=b.base;
+    for(const b of blocksAt(x,z,r))if(b.kind==='beam'&&b.base<h&&overlap(b,x,z,r))h=b.base;
     return h;
   }
   const barriers=solids.concat(lab.solids,east.solids);
@@ -919,7 +976,7 @@ function createLayout(){
     }
     return dist;
   }
-  return {extra,east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,can,walkable,ground,overhead,floorY,leanView,playerParts,trace,spawns,spawn,supply,ceiling,hall,landing,office,suite};
+  return {extra,east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,can,travel,walkable,ground,overhead,floorY,leanView,playerParts,trace,spawns,spawn,supply,ceiling,hall,landing,office,suite};
 }
 
 // East approach, orange gallery and the lower test hall. The passage
@@ -977,21 +1034,22 @@ function createEastPlan(){
     solid('step',stair.x,z,stair.width,dz,y,y-.32);
     for(const x of [29,31.7])solid('prop',x,z,.092,dz,y+1.05,-4.2);
   }
-  function can(x,z,y,r){
+  const blocksAt=indexFootprints(blocks);
+  function can(x,z,y,r,hit){
     if(x>=19.7&&!rooms.some(b=>Math.abs(x-b.x)<=b.w/2+1e-6&&Math.abs(z-b.z)<=b.d/2+1e-6))return false;
     // Never let a jump fall through the exhibit or the stair guardrails.
     const foot=floor(x,z);
     if(foot>y+.185||foot<y-2.75)return false;
-    for(const b of blocks){
+    for(const b of blocksAt(x,z,r)){
       if(b.base>y+1.81||b.h<=foot+.15||x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)continue;
       const dx=Math.max(0,b.x1-x,x-b.x2),dz=Math.max(0,b.z1-z,z-b.z2);
-      if(dx*dx+dz*dz<r*r||r===0)return false;
+      if(dx*dx+dz*dz<r*r||r===0){if(hit)hit.block=b;return false}
     }
     return true;
   }
   function overhead(x,z,r){
     let h=inside(x,z)?7.8:x>=28?5.5:4.1;
-    for(const b of blocks)if(b.kind==='beam'&&x>=b.x1-r&&x<=b.x2+r&&z>=b.z1-r&&z<=b.z2+r)h=Math.min(h,b.base);
+    for(const b of blocksAt(x,z,r))if(b.kind==='beam'&&x>=b.x1-r&&x<=b.x2+r&&z>=b.z1-r&&z<=b.z2+r)h=Math.min(h,b.base);
     return h;
   }
   return {rooms,solids,inside,stair,can,floor,overhead};
@@ -1266,9 +1324,20 @@ function createExpansion(zones){
  prop(34.05,12.95,1.63,2.28,H,1.74);prop(42.16,10.81,1.37,2.18,H,1.96);
 
 
+ // These two door frames are modelled on the blue room side. Start
+ // testing them within a body's radius from *either* side of the seam.
+ for(const b of pieces.blue.blocks)if(b.kind==='wall'){
+   if(b.z===-45)pieces.road.blocks.push(b);
+   if(b.z===-23)pieces.dock.blocks.push(b);
+ }
+ for(const g of Object.values(pieces)){
+   g.floorsAt=indexFootprints(g.floors,.00001);
+   g.roofsAt=indexFootprints(g.roofs,0);
+   g.blocksAt=indexFootprints(g.blocks);
+ }
  function support(k,x,z,y){
    let best=-Infinity,next=Infinity;
-   for(const f of pieces[k].floors){
+   for(const f of pieces[k].floorsAt(x,z)){
      if(x<f.l-1e-6||x>f.r+1e-6||z<f.n-1e-6||z>f.s+1e-6)continue;
      const h=f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
      if(h<=y+.185)best=Math.max(best,h);else next=Math.min(next,h);
@@ -1282,20 +1351,20 @@ function createExpansion(zones){
  function overhead(k,x,z,y){
    const h=support(k,x,z,y);
    let top=80;
-   for(const b of pieces[k].roofs){
+   for(const b of pieces[k].roofsAt(x,z)){
      if(b.base<h+1.79||b.base>=top||x<b.x1||x>b.x2||z<b.z1||z>b.z2)continue;
      top=b.base;
    }
    return top;
  }
- function can(k,x,z,y,r){
+ function can(k,x,z,y,r,hit){
    const h=support(k,x,z,y);
    if(!Number.isFinite(h)||h>y+.185||h<y-2.75)return false;
    if(y-h>.1&&y+1.81>overhead(k,x,z,y)+.01)return false;
-   for(const b of pieces[k].blocks){
+   for(const b of pieces[k].blocksAt(x,z,r)){
      if(b.base>Math.max(y,h)+1.81||b.h<=h+.1||x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)continue;
      const dx=Math.max(0,b.x1-x,x-b.x2),dz=Math.max(0,b.z1-z,z-b.z2);
-     if(dx*dx+dz*dz<r*r||r===0)return false;
+     if(dx*dx+dz*dz<r*r||r===0){if(hit)hit.block=b;return false}
    }
    return true;
  }
@@ -3858,6 +3927,14 @@ function createHUD(canvas,L){
  // The pool's mezzanine meets the local ground floor of C2. Outline both ends on the adjoining plans.
  plans[1].rooms.push({x:-38,z:-3,w:16,d:10});
  plans[2].rooms.push({x:-40,z:3.5,w:3.6,d:3});
+ // Cache the local geometry rather than copying an atlas between canvases.
+ // At any zoom the small map spans 37 m. Keep the exact clipping below for
+ // the edge of its current 8 m cell and preserve the original draw order.
+ for(const plan of plans.slice(1)){
+   const boxes=plan.rooms.map(r=>({...r,x1:r.x-r.w/2,x2:r.x+r.w/2,z1:r.z-r.d/2,z2:r.z+r.d/2}));
+   plan.roomsAt=indexFootprints(boxes,18.5,8);
+   plan.edgesAt=indexFootprints(plan.edges,18.5,8);
+ }
  function onFloor(b){
    const level=L.levelAt(b.x,b.z,b.y);
    return level===2&&L.east.inside(b.x,b.z)&&!E.section(b.x,b.z,b.y)?1:level;
@@ -3878,13 +3955,13 @@ function createHUD(canvas,L){
    g.save();g.translate(x,y);g.shadowBlur=0;
    rect(0,0,w,h,expanded?'#081623f7':shade);
    g.save();g.beginPath();g.rect(0,header,w,h-header);g.clip();
-   for(let r of plan.rooms){
+   for(let r of expanded?plan.rooms:plan.roomsAt(mx,mz)){
      const x1=X(r.x-r.w/2),z1=Z(r.z-r.d/2);
      if(!expanded&&(x1>w||z1>h||x1+r.w*k<0||z1+r.d*k<0))continue;
      rect(x1,z1,r.w*k+.3,r.d*k+.3,r.style==='ring'?'#546d7e':r.rise?'#957344':'#455c70');
    }
    for(let j=-65;j<=60;j+=5){rect(X(j),0,1,h,'#ffffff0e');rect(0,Z(j),w,1,'#ffffff0e')}
-   for(let b of plan.edges){
+   for(let b of expanded?plan.edges:plan.edgesAt(mx,mz)){
      if(b.kind==='beam'||b.kind==='deck')continue;
      if(!expanded&&(X(b.x1)>w||Z(b.z1)>h||X(b.x2)<0||Z(b.z2)<0))continue;
      if(b.kind==='step'){rect(X(b.x1),Z(b.z1),b.w*k,Math.max(.5,b.d*k*.47),'#dfb870b0');continue}
@@ -4164,7 +4241,7 @@ function campusBuilder(T,scene){
    for(const [parent,batch] of batches)for(const [m,b] of batch){
      const g=new T.BufferGeometry();
      for(const [key,a,dim] of [['position',b.p,3],['normal',b.n,3],['uv',b.uv,2],['color',b.c,3]])if(a.length)g.setAttribute(key,new T.Float32BufferAttribute(a,dim));
-     g.setIndex(b.i);const obj=new T.Mesh(g,m);
+     g.setIndex(b.i);g.computeBoundingSphere();const obj=new T.Mesh(g,m);
      obj.castShadow=!m.transparent&&!m.isMeshBasicMaterial;
      obj.receiveShadow=!m.isMeshBasicMaterial;
      obj.matrixAutoUpdate=false;parent.add(obj);
@@ -4186,7 +4263,8 @@ function campusBuilder(T,scene){
  function stamp(f,w=1024,h=256){
    let canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;f(canvas.getContext('2d'),w,h);
    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-   return new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false});
+   // Flat signs and floor decals have no back layer to composite.
+   return new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true});
  }
  function tile(c,u=1,v=1){
    const id=[c,u,v].join(':');
@@ -4415,7 +4493,7 @@ function createWestLink(T,renderer,passage){
    }
    K.layer('executive');buildExecutive(K,createBillboard(K));K.flush();
    groups.fuli.visible=false;
-   groups.lab.position.y=groups.exterior.position.y=-13.4;
+   for(const group of [groups.lab,groups.labStairs,groups.tanks,groups.exterior])group.position.y=-13.4;
    groups.executive.position.set(-2.2,-12.2,16);
  }
  surroundings();
@@ -4423,30 +4501,35 @@ function createWestLink(T,renderer,passage){
  // The office behind them only disappears after the bend blocks its view.
  const inGallery=p=>p.x< -14&&p.z< -13.25||p.x<=-23;
  const windowBox=new T.Box3(new T.Vector3(-14.88,0,-27),new T.Vector3(-14.72,4,-9.95));
- const frustum=new T.Frustum(),pv=new T.Matrix4();
  const officeDoor=new T.Box3(new T.Vector3(-12.6,-.1,-9.2),new T.Vector3(-11.3,3.5,-3.9));
- function visibleLayers(camera,p){
+ function visibleLayers(frustum,p){
    if(p.x<=-23||p.y< -3)return 1;
    if(inGallery(p))return 5;
-   if(p.x< -12.6){
-     camera.updateMatrixWorld();
-     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-     if(!frustum.intersectsBox(officeDoor))return 5;
-   }
+   if(p.x< -12.6&&!frustum.intersectsBox(officeDoor))return 5;
    return 7;
  }
  const smooth=(x,l,r)=>T.MathUtils.smoothstep(x,l,r);
- function render(camera,player){
+ const liftEnd=new T.Box3(new T.Vector3(-36.5,-10.8,-35.6),new T.Vector3(-35.45,-6.5,-31.6));
+ const upperEnd=new T.Box3(new T.Vector3(-36.6,-6,-32.6),new T.Vector3(-29.4,4,-31.4));
+ const poolSide=new T.Box3(new T.Vector3(-46.6,-8,-25.4),new T.Vector3(-45.4,-1,-21));
+ const walkway=new T.Box3(new T.Vector3(-36.6,-.45,-32.3),new T.Vector3(-22.5,4,-27.5));
+ function render(camera,player,frustum){
    const {x,z}=player;
    // The window is the only view of the plaza. Never submit the campus
    // from the enclosed stairwell, lab, or the main body of the office.
    if(x> -11.9&&(Math.abs(z+6.55)>5||Math.sin(player.angle)>.91))return;
-   const outside=x< -14.72&&x> -23&&player.y> -2&&(z< -9.36||Math.cos(player.angle)>-.9)&&
-     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsBox(windowBox);
+   const outside=x< -14.72&&x> -23&&player.y> -2&&(z< -9.36||Math.cos(player.angle)>-.9)&&frustum.intersectsBox(windowBox);
    sky.visible=groups.exterior.visible=groups.executive.visible=outside;
    sky.position.copy(camera.position);
-   groups.lab.visible=x<=-23||x< -14&&z< -17;
-   groups.bridge.visible=player.y> -3||x< -23&&z>=-33;
+   const north=z<=-45,atLab=x<=-23||x< -14&&z< -17||north;
+   const turning=x>=-36.3&&x<=-29.7&&z<=-31.7&&!north;
+   const lobby=north||x< -35.7&&z< -31&&player.y< -7||x< -45.8&&z<=-21;
+   // The ground floor exhibits, stair core and pool are separated by
+   // solid walls. Keep the landing and both reveals visible from either side.
+   groups.lab.visible=atLab&&(lobby||turning&&frustum.intersectsBox(liftEnd)||frustum.intersectsBox(poolSide)&&z>=-32);
+   groups.labStairs.visible=atLab&&(turning||lobby&&z< -31&&frustum.intersectsBox(liftEnd)||(!lobby||z>=-25.4)&&frustum.intersectsBox(upperEnd));
+   groups.tanks.visible=atLab&&(!lobby&&!turning||turning&&frustum.intersectsBox(upperEnd)||lobby&&!north&&frustum.intersectsBox(poolSide));
+   groups.bridge.visible=!north&&(player.y> -3||x< -23&&z>=-33&&(!lobby||z>=-25.4)&&frustum.intersectsBox(walkway));
    groups.vestibule.visible=x> -23&&z> -22;
    const open=smooth(-z,6.6,12.7),inside=smooth(-x,18.1,21.1)*smooth(-z,16,19);
    const underground=Math.max(0,Math.min(1,-player.y/5.6));
@@ -4467,7 +4550,7 @@ function createWestLink(T,renderer,passage){
    ambient.position.set(-16.2+inside*(x+16.2),3.15+inside*(player.y-.28),T.MathUtils.lerp(Math.max(-25,Math.min(-13,z)),z,inside));
    renderer.render(scene,camera);
  }
- return {render,visibleLayers};
+ return {scene,render,visibleLayers};
 }
 
 </script>
@@ -6102,6 +6185,7 @@ function buildBuoyancy(K,G){
    rod([X(.71),5.39,Z(.71)],[X(.71),4.95,Z(.71)],.085,silver);
    rod([X(.71),4.95,Z(.71)],[X(.4),4.79,Z(.4)],.052,graphite);
  }
+ K.layer('labStairs');
  // U-shaped stairs, concrete walls and half landings.
  const concrete=tile(0xb4aca4,4,5);
  const pool=stamp((c,w,h)=>{
@@ -6197,6 +6281,7 @@ function buildBuoyancy(K,G){
    for(const z of [-34,-36,-38])rod([-30.25,16.33+i*.42,z],[-30.25,16.33+i*.42,z+.11],.179,steel);
  }
 
+ K.layer('tanks');
  // Control room and instrumentation overlooking the deep tank.
  box(-37.95,7.67,-30,15.9,.26,4,tile(0x606f83,14,4));
  box(-40.95,13.24,-30,9.9,.28,4,steel);
@@ -7234,19 +7319,20 @@ function createEastLink(T,renderer,plan){
    [43.4,.155,2.96,0x98ff95,14,10],[30.4,2.33,6,0xfbe1c1,22,8]]){
    const p=new T.PointLight(c,intensity,r,1.65);p.position.set(x,y,z);scene.add(p);
  }
- const frustum=new T.Frustum(),pv=new T.Matrix4();
  const door=new T.Box3(new T.Vector3(19.35,-.1,-7.85),new T.Vector3(20.04,3.25,-5.21));
- function render(camera,p){
-   if(p.x<19.34){
-     if(p.x< -19||p.z< -14||p.z>2)return;
-     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-     if(!frustum.intersectsBox(door))return;
-   }
-   K.groups.approach.visible=p.x<28||p.z>4||p.x<32&&p.z> -1;
-   K.groups.gallery.visible=K.groups.hall.visible=p.x>=24||p.x>19.3&&p.z> -5;
+ const courtyard=new T.Box3(new T.Vector3(19.65,-.3,-4.45),new T.Vector3(20.35,4.5,14.45));
+ const galleryDoor=new T.Box3(new T.Vector3(27.55,-.3,8.15),new T.Vector3(28.45,4.1,11.85));
+ const windows=new T.Box3(new T.Vector3(28.5,-4.6,7.62),new T.Vector3(46.5,4.5,8.38));
+ function render(camera,p,frustum){
+   if(p.x<19.34&&(p.x< -19||p.z< -14||p.z>2||!frustum.intersectsBox(door)))return;
+   const threshold=frustum.intersectsBox(galleryDoor);
+   K.groups.approach.visible=p.x<28||p.z>=-.5&&threshold;
+   // The lower hall's south wall and main staircase belong to the gallery.
+   K.groups.gallery.visible=p.x>=28||p.x>19.3&&p.z> -5&&threshold;
+   K.groups.hall.visible=K.groups.gallery.visible&&(p.z<8||frustum.intersectsBox(windows));
    renderer.render(scene,camera);
  }
- return {render};
+ return {scene,render,door,courtyard};
 }
 
 </script>
@@ -7415,7 +7501,9 @@ function createExpansionScene(T,renderer,plan){
    patch(x,y,z,3.3,3.6);
  }
  function makePart(b){
-   const {x,z,w,d,h,base:y,kind,style:s,group}=b;layer(group);
+   const {x,z,w,d,h,base:y,kind,style:s,group}=b;
+   // The two end walls also form part of the plaza and cargo hall.
+   layer(group==='blue'&&z===-45?'front':group==='blue'&&z===-23?'back':group);
    if(kind==='wall'||kind==='beam'){panel(b);return}
    if(kind==='step'){
      if(s==='ramp')return;
@@ -7491,6 +7579,11 @@ function createExpansionScene(T,renderer,plan){
 
 
  const C=-7.34,V=C+4,B=-5.4,U=B+4,H=-4.2;
+ // One continuous backing under each switchback prevents scenery from
+ // flashing through the gap between flights when outside batches turn off.
+ for(const [id,x,z,w,d,y] of [['blue',27,-39,6,6,B],['spin',-51,18,6,6,C],['fold',54.5,7,7,4,H]]){
+   layer(id);box(x,y-.13,z,w,.21,d,steel);
+ }
  layer('spin');
  // Full-height curved liner with paired radial exit bays on both floors.
  const cx=-39,cz=14;
@@ -7582,7 +7675,7 @@ function createExpansionScene(T,renderer,plan){
  plate(-39,V+2.88,2.135,4.04,'离心室    /    02','CENTRIFUGE     •    UPPER LEVEL',0,'#6cd9eb');
 
 
- layer('blue');
+ layer('chamber');
  // Ribbed acoustic panels are inset on the chamber side only.
  for(let i=0;i<39;i++){
    const y=B+.115+i*.2,col=i%2?0x194490:0x153b77;
@@ -7598,6 +7691,7 @@ function createExpansionScene(T,renderer,plan){
    box(x,U-.18,-31,.18,.37,10.14,iron);box(x,U-.24,-31,.22,.06,9.9,blue);
    box(46,U-.18,-31+(x-46),10.15,.37,.17,iron);box(46,U-.24,-31+(x-46),10,.06,.22,blue);
  }
+ layer('blue');
  for(const y of [B,U]){
    box(36,y+.009,-35.47,1.89,.018,11.54,orange);
    box(36.83,y+.011,-33.9,2.32,.018,1.91,orange);
@@ -7621,11 +7715,14 @@ function createExpansionScene(T,renderer,plan){
    for(const f of [-1,1])box(36+f*.294,y+.026,-30,.78,.013,.12,white,f*.67);
  }
  for(const z of [-28,-31,-34])for(const x of [42,50])fixture(x,U+3.99,z,3.27);
+ layer('back');
  signpost(36,B+3.25,-23.15,2.71,'黑室    ↑','TO  DARK LAB    /    CARGO',pi);
  signpost(36,B+3.25,-22.85,2.71,'蓝室   ↑','H1    /    ACOUSTICS',0);
+ layer('blue');
  plate(37.3,B+3.56,-44.864,3.21,'北广场   /   浮力','H2   /   NORTH PLAZA');
  plate(46,B+2.28,-44.81,4.52,'蓝室    /    01','H1   /   COMPACT RANGE',0,'#64d4ff');
  fixture(27,B+5.25,-37.22,3.92);
+ layer('chamber');
  // Illuminated channel around the pedestal, sloped reflectors and four dishes.
  box(46,B+.019,-31,7.38,.035,7.38,iron);
  for(const q of [-1,1]){
@@ -7750,6 +7847,9 @@ function createExpansionScene(T,renderer,plan){
    for(const z of [-56.14,-49.39])box(x,y+.014,z,w,.021,.096,gold,0,a);
    for(let i=0;i<8;i++)box(x+(i-3.5)*4,roadY(x+(i-3.5)*4)+.019,-52.76,2.3,.018,.076,ice,0,a);
  }
+ // The decorative rear of the north facade overlaps the blue stairwell
+ // in plan view. Keep it entirely outside the playable interior.
+ layer('plazaBackdrop');
  // The raised executive screen sits behind the north approach.
  box(0,-.45,-36.2,23,6.67,7,iron);
  box(0,-3.6,-36.2,23.31,.24,7.19,gold);
@@ -7760,6 +7860,7 @@ function createExpansionScene(T,renderer,plan){
    box(f*19,1.84,-35.6,15.24,.26,4.11,silver);
    for(let j=0;j<21;j++)box(f*(11.62+j*.72),-.52,-37.72,.102,4.43,.33,frame);
  }
+ layer('road');
  for(const [x,y,s,name,id,c] of [[-42,y0,-1,'浮力室','H2',0x1472ba],[37.3,B,1,'蓝室','H1',0x2b9b50]]){
    const width=s<0?19.82:31.25,u=s<0?-42.62:38.99;
    box(u,y+9.32,-44.88,width,10.43,.39,0xb3b9bb);
@@ -7807,25 +7908,68 @@ function createExpansionScene(T,renderer,plan){
    fold:[[49.6,-2.81,-1.4,0xceffec,8],[52.65,-.22,4,0xffbf67,19],[56,2.06,10,0xffbf67,12],[53,-2.14,10,0xffcc78,13]],
    south:[[35.7,-1.22,12,0xb2e9ff,12],[40,-1.22,12,0xffffff,13]]
  };
- function shows(k,{x,y,z}){
-   switch(k){
-     case 'road':return z< -44.9||z< -32&&y<0||x>=34&&x<=38&&z< -23;
-     case 'spin':return x< -23&&z> -28&&y< -1.7;
-     case 'blue':return x>=22&&z<=-12||z< -44.9&&x>10;
-     case 'dock':return x>25&&z<0&&(z> -42||x>=31&&x<=42);
-     case 'south':return x>=28&&z> -16.1&&y< -1.45;
-     case 'fold':return x>=24&&z>=-12&&z<=17;
-   }
+ // Test the actual apertures, including their trim and the near plane.
+ // Bounding volumes are allocated once. Both the scenery and the player
+ // models use this frame's result, including when looking back through a door.
+ const opening=(l,r,n,s,low,high)=>new T.Box3(new T.Vector3(l,low,n),new T.Vector3(r,high,s)).expandByScalar(.42);
+ const labGate=opening(-44.3,-39.7,-45,-45,-10.6,-7.1),
+   poolGate=opening(-41.55,-38.17,-8,-8,C,C+2.9),
+   blueGate=opening(35.3,39.3,-45,-45,B,B+3.9),
+   blueBack=opening(34.56,37.42,-23,-23,B,B+3.7),
+   chamberDoors=opening(38,38,-35.4,-24.7,B,U+3.4),
+   dockGate=opening(40.24,42.44,-12,-12,H,H+3.7),
+   southGate=opening(34,42,8,8,H,-.6),
+   sideGate=opening(48,48,-3.12,-.96,H,H+3.7),
+   observation=opening(46,48,1,5,-2.1,4),upperGate=opening(46,46,9,11.6,0,4),
+   hallGate=opening(28,28,8.55,11.45,0,4);
+ // Check both openings for a sightline along a corridor. A wide FOV can
+ // contain both rectangles even if the wall between them fully blocks one.
+ function through(x,z,near,far){
+   const n=(near.min.z+near.max.z)*.5,s=(far.min.z+far.max.z)*.5;
+   if((z-n)*(s-n)>0||Math.abs(n-z)<.55)return true;
+   const t=(n-z)/(s-z);
+   return x+(far.max.x-x)*t>=near.min.x&&x+(far.min.x-x)*t<=near.max.x;
  }
- function render(camera,p){
+ const view={};
+ function prepare(k,p,f){
    const {x,y,z}=p;
-   const road=groups.road.visible=shows('road',p),spin=groups.spin.visible=shows('spin',p),
-     blue=groups.blue.visible=shows('blue',p),dock=groups.dock.visible=shows('dock',p),
-     south=groups.south.visible=shows('south',p),fold=groups.fold.visible=shows('fold',p);
-   if(!road&&!spin&&!blue&&!dock&&!south&&!fold)return;
-   sky.visible=groups.horizon.visible=road||south;sky.position.copy(camera.position);
-   const k=plan.section(x,z,y),day=Math.max(1-T.MathUtils.smoothstep(z,-47,-42),x>=27&&y< -2?T.MathUtils.smoothstep(z,12,17):0);
-   const rig=rigs[k]||(spin?rigs.spin:dock?rigs.dock:[]);
+   const outside=k==='road',inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
+     inStair=k==='fold',inSouth=k==='south',inLab=!k&&x<=-19&&z< -18;
+   const blueStair=inBlue&&x<30&&z> -40.5&&z< -36;
+   const labFront=outside&&f.intersectsBox(labGate),pool=k==='spin'&&z<6&&f.intersectsBox(poolGate);
+   view.west=!k&&x<24||labFront||pool;
+   const stairWindow=f.intersectsBox(sideGate)||f.intersectsBox(observation)||f.intersectsBox(upperGate);
+   const hall=inHall||inDock&&f.intersectsBox(dockGate)||inSouth&&f.intersectsBox(southGate)||
+     inStair&&stairWindow||!k&&x>=19.3&&z> -5&&f.intersectsBox(hallGate);
+   view.east=hall||!k&&x>=-19;
+   // A player on the upper floor can still look down into the hall. Only
+   // skip a building when the entry is out of view or a solid deck intervenes.
+   const road=groups.road.visible=outside||
+     inLab&&x<=-35&&z< -31&&y< -7.5&&f.intersectsBox(labGate)||
+     !blueStair&&(inBlue||inDock&&f.intersectsBox(blueBack)&&through(x,z,blueBack,blueGate))&&y< -1.6&&f.intersectsBox(blueGate);
+   const spin=groups.spin.visible=k==='spin'||!k&&x<=-22.65&&z>=-32&&z<=-8&&(x> -46||z> -25.4)&&f.intersectsBox(poolGate);
+   const dock=groups.dock.visible=inDock||inBlue&&!blueStair&&y< -1.6&&f.intersectsBox(blueBack)||
+     outside&&f.intersectsBox(blueGate)&&f.intersectsBox(blueBack)&&through(x,z,blueGate,blueBack)||
+     hall&&f.intersectsBox(dockGate)&&(!inSouth||through(x,z,southGate,dockGate));
+   const blue=groups.blue.visible=inBlue||outside&&f.intersectsBox(blueGate)||
+     dock&&f.intersectsBox(blueBack)&&(inDock||through(x,z,dockGate,blueBack));
+   groups.plazaBackdrop.visible=outside;
+   groups.front.visible=blue||road;
+   groups.back.visible=blue||dock;
+   groups.chamber.visible=blue&&!blueStair&&(inBlue&&x>=37.65&&z>=-39.4||f.intersectsBox(chamberDoors));
+   const south=groups.south.visible=inSouth||hall&&f.intersectsBox(southGate)&&
+     (!inDock||through(x,z,dockGate,southGate));
+   const fold=groups.fold.visible=inStair||hall&&stairWindow;
+   view.active=road||spin||blue||dock||south||fold;
+   sky.visible=groups.horizon.visible=road||south;
+   return view;
+ }
+ function render(camera,p,k){
+   if(!view.active)return;
+   const {x,y,z}=p;
+   sky.position.copy(camera.position);
+   const day=Math.max(1-T.MathUtils.smoothstep(z,-47,-42),x>=27&&y< -2?T.MathUtils.smoothstep(z,12,17):0);
+   const rig=rigs[k]||(x< -23&&z> -28&&y< -1.7?rigs.spin:x>25&&z<0?rigs.dock:[]);
    for(let i=0;i<lights.length;i++){
      const p=lights[i],b=rig[i];p.intensity=b?b[4]:0;
      if(b){p.position.set(b[0],b[1],b[2]);p.color.setHex(b[3])}
@@ -7834,7 +7978,7 @@ function createExpansionScene(T,renderer,plan){
    fill.intensity=1.05+.47*day;
    renderer.render(scene,camera);
  }
- return {render,shows};
+ return {scene,render,prepare,shows:k=>groups[k].visible};
 }
 </script>
 <script>
@@ -8568,16 +8712,20 @@ const portal=new T.Plane(new T.Vector3(0,0,1),500);
 const officeClip=[paneEdge,portal];
 // Keep the HUD at native resolution. Reduce only the 3D buffer when
 // several frames in a row miss budget, then restore it gradually.
-let renderScale=1,frameSeconds=0,frameCount=0,fastSeconds=0;
+let renderScale=1,frameSeconds=0,frameCount=0,fastSeconds=0,slowFrames=0;
 function sizeWorld(){
  const maximum=Math.min(settings.quality,Math.sqrt(3800000/innerWidth/innerHeight));
  const scale=Math.min(maximum,Math.max(.55,maximum*renderScale));
- renderer.setDrawingBufferSize(innerWidth,innerHeight,scale);
+ if(view.width!==Math.floor(innerWidth*scale)||view.height!==Math.floor(innerHeight*scale)||renderer.getPixelRatio()!==scale)
+   renderer.setDrawingBufferSize(innerWidth,innerHeight,scale);
 }
 function adaptScale(seconds){
- if(seconds<=0||seconds>.25)return;
- frameSeconds+=seconds;frameCount++;
- if(frameSeconds<.8||frameCount<7)return;
+ if(seconds<=0)return;
+ // React quickly to sustained overload on a turn, but ignore a single
+ // late frame. Never let a stalled tab inflate the running average.
+ slowFrames=seconds>.033?slowFrames+1:0;
+ frameSeconds+=Math.min(seconds,.1);frameCount++;
+ if(slowFrames<5&&(frameSeconds<.8||frameCount<7))return;
  const mean=frameSeconds/frameCount,previous=renderScale;
  if(mean>.024){
    renderScale=Math.max(.56,renderScale*(mean>.04?.74:.86));fastSeconds=0;
@@ -8585,13 +8733,13 @@ function adaptScale(seconds){
    fastSeconds=mean<.0178?fastSeconds+frameSeconds:0;
    if(fastSeconds>5){renderScale=Math.min(1,renderScale+.08);fastSeconds=0}
  }
- frameSeconds=frameCount=0;
+ frameSeconds=frameCount=slowFrames=0;
  if(previous!==renderScale)sizeWorld();
 }
 function resize(){
  syncFov();hud.resize();if(!renderer||!vm)return;
  let aspect=innerWidth/innerHeight;
- renderScale=1;frameSeconds=frameCount=fastSeconds=0;sizeWorld();
+ renderScale=1;frameSeconds=frameCount=fastSeconds=slowFrames=0;sizeWorld();
  camera.aspect=aspect;camera.updateProjectionMatrix();vm.resize(aspect);
  if(a&&mode!=='home')render(0);
 }
@@ -8628,18 +8776,25 @@ function makeScene(){
 view.addEventListener('webglcontextlost',ev=>{ev.preventDefault();pause();message('画面已暂停，正在等待显卡恢复')});
 view.addEventListener('webglcontextrestored',()=>{if(a){warmLink();render(0)}});
 function warmLink(){
- // Upload the meshes, textures and shader variants before movement begins.
- // Draw to a tiny viewport with a separate camera, never moving the player.
+ // Submit each static batch once before play. A few sample viewpoints
+ // leave signs, stair landings and rear-facing surfaces cold on the first turn.
  const cam=camera.clone(),viewport=renderer.getViewport(new T.Vector4());
- renderer.setViewport(0,0,48,32);
+ const restore=[],hidden=[];
+ cam.layers.enableAll();cam.position.set(0,1.65,0);
+ renderer.setViewport(0,0,8,8);
  try{
-   for(const [x,z,y,angle] of [[-17.3,-10.5,0,0],[-19.05,-25.6,0,1.57],[-20,-25.6,0,-1.57],[-34.46,-30.6,-5.6,0],[-43,-42,-10.6,Math.PI],[22,-6.53,0,Math.PI],[29,10,0,1.57],[33,6,-4.2,.65],[-41,-50,-10.6,1.56],[-45,14,-3.34,1.57],[36,-41,-5.4,Math.PI],[40,-34,-5.4,1],[41,-19,-5,Math.PI],[49,-2,-4.2,Math.PI],[39,22,-5,0]]){
-     cam.position.set(x,y+1.65,z);cam.rotation.set(0,-angle,0,'YXZ');cam.updateMatrixWorld();
-     renderer.clear();
-     if(!L.extra.section(x,z,y))(x>0?east:west).render(cam,{x,z,y,angle});
-     expansion.render(cam,{x,z,y,angle});
+   for(const level of [west.scene,east.scene,expansion.scene,scene]){
+     level.traverse(o=>{
+       if(o.isGroup&&!o.visible&&level!==scene){hidden.push(o);o.visible=true}
+       if((o.isMesh||o.isSprite)&&o.frustumCulled){restore.push(o);o.frustumCulled=false}
+     });
+     renderer.render(level,cam);
    }
- }finally{renderer.setViewport(viewport)}
+ }finally{
+   for(const o of restore)o.frustumCulled=true;
+   for(const o of hidden)o.visible=false;
+   renderer.setViewport(viewport);
+ }
 }
 function initRound(){
  vm.reset();autoLoad=0;
@@ -9159,10 +9314,8 @@ function movePlayer(dt){
  const speed=(4.75+2.72*a.sprint)*(1-.49*p.low)*(1-.54*p.flat)*(1-.4*a.ads);
  const vx=(x*cos(p.angle)+z*sin(p.angle))*speed/len,vz=(x*sin(p.angle)-z*cos(p.angle))*speed/len;
  p.vx=ease(p.vx,vx,18,dt);p.vz=ease(p.vz,vz,18,dt);
- const safe=(x,z)=>L.can(x,z,p.y)&&a.bots.every(b=>b.hp<=0||Math.abs(p.y-b.y)>=1.75||hypot(x-b.x,z-b.z)>.64||hypot(x-b.x,z-b.z)>hypot(p.x-b.x,p.z-b.z));
  const ox=p.x,oz=p.z;
- if(safe(p.x+p.vx*dt,p.z))p.x+=p.vx*dt;
- if(safe(p.x,p.z+p.vz*dt))p.z+=p.vz*dt;
+ L.travel(p,p.vx*dt,p.vz*dt,a.bots);
  const floor=L.ground(p.x,p.z,.36,p.y);
  if(p.onGround&&Math.abs(floor-p.y)<.16)p.y=floor;
  p.vy-=17.5*dt;p.y+=p.vy*dt;
@@ -9218,7 +9371,7 @@ function step(dt){
  if(!a.pvp)for(let b of a.bots)guardAI(b,dt);
  updateFx(dt);
 }
-const actorsInView=new T.Frustum(),viewProjection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2.1);
+const cameraFrustum=new T.Frustum(),viewProjection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2.1);
 function render(dt){
  const v=p.peek||p,lean=v.lean||0;
  if(v.x< -14.76){
@@ -9230,27 +9383,29 @@ function render(dt){
  const hfov=horizontalFov(settings.fov*(1-.304*a.ads),camera.aspect);
  camera.fov=360/Math.PI*Math.atan(Math.tan(hfov/2)/camera.aspect);camera.updateProjectionMatrix();
  const section=L.extra.section(v.x,v.z,v.y);
- camera.layers.mask=section||v.x>=28?1:west.visibleLayers(camera,v);
  camera.updateMatrixWorld();
- actorsInView.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ cameraFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ const visible=expansion.prepare(section,v,cameraFrustum);
+ const behindEastBend=v.x>=24||v.x>20&&!cameraFrustum.intersectsBox(east.door)&&!cameraFrustum.intersectsBox(east.courtyard);
+ camera.layers.mask=section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
  for(let b of a.bots){
    b.actor.root.position.set(b.x,b.y,b.z);b.actor.root.rotation.y=b.angle;
    const region=L.extra.section(b.x,b.z,b.y);
-   b.actor.root.visible=region?expansion.shows(region,v):b.x>=19.7?v.x> -19&&v.z> -24:L.inLab(b.x,b.z)
-     ? (v.x< -14&&v.z< -12||v.x<=-23)
+   b.actor.root.visible=region?expansion.shows(region):b.x>=19.7?visible.east:L.inLab(b.x,b.z)
+     ? visible.west&&(v.x< -14&&v.z< -12||v.x<=-23||section==='road')
      : (camera.layers.mask&2)!==0||b.x< -11.7&&v.x> -23;
    if(!b.actor.root.visible)continue;
    bounds.center.set(b.x,b.y+.85,b.z);
-   if(!actorsInView.intersectsSphere(bounds)){b.actor.root.visible=false;continue}
+   if(!cameraFrustum.intersectsSphere(bounds)){b.actor.root.visible=false;continue}
    b.actor.update(dt,{time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield});
  }
  station.animate(a.t);
  vm.camera.rotation.z=.10*lean;
  vm.update(dt,{time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swap:a.swap,skin:settings.skin});
  renderer.clear();renderer.render(scene,camera);
- if(!section&&v.x<24||section==='road'&&v.x< -22||section==='spin'&&v.z<6)west.render(camera,v);
- if(!section||section==='dock'||section==='fold'||section==='south')east.render(camera,v);
- expansion.render(camera,v);
+ if(visible.west)west.render(camera,v,cameraFrustum);
+ if(visible.east)east.render(camera,v,cameraFrustum);
+ expansion.render(camera,v,section);
  renderer.clearDepth();renderer.render(vm.scene,vm.camera);
  hud.draw(a);
 }
