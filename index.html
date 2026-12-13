@@ -287,7 +287,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer><span><b class="status"></b>系统就绪</span><i></i><span class="mono">VER. 0.8.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer><span><b class="status"></b>系统就绪</span><i></i><span class="mono">VER. 0.8.1</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -2686,20 +2686,24 @@ function createViewmodel(){
  weave.wrapS=weave.wrapT=T.RepeatWrapping;
  const cloth=new T.MeshPhongMaterial({vertexColors:true,map:weave,bumpMap:weave,bumpScale:.58,specular:0x141818,shininess:15});
  const black=0x161c22,dark=0x272e36,graph=0x404954,steel=0x5d6a79,rim=0x83939f,amber=0xf4812b,leather=0x383e43;
- let pos,norm,col,uv;
+ let pos,norm,col,uv,indices;
  // Merge all static pieces per animated group, preserving smooth normals.
  function batch(parent,fn,mat=metal){
-   pos=[];norm=[];col=[];uv=[];fn();
+   pos=[];norm=[];col=[];uv=[];indices=[];fn();
    const g=new T.BufferGeometry();
    for(const [k,data,size] of [['position',pos,3],['normal',norm,3],['color',col,3],['uv',uv,2]])g.setAttribute(k,new T.Float32BufferAttribute(data,size));
-   parent.add(new T.Mesh(g,mat));pos=norm=col=uv=null
+   g.setIndex(indices);
+   parent.add(new T.Mesh(g,mat));pos=norm=col=uv=indices=null
  }
  const v=new T.Vector3(),n=new T.Vector3(),rot=new T.Euler(),q=new T.Quaternion();
  function add(g,c,x,y,z,rx=0,ry=0,rz=0){
    let clr=new T.Color(c),p=g.attributes.position,a=g.attributes.normal,idx=g.index;
    if(rx instanceof T.Quaternion)q.copy(rx);else q.setFromEuler(rot.set(rx,ry,rz));
-   for(let i=0;i<(idx?idx.count:p.count);i++){
-     let k=idx?idx.getX(i):i;v.fromBufferAttribute(p,k).applyQuaternion(q);n.fromBufferAttribute(a,k).applyQuaternion(q);
+   // Reuse shared vertices instead of transforming six copies per quad.
+   const base=pos.length/3;
+   for(let i=0;i<(idx?idx.count:p.count);i++)indices.push(base+(idx?idx.getX(i):i));
+   for(let k=0;k<p.count;k++){
+     v.fromBufferAttribute(p,k).applyQuaternion(q);n.fromBufferAttribute(a,k).applyQuaternion(q);
      pos.push(v.x+x,v.y+y,v.z+z);norm.push(n.x,n.y,n.z);
      const ao=.91+n.y*.09;
      col.push(clr.r*ao,clr.g*ao,clr.b*ao);
@@ -3412,13 +3416,15 @@ function createHUD(canvas,L){
  ];
  const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':');
  const countdown=seconds=>(Math.ceil(seconds*10)/10).toFixed(1)+' s';
- let W,H,scale;
+ let W,H,scale,vignette;
  function resize(){
-   const dpr=Math.min(devicePixelRatio,2);
+   const dpr=Math.min(devicePixelRatio,2,Math.max(1,Math.sqrt(3600000/innerWidth/innerHeight)));
    canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
    scale=Math.max(.69,Math.min(innerWidth/1400,innerHeight/790,2));
    W=innerWidth/scale;H=innerHeight/scale;
    g.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+   vignette=g.createRadialGradient(W/2,H/2,H*.29,W/2,H/2,Math.hypot(W,H)*.55);
+   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#00121f88');
  }
  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
  function text(t,x,y,size=16,c=white,align='left',cond=false){
@@ -3610,8 +3616,7 @@ function createHUD(canvas,L){
    g.clearRect(0,0,W,H);
    if(v&&a.bigMap){matchMap(a);return}
    g.save();
-   let vig=g.createRadialGradient(cx,cy,H*.29,cx,cy,Math.hypot(W,H)*.55);
-   vig.addColorStop(0,'#00000000');vig.addColorStop(1,'#00121f88');rect(0,0,W,H,vig);
+   rect(0,0,W,H,vignette);
    g.shadowBlur=4;g.shadowColor='#08131ccc';
    const compact=W<915;
    let mw=compact?122:165;
@@ -3649,7 +3654,7 @@ function createHUD(canvas,L){
      g.globalAlpha=1;path([[cx,50],[cx-5,59],[cx+5,59]],accent);
      g.restore();
    }
-   g.shadowBlur=6;
+   g.shadowBlur=0;
    const life=hp<35?red:white;
    rect(30,H-85,24,8,life);rect(38,H-93,8,24,life);
    text(Math.ceil(hp),66,H-83,45,life,'left',true);
@@ -7034,12 +7039,20 @@ function createRoomNet(code,id,{ready,receive,problem}){
    }
    if(socket?.readyState===1)socket.send(new Uint8Array([...prefix,...body]));
  }
+ // Leave control messages reliable, but never queue seconds of obsolete
+ // movement behind an encryption task or a congested socket.
+ const pending=new Map();
  function relay(to,data){
-   if(!online||socket.bufferedAmount>65536)return;
+   if(!online||socket.bufferedAmount>(data.transient?4096:65536))return;
+   if(data.transient)pending.set(to,data);
    const bytes=enc(JSON.stringify([id,to,data]));
    if(bytes.length>16384)return;
    const iv=crypto.getRandomValues(new Uint8Array(12));
    serial=serial.then(async()=>{
+     if(data.transient){
+       if(pending.get(to)!==data||closed)return;
+       pending.delete(to);
+     }
      const body=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes);
      if(online)packet(48,[...field(enc(topic+(host?'/out':'/in'))),...iv,...new Uint8Array(body)]);
    }).catch(()=>{});
@@ -7106,10 +7119,11 @@ function createRoomNet(code,id,{ready,receive,problem}){
  }
  function drop(other){
    const peer=peers.get(other);if(!peer)return;
-   peers.delete(other);clearTimeout(peer.timer);peer.ch?.close();peer.pc.close();
+   peers.delete(other);clearTimeout(peer.timer);peer.motion?.close();peer.ch?.close();peer.pc.close();
  }
  function attach(other,peer,ch){
-   peer.ch=ch;
+   if(ch.label==='motion')peer.motion=ch;
+   else peer.ch=ch;
    ch.onmessage=e=>{
      if(closed||peers.get(other)!==peer||typeof e.data!=='string'||e.data.length>16384)return;
      let data;try{data=JSON.parse(e.data)}catch{return}
@@ -7117,7 +7131,7 @@ function createRoomNet(code,id,{ready,receive,problem}){
    };
  }
  // Gather the candidates before signaling. This also works on LANs without STUN.
- async function negotiate(other,msg){
+ async function negotiate(other,msg,fast=false){
    if(closed||!window.RTCPeerConnection)return;
    let peer=peers.get(other);
    if(host&&msg){
@@ -7131,8 +7145,10 @@ function createRoomNet(code,id,{ready,receive,problem}){
    try{
      const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
      peer={pc,token:host?roomToken():msg.token};peers.set(other,peer);
-     if(host)attach(other,peer,pc.createDataChannel('play'));
-     else{
+     if(host){
+       attach(other,peer,pc.createDataChannel('play'));
+       if(fast)attach(other,peer,pc.createDataChannel('motion',{ordered:false,maxRetransmits:0}));
+     }else{
        pc.ondatachannel=e=>attach(other,peer,e.channel);
        await pc.setRemoteDescription({type:'offer',sdp:msg.offer});
      }
@@ -7149,7 +7165,14 @@ function createRoomNet(code,id,{ready,receive,problem}){
  function send(to,data){
    if(closed)return;
    if(direct(to)){
-     const ch=peers.get(to).ch;
+     const peer=peers.get(to);
+     // Only supersedable host snapshots use the lossy lane. Inputs and
+     // actions from a guest retain their order relative to each other.
+     if(data.transient&&host&&peer.motion?.readyState==='open'){
+       try{if(peer.motion.bufferedAmount<4096)peer.motion.send(JSON.stringify(data));return}catch{}
+     }
+     const ch=peer.ch;
+     if(data.transient&&ch.bufferedAmount>4096)return;
      try{if(ch.bufferedAmount<32768){ch.send(JSON.stringify(data));return}}catch{}
    }
    relay(to,data);
@@ -7177,7 +7200,7 @@ function createRoomNet(code,id,{ready,receive,problem}){
    connect();
  }
  init().catch(()=>{if(!closed)problem('联机需要支持加密的浏览器，请用新版 Chrome 或 Edge 打开 HTTPS 游戏链接')});
- return {send,broadcast,direct,dial:other=>negotiate(other),drop,close};
+ return {send,broadcast,direct,dial:(other,fast)=>negotiate(other,null,fast),drop,close};
 }
 
 </script>
@@ -7208,7 +7231,7 @@ function createMatch(L,name,invitation,events){
    const free=spots.find(([x,z])=>occupied.every(q=>Math.hypot(q.pos[0]-x,q.pos[2]-z)>1.15));
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
    b.pos=[s.x,s.y,s.z,s.angle,0,0,0];
-   b.life++;b.hp=100;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;
+   b.life++;b.hp=100;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
  }
  // Match test hook
  const broadcast=(m,relay=true)=>net.broadcast(roster.keys(),m,relay);
@@ -7224,7 +7247,8 @@ function createMatch(L,name,invitation,events){
    const m={kind:'state',seq:++tick,round,phase,goal,scores:scores.slice(),winner,reason,
      remaining:Math.max(0,deadline-now),players};
    const relay=force||now>=relayAt;
-   if(relay)relayAt=now+.17;
+   if(relay)relayAt=now+.095;
+   if(running&&!force&&tick%10!==0)m.transient=true;
    broadcast(m,relay);
    apply(m);
  }
@@ -7285,20 +7309,31 @@ function createMatch(L,name,invitation,events){
  // cannot move the new character back to the previous location.
  function accept(b,m){
    if(phase!=='play'||!b.hp||m.life!==b.life||m.round!==round||
-      !Number.isSafeInteger(m.seq)||m.seq<=b.seq)return;
+      !Number.isSafeInteger(m.seq)||m.seq<=b.latest)return;
    const v=m.pos;
    if(!Array.isArray(v)||v.length!==7||!v.every(Number.isFinite))return;
    const [x,y,z,angle,low,flat,move]=v,now=clock();
    if(Math.abs(angle)>1e6||Math.min(low,flat,move)<0||Math.max(low,flat,move)>1.001)return;
+   // Keep a high-water mark even for a dropped sample. A later arrival
+   // cannot replace a fresher position just because that sample was invalid.
+   b.latest=m.seq;
    if(b.id!=='host'){
-     const [u,h,w]=b.pos,elapsed=Math.min(2,now-b.last);
-     const ground=L.ground(x,z,.36,y);
-     if(!L.can(x,z,y,.32)||y<ground-.08||y>ground+1.5||
-        Math.hypot(x-u,z-w)>elapsed*8.3+.95||Math.abs(y-h)>elapsed*10+1.2){
-       // A long network interruption must not permanently strand a client.
-       if(now-b.last>2)net.send(b.id,{kind:'correct',pos:b.pos,life:b.life,round});
-       return;
-     }
+     // Measure from the last accepted sample across the entire disconnect
+     // window. A 3s gap can legitimately cover 22m on this map.
+     const [u,h,w]=b.pos,elapsed=Math.min(16,Math.max(0,now-b.last));
+     // Deduct actual travel from host time, not the spacing of packets in a
+     // burst. Sender deltas only trim unused time, they never grant credit.
+     const budget=Math.min(16,b.credit+elapsed);
+     const cost=Math.max(Math.hypot(x-u,z-w)/8.3,Math.abs(y-h)/12);
+     if(cost>budget)return;
+     // Position is rounded to a millimetre on the wire. Test both sides
+     // of a prop edge and allow for the floor falling away on downhill jumps.
+     if(!L.can(x,z,y,.35)||y<L.ground(x,z,.358,y)-.08||
+        y>L.ground(x,z,.362,y)+2.75||y+1.81>L.overhead(x,z,.36,y)+.08)return;
+     const sent=Number.isSafeInteger(m.at)?m.at:null;
+     const span=sent===null?elapsed:b.sent===null?0:Math.max(0,(sent-b.sent)/1000);
+     b.credit=Math.min(budget-cost,Math.max(.75,budget-span));
+     b.sent=sent;
    }
    b.pos=v;b.seq=m.seq;b.last=now;
    if(m.dir)fire(b,m,now);
@@ -7339,11 +7374,11 @@ function createMatch(L,name,invitation,events){
  function input(pos,dir,slot){
    if(closed||phase!=='play'||life<0)return;
    const now=clock(),direct=isHost||net.direct('host');
-   if(!dir&&now-lastMove<(direct?.035:.14))return;
+   if(!dir&&now-lastMove<(direct?.032:.094))return;
    const raw=JSON.stringify(pos);
    if(!dir&&lastInput===raw&&now-lastMove<.85)return;
    lastInput=raw;lastMove=now;
-   const m={kind:'pose',round,seq:++out,life,pos,dir,slot};
+   const m={kind:'pose',round,seq:++out,life,pos,dir,slot,at:Math.round(now*1000),transient:!dir};
    if(isHost)accept(roster.get(id),m);
    else net.send('host',m);
  }
@@ -7356,7 +7391,7 @@ function createMatch(L,name,invitation,events){
          net.send(other,{kind:'reject',full:roster.size>=8});return;
        }
        b=member(other,m.name,count(0)<=count(1)?0:1);
-       net.dial(other);publish(true);return;
+       net.dial(other,m.fast===true);publish(true);return;
      }
      if(!b)return;
      b.seen=clock();
@@ -7369,7 +7404,8 @@ function createMatch(L,name,invitation,events){
      if(!joined&&m.kind==='reject')events.error(m.full?'房间已满':'对局已开始，请等下一局再加入');
      if(m.kind==='closed')events.error('房主已离开，房间已解散');
      if(m.round!==round||phase!=='play')return;
-     if(m.kind==='correct'&&m.life===life&&Array.isArray(m.pos)&&m.pos.length===7&&m.pos.every(Number.isFinite))events.correct(m.pos);
+     // A living player's camera is driven by local physics. Even an older host's
+     // delayed correction must not rewrite this client's position or velocity.
      // In a mixed room a guest may receive a relay copy after the direct event.
      if(m.kind==='effect'&&Number.isSafeInteger(m.seq)&&m.seq>lastEffect&&
        [m.origin,m.dir].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))&&Number.isFinite(m.dist)){
@@ -7391,7 +7427,7 @@ function createMatch(L,name,invitation,events){
    }else{
      if(now-seen>16){events.error(joined?'与房主的连接已中断':'找不到房间，请检查房间码或请房主重新创建');return}
      if(now-lastPulse>(joined?2.1:1.35)){
-       lastPulse=now;net.send('host',joined?{kind:'ping'}:{kind:'join',name});
+       lastPulse=now;net.send('host',joined?{kind:'ping'}:{kind:'join',name,fast:true});
      }
    }
  }
@@ -7507,11 +7543,32 @@ const UP=new T.Vector3(0,1,0);
 const paneEdge=new T.Plane(new T.Vector3(-1,0,0),-14.76);
 const portal=new T.Plane(new T.Vector3(0,0,1),500);
 const officeClip=[paneEdge,portal];
+// Keep the HUD at native resolution. Reduce only the 3D buffer when
+// several frames in a row miss budget, then restore it gradually.
+let renderScale=1,frameSeconds=0,frameCount=0,fastSeconds=0;
+function sizeWorld(){
+ const maximum=Math.min(settings.quality,Math.sqrt(3800000/innerWidth/innerHeight));
+ const scale=Math.min(maximum,Math.max(.55,maximum*renderScale));
+ renderer.setDrawingBufferSize(innerWidth,innerHeight,scale);
+}
+function adaptScale(seconds){
+ if(seconds<=0||seconds>.25)return;
+ frameSeconds+=seconds;frameCount++;
+ if(frameSeconds<.8||frameCount<7)return;
+ const mean=frameSeconds/frameCount,previous=renderScale;
+ if(mean>.024){
+   renderScale=Math.max(.56,renderScale*(mean>.04?.74:.86));fastSeconds=0;
+ }else{
+   fastSeconds=mean<.0178?fastSeconds+frameSeconds:0;
+   if(fastSeconds>5){renderScale=Math.min(1,renderScale+.08);fastSeconds=0}
+ }
+ frameSeconds=frameCount=0;
+ if(previous!==renderScale)sizeWorld();
+}
 function resize(){
  syncFov();hud.resize();if(!renderer||!vm)return;
  let aspect=innerWidth/innerHeight;
- renderer.setPixelRatio(Math.min(settings.quality,Math.sqrt(3800000/innerWidth/innerHeight)));
- renderer.setSize(innerWidth,innerHeight,false);
+ renderScale=1;frameSeconds=frameCount=fastSeconds=0;sizeWorld();
  camera.aspect=aspect;camera.updateProjectionMatrix();vm.resize(aspect);
  if(a&&mode!=='home')render(0);
 }
@@ -7657,7 +7714,6 @@ function connectRoom(name,code){
      roomUI.show(state);
    },
    frame:syncRoom,finish:roomResult,effect:roomEffect,
-   correct(pos){if(a.pvp)setPosition(pos)},
    error(s){
      const inRound=!!a.pvp;
      leaveRoom();
@@ -7701,8 +7757,18 @@ function syncRoom(state,me){
    const cache=avatars[q.team],index=used[q.team]++;
    if(!cache[index]){cache[index]=createGuard(0,q.team);scene.add(cache[index].root)}
    let b=a.bots.find(b=>b.id===q.id);
-   if(!b||b.life!==q.life)b={id:q.id,name:q.name,team:q.team,life:q.life,x,y,z,angle:Math.PI-yaw,
-     dead:0,alert:1,phase:0,flash:0,hit:0};
+   const now=performance.now()/1000;
+   if(!b||b.life!==q.life){
+     b={id:q.id,name:q.name,team:q.team,life:q.life,x,y,z,angle:Math.PI-yaw,
+       dead:0,alert:1,phase:0,flash:0,hit:0,stamp:now,interval:.055,blend:0};
+   }else if(x!==b.goal[0]||y!==b.goal[1]||z!==b.goal[2]){
+     // Keep a short, adaptive interpolation window. A repeated snapshot
+     // must not restart the blend or move the avatar past its target.
+     const gap=now-b.stamp;
+     if(gap>.012&&gap<.36)b.interval=clamp(b.interval*.45+gap*.55,.035,.20);
+     b.blend=gap>.36?.11:b.interval;
+     b.stamp=now;
+   }
    Object.assign(b,{actor:cache[index],goal:q.pos,hp:q.hp,low,flat,move,shield:q.shield});
    next.push(b);
  }
@@ -7721,7 +7787,9 @@ function syncRoom(state,me){
 function animatePeers(dt){
  for(const b of a.bots){
    const [x,y,z,yaw]=b.goal,turn=Math.PI-yaw-b.angle;
-   b.x=ease(b.x,x,24,dt);b.y=ease(b.y,y,24,dt);b.z=ease(b.z,z,24,dt);
+   const u=b.blend>dt?dt/b.blend:1;
+   b.x+=(x-b.x)*u;b.y+=(y-b.y)*u;b.z+=(z-b.z)*u;
+   b.blend=Math.max(0,b.blend-dt);
    b.angle+=ease(0,Math.atan2(sin(turn),cos(turn)),24,dt);
    b.phase+=dt*b.move*10;
    b.hit=Math.max(0,b.hit-5*dt);b.flash=Math.max(0,b.flash-11*dt);
@@ -8057,7 +8125,7 @@ function movePlayer(dt){
  p.walk+=moved; a.phase=p.walk*2.18;
  const step=Math.floor(a.phase/Math.PI);
  if(step!==p.step&&p.onGround)audio.play('step',.56+.23*a.sprint-.25*p.low);
- p.step=step;p.eye=p.y+1.65-p.low*.56-p.flat*.64+sin(a.phase*2)*a.move*.028*(1-a.ads*.72);
+ p.step=step;p.eye=p.y+1.65-p.low*.56-p.flat*.64+sin(a.phase*2)*a.move*.012*(1-a.ads*.72);
  a.zone=L.zoneAt(p.x,p.z,p.y);
  for(let b of station.supplies)if(b.mesh.visible&&hypot(b.x-p.x,b.z-p.z)<1.31&&Math.abs(p.y-b.y)<1){
    if(a.hp>=100&&a.weapons.every(g=>g.stock>=g.cap*3))continue;
@@ -8097,6 +8165,7 @@ function step(dt){
  if(!a.pvp)for(let b of a.bots)guardAI(b,dt);
  updateFx(dt);
 }
+const actorsInView=new T.Frustum(),viewProjection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2.1);
 function render(dt){
  if(p.x< -14.76){
    portal.normal.set(p.z+9.96,0,-14.76-p.x).normalize();
@@ -8104,15 +8173,19 @@ function render(dt){
  }else{portal.normal.set(0,0,1);portal.constant=500}
  camera.position.set(p.x,p.eye,p.z);
  camera.rotation.set(lookPitch(),-lookYaw(),0,'YXZ');
- const hfov=horizontalFov(settings.fov*(1-.304*a.ads)+3*a.sprint,camera.aspect);
+ const hfov=horizontalFov(settings.fov*(1-.304*a.ads),camera.aspect);
  camera.fov=360/Math.PI*Math.atan(Math.tan(hfov/2)/camera.aspect);camera.updateProjectionMatrix();
  camera.layers.mask=p.x>=28?1:west.visibleLayers(camera,p);
+ camera.updateMatrixWorld();
+ actorsInView.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  for(let b of a.bots){
    b.actor.root.position.set(b.x,b.y,b.z);b.actor.root.rotation.y=b.angle;
    b.actor.root.visible=b.x>=19.7?p.x> -19:L.inLab(b.x,b.z)
      ? (p.x< -14&&p.z< -12||p.x<=-23)
      : (camera.layers.mask&2)!==0||b.x< -11.7&&p.x> -23;
    if(!b.actor.root.visible)continue;
+   bounds.center.set(b.x,b.y+.85,b.z);
+   if(!actorsInView.intersectsSphere(bounds)){b.actor.root.visible=false;continue}
    b.actor.update(dt,{time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,shield:b.shield});
  }
  station.animate(a.t);
@@ -8126,8 +8199,11 @@ function render(dt){
 function schedule(){if(!framePending){framePending=true;requestAnimationFrame(frame)}}
 function frame(now){
  framePending=false;if(mode!=='playing')return;
- // Do not replay a stalled frame as one large camera and character jump.
- const dt=clamp((now-last)/1000,0,1/24);last=now;
+ // Keep real walking speed down to 10 fps. Integrate in short steps so
+ // collision never sees a long jump, and discard tab switches/long freezes.
+ const elapsed=Math.max(0,(now-last)/1000);last=Math.max(now,last);
+ const dt=elapsed>.18?1/24:Math.min(elapsed,.1);
+ adaptScale(elapsed);
  let remaining=dt;
  while(remaining>1e-6&&mode==='playing'){
    let d=Math.min(remaining,1/90);step(d);remaining-=d;
