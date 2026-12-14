@@ -357,7 +357,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.10.1</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.10.2</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head" inert>
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -466,7 +466,71 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 // Lab solids use the same AABBs as createLayout. The modelling datum is
 // 13.4 m below the office. Only the construction helpers use model heights.
 function labWestFlights(){return [[-35.4,-31.3,2.8,4.53,10],[-28.5,-24.96,4.53,6.06,9]]}
+// One source of dimensions for the visible treads, walk surface and open
+// hatch. Coordinates are in the pool model's frame, except for player Y.
+function labPoolAccess(){
+ const x=-24.34,z=-16.375,width=1.88,base=8.8,top=13.4;
+ const flights=[[-24.84,-18.05,6.06,base,17],[-14.7,-10.03,base,6.06,16]];
+ const well={x1:-25.24,x2:-23.44,z1:z-1.105,z2:z+1.105};
+ const slabs=[[-25.6,-19,-20,well.z1],[-25.6,well.x1,well.z1,well.z2],
+              [well.x2,-19,well.z1,well.z2],[-25.6,-19,well.z2,-14.5]];
+ const railX=-23.56,feetX=-24.18,exitX=-22.57,exitZ=-18.05,bottom=-4.6;
+ const rung=(top-base-.055)/14;
+ function near(p){
+   if(!p.onGround||p.x< -25.28||p.x> -22.04)return 0;
+   if(Math.abs(p.y-bottom)<.06&&p.x<=-23.4&&Math.abs(p.z-z)<=1.16)return 1;
+   // The circular player footprint can hug both rounded corners of the
+   // opening, even when neither cardinal clearance is a full radius.
+   if(Math.abs(p.y)<.06&&p.z>=well.z1-1.04&&p.z<=well.z2+.45&&
+      (p.x>well.x2||p.z<well.z1))return -1;
+   return 0;
+ }
+ // Network poses are rounded to millimetres. Only the exact vertical
+ // line and the short step over the lip are outside the normal walk mesh.
+ function contains(x,y,w){
+   return Math.abs(w-z)<.002&&((Math.abs(x-feetX)<.002&&y>=bottom-.002&&y<=.002)||
+     (x>=feetX-.002&&x<=exitX+.002&&Math.abs(y)<.002))||
+     (Math.abs(x-feetX)<.002&&w>=exitZ-.002&&w<=z+.002&&Math.abs(y)<.002);
+ }
+ const rise=1.93,duration=rise+.58;
+ function mount(p,dir){
+   const north=dir<0&&p.x<well.x2+.36&&well.z1-p.z>p.x-well.x2;
+   const endX=north?feetX:exitX,endZ=north?exitZ:z;
+   const startX=dir>0?feetX:endX,startZ=dir>0?z:endZ;
+   const align=Math.max(.16,Math.hypot(p.x-startX,p.z-startZ)/3.25);
+   const corner=dir<0&&p.x<well.x2+.36&&p.z>well.z1-.36;
+   p.climb={x:p.x,z:p.z,startX,startZ,endX,endZ,align,corner,north,elapsed:0,t:dir>0?0:duration,dir};
+   p.prone=false;p.onGround=false;p.peek=null;p.vx=p.vy=p.vz=0;
+ }
+ function advance(p,dt){
+   const c=p.climb;
+   function smooth(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+   if(c.elapsed<c.align){
+     const join=Math.min(c.align-c.elapsed,dt);
+     c.elapsed+=join;dt-=join;
+     const f=smooth(c.elapsed/c.align);
+     // At a corner, step away from the rim before approaching the rail.
+     // A curved approach keeps the whole footprint supported until then.
+     const bend=c.corner?f*(1-f)*(c.north?-1:1):0;
+     p.x=c.x+(c.startX-c.x)*(f+bend);p.z=c.z+(c.startZ-c.z)*(f-bend);
+     if(!dt)return;
+   }
+   // Run the same path backwards on descent or when reversing mid-climb.
+   // Clear the deck completely before moving sideways over the rim.
+   c.t=Math.max(0,Math.min(duration,c.t+dt*c.dir));
+   const u=Math.min(1,c.t/rise),ramp=.105;
+   const f=(u<ramp?u*u/(2*ramp):u>1-ramp?1-ramp-(1-u)**2/(2*ramp):u-ramp/2)/(1-ramp);
+   const step=smooth((c.t-rise)/(duration-rise));
+   p.x=feetX+(c.endX-feetX)*step;
+   p.y=bottom*(1-f);p.z=z+(c.endZ-z)*step;
+   if(c.t===duration||c.t===0){
+     p.climb=null;p.onGround=true;p.y=c.t===0?bottom:0;
+   }
+ }
+ return {x,z,width,base,top,flights,well,slabs,railX,rung,feetX,exitX,exitZ,bottom,near,contains,mount,advance,duration};
+}
 function createLabFloor(){
+ const ladder=labPoolAccess();
  const solids=[],footprint=[],floors=[],blocks=[],roofs=[];
  const Y=h=>Math.round((h-13.4)*1e5)/1e5;
  function add(kind,x,z,w,d,b,t,blocking=true){
@@ -591,7 +655,14 @@ function createLabFloor(){
  wall(-24.5,-32,11,.19,13.4,17.38);
  wall(-29.725,-28,13.45,.14,13.4,17.38);
  wall(-23,-24,.14,8,13.4,17.38);
- wall(-21,-20,4,.16,13.4,17.38);
+ // Extend the orange gallery to the window-side ladder bay. There is no
+ // floor polygon across the well, even for overhead and line-of-sight tests.
+ for(const [l,r,n,s] of ladder.slabs)deck(3,l,r,n,s,13.4);
+ roof(-22.3,-17.25,6.6,5.5,17.38);
+ wall(-25.6,-17.25,.14,5.5,13.4,17.38);
+ wall(-24.3,-20,2.74,.14,13.4,17.38);
+ wall(-22.3,-14.5,6.6,.16,13.4,17.38);
+ wall(-19,-17.25,.18,5.5,13.4,17.38);
  wall(-19,-29.4,.2,5.2,13.4,17.38);
  wall(-19,-22.2,.2,4.4,13.4,17.38);
  beam(-19,-25.6,.38,2.4,16.4,17.38);
@@ -606,7 +677,9 @@ function createLabFloor(){
  deck(2,-43.36,-31.32,-28,-26.48,6.06,3.26);
  deck(2,-43.36,-41.5,-26.48,-23,6.06,3.26);
  deck(2,-43.36,-31.32,-12.42,-8,6.06,3.26);
- deck(2,-31.32,-23,-28,-8,6.06,3.26);
+ deck(2,-31.32,-25.28,-28,-8,6.06,3.26);
+ deck(2,-25.28,-23,-28,-24.84,6.06,3.26);
+ deck(2,-25.28,-23,-10.03,-8,6.06,3.26);
  deck(0,-45.63,-43.63,-28,-27.85,7.8);
  stairs(-44.63,2,-27.85,-24.35,7.8,6.06,10);
  for(const x of [-45.63,-43.63]){
@@ -620,7 +693,8 @@ function createLabFloor(){
  wall(-46.1,-26.175,.2,3.65,2.8,11.8);
  wall(-46.1,-22.9,.2,2.9,2.8,6.06);
  wall(-22.9,-18,.2,20,2.8,13.18);
- wall(-22.9,-14,.2,12,13.18,21);
+ wall(-22.9,-11.25,.2,6.5,13.18,21);
+ wall(-22.9,-17.25,.2,5.5,17.38,21);
  wall(-22.9,-24,.2,8,17.38,21);
  wall(-43.775,-7.9,4.45,.2,2.8,21);wall(-30.585,-7.9,15.17,.2,2.8,21);
  beam(-39.86,-7.9,3.38,.2,8.1,21);
@@ -632,7 +706,7 @@ function createLabFloor(){
  roof(-34.5,-18,23,20,21);
  add('deck',-34.5,-18,23,20,2.56,2.8,false);
  for(const z of [-25.8,-20.2,-14.6,-9.06])prop(-45.79,z,.42,.49,6.01,21);
- for(const z of [-23.14,-18.1,-13.06,-8.15])prop(-23.16,z,.34,.24,6.01,21);
+ for(const z of [-23.14,-18.1,-13.06,-8.15])prop(-23.16,z,.34,.24,6.01,z===-18.1?13.18:21);
  beam(-36.32,-9.61,17.92,3.39,8.10,11.86);
  // Rails at the pool edge. Keep the gaps between the bars open to rays.
  function rail(l,r,n,s){
@@ -656,17 +730,19 @@ function createLabFloor(){
    prop(-30.15,z,.45,.58,6.06,8.59);
    prop(-30.15,z,.89,1.04,8.51,9.23);
  }
- rail(-25.16,-25.16,-24.84,-10.03);
- for(const z of [-24.84,-10.03])prop(-24.1,z,2.12,.08,6.62,7.09);
- // The narrow east service stairs are scenery, not a second floor transition.
- for(let i=0;i<3;i++){
-   const z=-24.65+i*4.93,base=6.06+i*1.37;
-   for(let j=0;j<9;j++){
-     const h=base+(j+1)*1.37/9;
-     add('step',-24.4,z+j*.36,1.52,.36,h-.12,h,false);
+ // Both ends of the maintenance walk meet the same flat landing.
+ for(const [n,s,a,b,count] of ladder.flights){
+   stairs(ladder.x,ladder.width,n,s,a,b,count);
+   rect(2,-25.28,-23.4,n,s);
+   for(const x of [-25.28,-23.4])for(let i=0;i<8;i++){
+     const h=a+(b-a)*(i+.5)/8;
+     prop(x,n+(s-n)*(i+.5)/8,.074,(s-n)/8,6.06,h+.95);
    }
-   add('deck',-24.4,z+3.905,1.55,1.7,base+1.23,base+1.37,false);
  }
+ deck(2,-25.28,-23.4,-18.05,-14.7,ladder.base);
+ for(const x of [-25.28,-23.4])prop(x,ladder.z,.074,3.35,6.06,ladder.base+.95);
+ // Only the player's feet stop at the lip. The shaft stays open to sight.
+ const lip=ladder.well;
  // The closest surface with a slight downward bias stays attached during
  // jumps. Upper and lower flights are separated by at least five metres.
  const floorsAt=indexFootprints(floors,0),blocksAt=indexFootprints(blocks),roofsAt=indexFootprints(roofs,0);
@@ -685,7 +761,10 @@ function createLabFloor(){
  function can(x,z,y=0,r=.36,hit){
    const h=surface(x,z,y);
    if(h===undefined||h>y+.185||h<y-2.75)return false;
-   if(h< -7.3&&z>=-24.86-r&&z<=-10+r&&x>=-25.21-r&&x<=-23)return false;
+   if(h===0&&x>lip.x1-r&&x<lip.x2+r&&z>lip.z1-r&&z<lip.z2+r){
+     const dx=Math.max(0,lip.x1-x,x-lip.x2),dz=Math.max(0,lip.z1-z,z-lip.z2);
+     if(dx*dx+dz*dz<r*r){if(hit)hit.block=lip;return false}
+   }
    for(const b of blocksAt(x,z,r)){
      if(b.h<=h+.12||b.base>=Math.max(h,y)+1.81)continue;
      if(x<=b.x1-r||x>=b.x2+r||z<=b.z1-r||z>=b.z2+r)continue;
@@ -703,7 +782,7 @@ function createLabFloor(){
    }
    return top;
  }
- return {floor,can,overhead,solids,footprint};
+ return {floor,can,overhead,solids,footprint,ladder};
 }
 
 
@@ -739,7 +818,7 @@ function createLayout(){
   zones.push({name:'总裁室 · 东廊',tone:'#66daba'},{name:'黑室 · 观景廊',tone:'#ffa848'},
     {name:'黑室 · 实验厅',tone:'#85de79'});
   const extra=createExpansion(zones);
-  const inLab=(x,z)=>z> -45&&(x<=-19&&z< -18||x<=-23&&z< -8);
+  const inLab=(x,z)=>z> -45&&(x<=-19&&z< -14.4||x<=-23&&z< -8);
   const ceiling=6.35,hall=4.86,landing=1.05,office=1.65,suite=1.35;
   function add(kind,x,z,w,d,h,base=0,rot=0){
     const b={x,z,w,d,h,base,kind,rot,x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2};
@@ -3291,6 +3370,15 @@ function* stationSections(scene,L){
         tool.position.z=mix(tool.position.z,.182,flat);
         tool.rotation.x-=.386*low+.998*flat;
       }
+      // Alternate the reaching arm with the opposite knee on the pool ladder.
+      const climb=kit?(state.climb||0)*live:0;
+      const stride=climb?cos(PI*state.rung):0;
+      if(kit){
+        tool.scale.setScalar(1-climb);
+        shade.material.opacity=.75*(1-climb);
+        pelvis.position.z+=.148*climb;
+        chest.rotation.x-=.094*climb;
+      }
       for(let i=0;i<2;i++){
         const s=i?1:-1, up=rig['upper'+i], fore=rig['fore'+i], thigh=rig['thigh'+i], shin=rig['shin'+i], foot=rig['foot'+i];
         up.position.set(.227*s,.428,0);
@@ -3299,6 +3387,7 @@ function* stationSections(scene,L){
         end.applyQuaternion(tool.quaternion).add(tool.position);
         if(i) end.lerp(mid.set(.444,.104,-.045),falling);
         bend.set(.48*s,-1+.78*flat,1.92*flat-.48).lerp(mid.set(.65*s,-.28,-.14),falling);
+        if(climb)end.lerp(mid.set(s*.23,.62+s*stride*.158,.433-.055*Math.abs(stride)),climb);
         reach(up,fore,end,.278,.252);
         thigh.position.set(s*.103,-.013,0);
         const lift=Math.max(0,s*cos(phase))*m;
@@ -3311,6 +3400,7 @@ function* stationSections(scene,L){
           foot.position.set(foot.position.x+s*.081*flat,cos(pitch)*dy+sin(pitch)*dz,cos(pitch)*dz-sin(pitch)*dy);
         }
         bend.set(s*(.17+.34*aim+.53*falling+flat),0,1-.93*flat);
+        if(climb)foot.position.lerp(mid.set(s*.134,-.586-s*stride*.139,.303-.075*s*stride),climb);
         reach(thigh,shin,foot.position,.412,.414);
         foot.rotation.set(.24*lift-.11*s*step+.47*falling-.9*flat,s*(.131+.2*aim+.36*falling),.09*s*falling);
       }
@@ -3792,6 +3882,64 @@ function createViewmodel(){
    box(black,-59,-66,-303,16,20,25,5,.46,0,.28);
    box(0x41494c,-61,-64,-301,14,19,16,4,.48,0,.28)
  },cloth);
+ // These gloves live in the lab's depth buffer, not the HUD. Each grip
+ // stays on its rung while the other hand reaches for the next one.
+ const grips=new T.Group(),sleeves=[],palms=[],back=new T.Vector3(-1,0,0),armDir=new T.Vector3();
+ grips.visible=false;
+ for(const side of [-1,1]){
+   const palm=new T.Group(),sleeve=new T.Group();
+   palms.push(palm);sleeves.push(sleeve);grips.add(palm,sleeve);
+   palm.scale.setScalar(.001);
+   batch(palm,()=>{
+     box(leather,-79,1,0,58,90,112,21,0,0,.18);
+     box(black,-106,8,0,20,65,99,9,0,0,.18);
+     for(let j=0;j<4;j++){
+       const z=side*(j-1.5)*26,h=49-Math.abs(j-1)*3;
+       box(dark,-35,h,z,98,32,25,10,0,0,.073);
+       box(black,27,h-8,z,55,30,24,10,0,0,-.42);
+       box(leather,59,9,z,25,54,23,10,0,0,-.15);
+       box(graph,-94,38,z,31,34,23,9,0,0,.23);
+       box(0x424c52,-117,13,z,10,42,18,4,0,0,.15);
+     }
+     link(dark,[-88,-26,-side*37],[-41,-46,-side*60],22,17);
+     link(leather,[-41,-46,-side*60],[9,-41,-side*55],17,13);
+     ball(dark,-108,-36,0,46,46,55);
+   },cloth);
+   batch(sleeve,()=>{
+     link(0x434c50,[-565,0,0],[-100,0,0],93,53);
+     ball(0x434c50,-565,0,0,74,93,93);
+     for(let i=0;i<4;i++)link(i%2?0x41484c:0x353d43,[-210-i*31,0,0],[-243-i*31,0,0],66+i*4,72+i*4);
+     link(leather,[-157,0,0],[0,0,0],58,41);
+     link(black,[-161,0,0],[-79,0,0],68,57);
+     link(amber,[-93,0,0],[-86,0,0],60,60);
+     box(black,-127,51,0,74,27,86,9);
+     box(steel,-127,66,0,62,7,72,3);
+     box(dark,-127,71,0,54,6,63,2);
+     for(let j=0;j<3;j++)box(side<0?0x87e2f2:graph,-141+j*14,75,0,6,3,23+j*6,1);
+   },cloth);
+ }
+ function climb(p,ladder){
+   const c=p.climb,reach=c?ease((c.t+.02)/.18)*ease(-p.y/.68):0;
+   grips.visible=reach>.01;
+   if(!grips.visible)return;
+   const height=(p.y-ladder.bottom)/ladder.rung;
+   for(let i=0;i<2;i++){
+     const side=i?1:-1,hand=palms[i],arm=sleeves[i];
+     const cycle=(height+i)*.5,index=Math.floor(cycle);
+     const stretch=ease((cycle-index-.12)/.45),swing=sin(stretch*pi);
+     const rung=5-i+2*(index+stretch),handle=ease((rung-14)*.6);
+     const x=ladder.railX-.152*swing-.18*(1-reach);
+     const y=ladder.bottom+Math.min(16,rung)*ladder.rung-.96*(1-reach);
+     const z=ladder.z+side*(.25+.184*handle+.037*swing);
+     hand.position.set(x,y,z);
+     hand.rotation.set(-side*handle*pi*.5,0,-.17*swing);
+     arm.position.set(x-.105,y-.036,z);
+     // Anchor sleeves below the shoulders even when looking down and back.
+     armDir.set(p.x+.11-.18*sin(p.angle),p.eye-.38,p.z+side*.32).sub(arm.position);
+     arm.scale.set(armDir.length()/565,.001,.001);
+     arm.quaternion.setFromUnitVectors(back,armDir.normalize());
+   }
+ }
  const plainCell=cell.children[0];
  const giltCell=new T.Mesh(plainCell.geometry.clone(),polished);
  const tones=giltCell.geometry.attributes.color;
@@ -3855,7 +4003,7 @@ function createViewmodel(){
    tick=3;index=0;flash.visible=false;flashLight.intensity=0;
    for(const m of shards)m.visible=false;
  }
- return {scene,camera,resize,update,fire,reset}
+ return {scene,camera,resize,update,fire,reset,grips,climb}
 }
 
 
@@ -4202,11 +4350,11 @@ function createHUD(canvas,L){
        ['黑室',38,-2],['南门',37,19],['东梯',53,8]],
      links:[[-33,-38],[-48.5,-33],[27,-39],[50,-37.5],[-51,17.5],[30.4,2.6],[54,7]]},
    {title:'实验池与环廊',mx:2,mz:-8,spanX:119,spanZ:84,
-     labels:[['浮力',-39,-31],['实验池',-37,-18],['货运廊',-37,-3],['离心',-39,14],
+     labels:[['浮力',-39,-31],['实验池',-37,-18],['爬梯',-24.3,-13.2],['货运廊',-37,-3],['离心',-39,14],
        ['楼梯',-51.5,20],['蓝室',41,-29],['楼梯',27,-39],['滑索',48.7,-37.4],['观察室',50,2]],
      links:[[-33,-38],[-48.5,-26],[27,-39],[50,-37.5],[-51,17.5],[54,7]]},
    {title:'总裁室与连廊',mx:10,mz:-14,spanX:102,spanZ:68,
-     labels:[['总裁室',0,5],['西廊',-17,-16],['浮力',-26,-30],['楼梯',-33,-40],['东廊',22,1],['黑室',38,10],['东梯',54,6]],
+     labels:[['总裁室',0,5],['西廊',-17,-16],['浮力',-26,-30],['爬梯',-26.5,-12.8],['楼梯',-33,-40],['东廊',22,1],['黑室',38,10],['东梯',54,6]],
      links:[[-33,-38],[30.4,6.5],[54,7]]}];
  const buildingIds={蓝室:'H1',浮力:'H2',离心:'H3',黑室:'H4'};
  const charts=new Map();
@@ -4214,9 +4362,10 @@ function createHUD(canvas,L){
    const plan=plans[level],lo=[0,-10.59,-5.59,.01][level],hi=[0,-8.1,-2.8,1.9][level];
    plan.rooms=L.lab.footprint.filter(b=>b.level===level);
    plan.edges=L.lab.solids.filter(b=>{
-     if(level===3&&(b.x< -36.6||b.z> -28&&b.x< -23.2)||level===1&&b.z> -30.9&&!(b.x< -46&&b.z<=-29.9))return false;
+     const hatch=b.z>=-20&&b.z<=-14.5&&b.x>=-25.6&&b.x<=-19&&b.base>=-.23;
+     if(level===3&&(b.x< -36.6||b.z> -28&&b.x< -23.2&&!hatch)||level===1&&b.z> -30.9&&!(b.x< -46&&b.z<=-29.9))return false;
      if(b.x< -46&&b.z>=-35.4&&b.kind==='step')return level===(b.z< -29.9?1:2);
-     if(b.kind==='step')return b.h>[0,-11,-8.1,-2.8][level]&&b.h<=hi&&b.x< -25;
+     if(b.kind==='step')return b.h>[0,-11,-8.1,-2.8][level]&&b.h<=hi;
      const floor=level===2&&b.z> -28?-7.33:lo;
      return b.h>floor&&b.base<hi;
    });
@@ -4324,8 +4473,17 @@ function createHUD(canvas,L){
      circle(u,v,expanded?3:4,accent);
      if(!expanded){rect(u-1,v-3,2,6,shade);rect(u-3,v-1,6,2,shade)}
    }
+   if(level>=2){
+     const u=X(L.lab.ladder.x),v=Z(L.lab.ladder.z);
+     if(u>=-6&&u<=w+6&&v>=-7&&v<=h+7){
+       const gold='#ffd470';
+       rect(u-5.5,v-7,11,14,'#17232b');
+       for(const side of [-1,1])rect(u+side*3.3-.8,v-6,1.6,12,gold);
+       for(let j=-1;j<=1;j++)rect(u-3.3,v+j*3.5-.64,6.6,1.28,gold);
+     }
+   }
    if(expanded)for(let [name,u,v] of plan.labels){
-     if(w<380&&['楼梯','东梯','滑索','西廊','东廊','北阶花园','南门'].includes(name))continue;
+     if(w<380&&['楼梯','东梯','滑索','爬梯','西廊','东廊','北阶花园','南门'].includes(name))continue;
      const font=k<3.35?10:14,id=k>=4.2&&buildingIds[name];
      const title=id?id+' '+name:name;
      g.font='bold '+font+'px "Microsoft YaHei",sans-serif';
@@ -4464,7 +4622,8 @@ function createHUD(canvas,L){
    const compact=W<915;
    let mw=compact?122:165;
    map(a,29,28,mw,mw,false);
-   const zoneText=zone===9?'黑室一楼':compact?z.name.split(' · ').pop():z.name;
+   const here=p.climb?'浮力 · 黄梯':zone===2&&p.z> -20?'浮力 · 连廊':z.name;
+   const zoneText=zone===9?'黑室一楼':compact?here.split(' · ').pop():here;
    rect(29,30+mw,mw,34,shade);rect(29,30+mw,4,34,z.tone);text(zoneText,43,47+mw,16);text('TAB',mw+16,mw+47,14,soft,'right',true);
    if(v){
      matchHUD(v,mw);
@@ -4518,7 +4677,22 @@ function createHUD(canvas,L){
    text('/  '+String(gun.stock).padStart(2,'0'),W-94,H-62,28,soft,'left',true);
    for(let i=0;i<gun.cap;i++)rect(W-214+i*184/gun.cap,H-34,184/gun.cap-2.2,6,i<gun.mag?warn:'#29363ee8');
    if(a.feed>0){g.globalAlpha=Math.min(1,a.feed*2);text(a.feedText,W-30,142,16,white,'right');g.globalAlpha=1}
-   if(hp>0&&(p.ride||E.nearRope(p))){
+   const ladder=L.lab.ladder,climb=p.climb,ladderDir=climb?.dir||ladder.near(p);
+   if(hp>0&&ladderDir){
+     const y=cy+H*.2,w=climb?246:218,left=cx-w/2,up=ladderDir>0;
+     const gold='#ffd16b',caption=up?'上行至总裁室连廊':'下行至实验池';
+     rect(left,y-20,w,40,'#061420eb');rect(left,y-20,3,40,gold);
+     const keyX=climb?left+w-61:left+25;
+     rect(keyX-11,y-11,22,22,gold);text('F',keyX,y+.3,18,'#101d28','center',true);
+     if(climb){
+       text(up?'↑  正在上行':'↓  正在下行',left+22,y,16,white);
+       text('换向',keyX+17,y,15,white);
+     }else text('爬梯   '+caption,left+46,y,15,white);
+     if(climb){
+       const t=climb.t/ladder.duration;
+       rect(left,y+18,w,2,'#4c6472');rect(left,y+18,w*(up?t:1-t),2,gold);
+     }
+   }else if(hp>0&&(p.ride||E.nearRope(p))){
      const y=cy+H*.2;
      rect(cx-101,y-17,202,34,shade);rect(cx-101,y-17,3,34,accent);
      text(p.ride?'正在上行  ·  蓝室二楼':'F    搭乘滑索上二楼',cx,y,16,white,'center');
@@ -4529,7 +4703,7 @@ function createHUD(canvas,L){
    }
    g.translate(cx,cy);
    const fade=slot?.65:.86;
-   if(ads<fade&&reload<0&&a.swap<.5){
+   if(!p.climb&&ads<fade&&reload<0&&a.swap<.5){
      g.globalAlpha=1-ads/fade;
      let r=6+a.spread*H*.62;g.shadowBlur=2;g.shadowColor='#010510';
      for(let i=0;i<4;i++){g.rotate(PI/2);rect(-1,r,2,6,white)}
@@ -4552,7 +4726,7 @@ function createHUD(canvas,L){
      rect(0,0,W,H,'#030d14cc');
      const h=Math.min(645,H*.78,W*.6),side=h*.53,left=cx-(h+side+10)/2,top=cy-h/2;
      floorPanels(a,left,top,h+side+10,h);
-     text('航天基地   /   '+L.zones[zone].name,left,top-25,19,white);
+     text('航天基地   /   '+here,left,top-25,19,white);
      text('1 / 2 / 3 或滚轮切层     松开 Tab 关闭',left+h+side+10,top-25,15,soft,'right');
      const y=cy+h/2+25;
      circle(cx-187,y,4.8,red);text('剩余守卫  '+(bots.length-kills),cx-174,y,14,white);
@@ -4926,17 +5100,17 @@ function createWestLink(T,renderer,passage,facadeClip){
  const foyerShell=new T.Box3(new T.Vector3(-50.4,-10.8,-45),new T.Vector3(-35.43,-1.3,-21.08));
  const upperEnd=new T.Box3(new T.Vector3(-36.6,-6,-32.6),new T.Vector3(-29.4,4,-31.4));
  const poolSide=new T.Box3(new T.Vector3(-47.13,-11,-28.44),new T.Vector3(-45.36,-1,-20.87));
- const walkway=new T.Box3(new T.Vector3(-36.6,-.45,-32.3),new T.Vector3(-22.5,4.35,-19.6));
+ const walkway=new T.Box3(new T.Vector3(-36.6,-.45,-32.3),new T.Vector3(-18.85,4.35,-14.3));
  function render(camera,player,frustum,time=0){
    const {x,z}=player;
    // The window is the only view of the plaza. Never submit the campus
    // from the enclosed stairwell, lab, or the main body of the office.
    if(x> -11.9&&!frustum.intersectsBox(officeDoor))return;
    const outside=x< -14.76&&player.y> -2&&frustum.intersectsBox(windowBox)&&
-     (x> -19.46||z> -12.45&&x> -23||z< -19.5&&z>=-32.4&&frustum.intersectsBox(turnWindow));
+     (x> -19.46||z> -12.45&&x> -23||z< -14.4&&z>=-32.4&&frustum.intersectsBox(turnWindow));
    sky.visible=groups.exterior.visible=groups.executive.visible=outside;
    sky.position.copy(camera.position);
-   const north=z<=-45,atLab=x<=-23||x< -14&&z< -17||north;
+   const north=z<=-45,atLab=x<=-23||x< -14&&z< -14.35||north;
    const turning=x>=-36.3&&x<=-29.7&&z<=-31.7&&!north;
    const lobby=north||x< -35.7&&z< -31&&player.y< -7||x< -45.8&&z<=-21;
    // The ground floor exhibits, stair core and pool are separated by
@@ -6781,7 +6955,9 @@ function buildBuoyancy(K,G){
  for(const z of [-27.93,-26.2,-24.41,-21.52])box(-46.1,8.93,z,.21,5.74,.12,iron);
  box(-46.1,9.63,-24.725,.24,.19,6.55,graphite);
  sign(-45.965,10.18,-22.92,2.45,.7,placard('一楼大厅','01   /   RECEPTION'),pi/2);
- box(-22.9,11.9,-14,.2,18.2,12,chamber);
+ box(-22.9,11.9,-11.25,.2,18.2,6.5,chamber);
+ box(-22.9,7.99,-17.25,.2,10.38,5.5,chamber);
+ box(-22.9,19.17,-17.25,.2,3.66,5.5,chamber);
  box(-22.9,7.99,-24,.2,10.38,8,chamber);
  box(-22.9,19.17,-24,.2,3.66,8,chamber);
  box(-34.5,19.17,-28.1,23,3.66,.2,steel);
@@ -6806,7 +6982,8 @@ function buildBuoyancy(K,G){
  for(const [x,z,w,d] of [[-43.54,-17.61,.057,10.72],[-31.14,-19.46,.057,14.4],[-37.34,-12.26,12.04,.057],[-36.41,-26.64,10.49,.057],[-41.66,-24.91,.057,3.47],[-42.6,-23.16,1.87,.057]]){
    box(x,6.069,z,w,.013,d,yellow);
  }
- for(const z of [-23.14,-18.1,-13.06,-8.15])box(-23.16,13.51,z,.34,14.97,.24,steel);
+ for(const z of [-23.14,-13.06,-8.15])box(-23.16,13.51,z,.34,14.97,.24,steel);
+ box(-23.16,9.6,-18.1,.34,7.16,.24,steel);
  box(-23.12,10.37,-14.6,.31,.31,13,graphite);
  box(-23.2,17.61,-14.6,.52,.42,13.04,steel);
  // Far side pressure-control gallery.
@@ -6910,30 +7087,67 @@ function buildBuoyancy(K,G){
    const [x,z]=corners[i],[u,v]=corners[(i+1)%corners.length];
    rail([x,6.06,z],[u,6.06,v]);
  }
- // Landing of the closed maintenance flights.
- for(const z of [-24.65,-19.72,-14.79]){
-   const j=Math.round((z+24.65)/4.93),h=6.06+j*1.37;
-   for(let i=0;i<9;i++)box(-24.4,h+(i+1)*1.37/9-.06,z+i*.36,1.52,.12,.36,steel);
-   for(const x of [-25.13,-23.67]){
-     beam([x,h-.1,z-.18],[x,h+1.27,z+3.06],.14,iron);
-     rail([x,h,z-.18],[x,h+1.37,z+3.06]);
+ // A double approach behind the horizontal vessel. Sloped stringers,
+ // tread noses and the continuous walking surface share both endpoints.
+ const L=labPoolAccess(),brass=mat(0xffbc2f,{emissive:0x503100});
+ const stairLabel=placard('黄梯上楼 ↑','H2   /   GALLERY ACCESS',true);
+ for(const [n,s,b,t,count] of L.flights){
+   const run=(s-n)/count,dh=(t-b)/count,dir=Math.sign(dh);
+   for(let i=0;i<count;i++){
+     const h=b+dh*(i+(dh>0?1:0)),z=n+run*(i+.5);
+     box(L.x,h-.085,z,L.width,.17,run,steel);
+     box(L.x,h-.026,z-dir*(run*.5-.017),L.width-.1,.055,.04,i%4===0?brass:silver);
    }
-   box(-24.4,h+1.3,z+3.905,1.55,.14,1.7,steel);
-   rail([-25.13,h+1.37,z+3.06],[-25.13,h+1.37,z+4.75]);
- }
- for(const z of [-16.7,-16.05])rod([-23.56,8.81,z],[-23.56,19.81,z],.037,yellow);
- for(let i=0;i<30;i++)rod([-23.56,8.91+i*.36,-16.7],[-23.56,8.91+i*.36,-16.05],.026,yellow);
- const warning=placard('禁止通行','H2   /   SERVICE ONLY',true);
- for(const [z,d] of [[-24.84,-1],[-10.03,1]]){
-   for(const x of [-25.16,-23.04]){
-     box(x,6.61,z,.085,1.1,.085,iron);
-     box(x,7.19,z,.083,.065,.088,red);
+   for(const u of [-25.28,-23.4]){
+     beam([u,b-.08,n],[u,t-.08,s],.13,iron,.23);
+     rail([u,b,n],[u,t,s],.95);
    }
-   box(-24.1,6.855,z,2.12,.47,.084,graphite);
-   sign(-24.1,6.855,z+d*.048,1.44,.45,warning,d<0?pi:0);
+   const foot=dir>0?n:s;
+   // The route marker hangs off the pool side, leaving both entrances open.
+   box(-25.31,6.91,foot+dir*.32,.067,1.7,.084,graphite);
+   box(-25.31,7.78,foot+dir*.32,.105,.075,.11,cyan);
+   box(-25.92,7.32,foot+dir*.32,1.43,.49,.074,graphite);
+   sign(-25.92,7.32,foot+dir*.27,1.34,.42,stairLabel,dir>0?pi:0);
+   for(let i=0;i<2;i++)for(const f of [-1,1])
+     box(L.x+.16*f,6.073,foot-dir*(.41+i*.38),.38,.02,.065,brass,dir*f*.53);
  }
- rail([-25.16,6.06,-24.84],[-25.16,6.06,-10.03]);
- for(const z of [-20.86,-16.03,-10.59])box(-25.086,7.38+(z+20.86)*.135,z,.12,2.64+(z+20.86)*.27,.12,iron);
+ box(L.x,L.base-.11,L.z,L.width,.22,3.35,steel);
+ for(const u of [-25.28,-23.4]){
+   box(u,L.base-.09,L.z,.13,.24,3.35,graphite);
+   for(const v of [-18.05,-14.7]){
+     box(u,7.35,v,.13,2.58,.13,iron);
+     box(u,6.14,v,.21,.16,.21,steel);
+   }
+ }
+ rail([-25.28,L.base,-18.05],[-25.28,L.base,-14.7],.95);
+ for(const d of [-1,1]){
+   rail([-23.4,L.base,L.z+d*1.675],[-23.4,L.base,L.z+d*.61],.95);
+   box(-23.96,L.base+.009,L.z+d*.58,.92,.015,.056,brass);
+ }
+ // The two yellow stiles protrude above the deck as handholds. The lip is
+ // cut out in buildSkywalk, so the view through every rung remains open.
+ for(const d of [-1,1]){
+   const v=L.z+d*.434;
+   box(L.railX,(L.base+L.top+.81)/2,v,.081,L.top+.81-L.base,.068,brass);
+   box(L.railX,L.top+.82,v,.092,.06,.077,graphite);
+   for(const h of [L.base+.22,L.base+1.55,L.base+3.04,L.top-.135]){
+     box(-23.285,h,v,.53,.071,.063,steel);
+     box(-23.05,h,v,.07,.23,.14,iron);
+     box(L.railX,h,v,.103,.148,.087,graphite);
+   }
+   box(L.railX,L.top+.49,v,.094,.29,.076,graphite);
+   box(L.railX,L.top+.679,v,.093,.043,.075,warm);
+ }
+ for(let i=1;i<=14;i++){
+   const h=L.base+L.rung*i;
+   box(L.railX,h,L.z,.094,.057,.862,brass);
+   box(L.railX-.052,h,L.z,.014,.031,.56,iron);
+ }
+ box(-23.038,10.53,L.z,.051,3.35,1.32,iron);
+ for(const h of [9.62,10.88,12.14]){
+   for(const d of [-1,1])box(-23.07,h,L.z+d*.147,.021,.063,.37,brass,0,0,d*.56);
+ }
+ for(const v of [L.z-.675,L.z+.675])box(-23.08,10.92,v,.055,3.87,.035,cyan);
  // The basin is entirely below the existing inspection deck. The water
  // never crosses a walkable surface. Its waves use the simulation clock.
  const clock={value:0};
@@ -7074,7 +7288,49 @@ function buildSkywalk(K,passage){
  windowWall(-36.45,-28,-23,-28,5);
  floor(-21,-24,4,8,tile('#706e69',3,7),stone);
  windowWall(-23,-28,-23,-20,3);
- box(-21,y+.008,-24,2.5,.014,8,amber);wall(-21,-20,4,.16,stone,amber);
+ box(-21,y+.008,-24,2.5,.014,8,amber);
+ // Window-side bay at the end of the orange gallery. The four floor
+ // panels leave the exact same void as the walk surface and collision.
+ const access=labPoolAccess(),well=access.well;
+ const landingTile=tile('#68635b',3,2),warning=mat(0xf7b73d,{emissive:0x542e08});
+ for(const [l,r,n,s] of access.slabs)
+   box((l+r)/2,y-.11,(n+s)/2,r-l,.22,s-n,landingTile);
+ box(-22.3,y+4.08,-17.25,6.6,.2,5.5,stone);
+ windowWall(-25.6,-20,-25.6,-14.5,2);
+ windowWall(-25.6,-20,-23,-20,1);
+ wall(-22.3,-14.5,6.6,.16,stone,amber);
+ // Share the back of the white passage wall instead of drawing a second wall.
+ box(-19.103,y+2,-17.26,.022,3.98,5.44,stone);
+ box(-19.121,y+.59,-17.26,.018,.89,5.44,amber);
+ box(-19.13,y+.087,-17.26,.027,.174,5.44,steel);
+ box(-21,y+.008,-17.28,2.5,.014,5.44,amber);
+ box(-22.771,y+.008,access.z,1.04,.014,1.68,amber);
+ // Black edge trim, hazard paint and a recessed light at the head of the ladder.
+ for(const u of [well.x1,well.x2]){
+   const x=u+(u===well.x1?-.065:.065);
+   box(x,y-.085,access.z,.13,.258,2.42,trim);
+   for(let j=0;j<10;j++)box(x,y+.049,well.z1+.112+j*.221,.117,.012,.121,warning,-.48);
+ }
+ for(const v of [well.z1,well.z2]){
+   const z=v+(v===well.z1?-.066:.066);
+   box(access.x,y-.085,z,1.8,.258,.13,trim);
+   for(let j=0;j<8;j++)box(well.x1+.112+j*.225,y+.049,z,.108,.012,.123,warning,-.48);
+   box(access.x,y-.23,z,1.96,.065,.13,steel);
+   box(access.x,y-.27,z,1.23,.027,.081,strip);
+ }
+ box(-25.572,y-.23,-17.25,.182,.42,5.51,steel);
+ box(-25.669,y-.27,-17.25,.027,.066,5.32,warning);
+ box(-25.692,y-.19,access.z,.063,.52,1.77,trim);
+ for(const x of [-24.2,-20.18]){
+   box(x,y+.35,-14.64,1.04,.44,.084,trim);
+   box(x,y+.37,-14.699,.94,.27,.056,strip);
+ }
+ for(const v of [-16.4,-20.27,-24.04]){
+   box(-21,y+3.915,v,1.56,.125,.36,steel);
+   box(-21,y+3.84,v,1.34,.031,.238,strip);
+ }
+ for(let j=0;j<3;j++)for(const f of [-1,1])
+   box(-21+f*.176,y+.021,-18.68-j*.412,.438,.009,.067,warning,-f*.57);
  wall(-19,-29.4,.2,5.2,stone,amber);wall(-19,-22.2,.2,4.4,stone,amber);
  box(-19,y+3.61,-25.6,.24,.78,2.4,stone);
  for(let f of [-1,1])box(-19,y+1.55,-25.6+1.21*f,.38,3.1,.14,steel);
@@ -7094,6 +7350,9 @@ function buildSkywalk(K,passage){
      c.fillStyle='#95d9f7';c.font='bold 34px Arial';c.fillText(code,52,167);
    },640,208);
  }
+ sign(-25.729,y-.19,access.z,1.57,.46,plaque('爬梯上楼','H2    /    LADDER'),-pi/2);
+ sign(-19.13,y+1.91,access.z,2.55,.79,plaque('← 总裁室','EXECUTIVE    /    LINK'),-pi/2);
+ sign(-23.58,y+1.535,-14.598,2.75,.87,plaque('↓ 实验池','H2    /    LADDER DOWN'),pi);
  sign(-18.85,y+3.56,-25.6,1.89,.61,plaque('浮力室','H2   /   BUOYANCY    03'),pi/2);
  sign(-19.15,y+3.56,-25.6,1.89,.61,plaque('总裁室','EXECUTIVE   /   LINK'),-pi/2);
  sign(-33,y+3.53,-31.79,2.38,.73,plaque('观察室  ↓','02   /   CONTROL ROOM'));
@@ -9883,8 +10142,9 @@ function createMatch(L,name,invitation,events){
      if(cost>budget)return;
      // Position is rounded to a millimetre on the wire. Test both sides
      // of a prop edge and allow for the floor falling away on downhill jumps.
-     if(!L.can(x,z,y,.35)||y<L.ground(x,z,.358,y)-.08||
-        y>L.ground(x,z,.362,y)+2.75||y+1.81>L.overhead(x,z,.36,y)+.08)return;
+     const onLadder=L.lab.ladder.contains(x,y,z);
+     if(!onLadder&&(!L.can(x,z,y,.35)||y<L.ground(x,z,.358,y)-.08||
+        y>L.ground(x,z,.362,y)+2.75||y+1.81>L.overhead(x,z,.36,y)+.08))return;
      const sent=Number.isSafeInteger(m.at)?m.at:null;
      const span=sent===null?elapsed:b.sent===null?0:Math.max(0,(sent-b.sent)/1000);
      b.credit=Math.min(budget-cost,Math.max(.75,budget-span));
@@ -10084,7 +10344,7 @@ function bindings(){
  const rows=[
    ['移动','W A S D'],['转动视角','鼠标'],['开火','左键'],[settings.aimMode?'点击切换开镜':'按住开镜','右键'],
    ['单点 / 全自动','C'],['换弹','R'],['主装备','1'],['备用装备','2'],
-   ['奔跑','Shift'],['按住蹲下','Ctrl'],['趴下 / 起身','Z'],['跳跃','Space'],['蓝室滑索上行','F'],['左探头 / 右探头（按住）','Q E'],[a?.pvp?'地图与战绩':'平面图','Tab'],[a?.pvp?'对战菜单':'暂停','Esc'],['备用视角','← ↑ ↓ →']
+   ['奔跑','Shift'],['按住蹲下','Ctrl'],['趴下 / 起身','Z'],['跳跃','Space'],['浮力爬梯 / 蓝室滑索','F'],['左探头 / 右探头（按住）','Q E'],[a?.pvp?'地图与战绩':'平面图','Tab'],[a?.pvp?'对战菜单':'暂停','Esc'],['备用视角','← ↑ ↓ →']
  ];
  for(const [action,combo] of rows){
    const el=document.createElement('div');el.textContent=action;const k=document.createElement('span');
@@ -10177,6 +10437,7 @@ async function makeScene(){
    for(const s of station.supplies)if(L.inLab(s.x,s.z))s.mesh.traverse(obj=>obj.layers.set(0));
    await bootProgress(44);
    west=createWestLink(T,renderer,L.passage,facadeClip);
+   west.scene.add(vm.grips);
    await bootProgress(52);
    east=createEastLink(T,renderer,L.east);
    await bootProgress(57);
@@ -10252,7 +10513,7 @@ async function warmLink(loading=false){
 }
 function initRound(){
  vm.reset();autoLoad=0;
- p={...L.spawn,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
+ p={...L.spawn,grip:0,climb:null,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const bots=L.spawns.map(([x,z,type,y],i)=>({
    actor:actors[i],x,z,y:L.floorY(x,z,y),homeX:x,homeZ:z,homeY:L.floorY(x,z,y),type,hp:[88,100,129][type],angle:i?rand()*TAU:-Math.PI/2,side:.55,
    wait:i?rand()*1.5:1.9,next:0,seen:0,cool:0,mx:0,mz:0,dead:0,hit:0,flash:0,phase:rand()*TAU,move:0,alert:0,blocked:0
@@ -10366,7 +10627,7 @@ function sendPose(dir,slot){
  match.input(playerPose(),dir,slot,p.peek?.lean);
 }
 function setPosition([x,y,z]){
- Object.assign(p,{x,y,z,ride:null,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
+ Object.assign(p,{x,y,z,ride:null,climb:null,grip:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
  a.zone=L.zoneAt(x,z,y);
 }
 function spawnPlayer(me){
@@ -10491,6 +10752,7 @@ document.addEventListener('mousemove',e=>{
 view.addEventListener('mousedown',e=>{
  if(mode!=='playing'||a.hp<=0||a.bigMap)return;e.preventDefault();
  if(!document.pointerLockElement)lock();
+ if(p.climb)return;
  if(e.button===2)mouseAim=settings.aimMode?!mouseAim:true;
  if(e.button===0&&!a.complete&&a.reload<0&&!a.swapT){
    fireHeld=a.weapons[a.slot].auto;
@@ -10515,6 +10777,12 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Tab'){a.bigMap=true;a.mapFloor=0;stopFire();mouseAim=false}
  if(a.bigMap&&/^Digit[123]$/.test(e.code)){a.mapFloor=+e.code.slice(-1);return}
  if(a.hp<=0)return;
+ if(p.climb){
+   if(e.code==='KeyF'&&!a.bigMap&&!a.complete){
+     p.climb.dir*=-1;audio.play('click',.55);
+   }
+   return;
+ }
  if(e.code==='KeyC'&&!a.bigMap&&!a.swapT&&!a.complete){
    const gun=a.weapons[a.slot];
    stopFire();gun.auto=!gun.auto;
@@ -10522,8 +10790,14 @@ window.addEventListener('keydown',e=>{
    audio.play('click',.65);
  }
  if(!a.bigMap&&!a.complete){
-   if(e.code==='KeyF'&&!p.ride&&L.extra.nearRope(p)){
-     p.ride={x:p.x,z:p.z,time:0};p.prone=false;p.onGround=false;audio.play('click',.69);
+   if(e.code==='KeyF'&&!p.ride){
+     const dir=L.lab.ladder.near(p);
+     if(dir){
+       stopFire();mouseAim=false;
+       L.lab.ladder.mount(p,dir);audio.play('click',.69);
+     }else if(L.extra.nearRope(p)){
+       p.ride={x:p.x,z:p.z,time:0};p.prone=false;p.onGround=false;audio.play('click',.69);
+     }
    }
    if(e.code==='KeyZ'&&p.onGround)p.prone=!p.prone;
    if(e.code==='ControlLeft'||e.code==='ControlRight')p.prone=false;
@@ -10752,7 +11026,7 @@ function guardAI(b,dt){
  b.phase+=moved*5.05;b.move=ease(b.move,clamp(moved/dt*.86),11,dt);b.alert=ease(b.alert,b.seen>0?1:0,8,dt);
 }
 function updateLean(dt){
- const target=a.bigMap||a.complete?0:down('KeyE')-down('KeyQ');
+ const target=p.climb||a.bigMap||a.complete?0:down('KeyE')-down('KeyQ');
  if(!target&&!p.peek)return;
  let lean=ease(p.peek?.lean||0,target,19,dt);
  if(Math.abs(lean-target)<.005)lean=target;
@@ -10764,10 +11038,21 @@ function movePlayer(dt){
  const turn=(down('ArrowRight')-down('ArrowLeft'))*1.9*dt;
  p.angle+=turn;p.pitch=clamp(p.pitch+(down('ArrowUp')-down('ArrowDown'))*1.4*dt,-1.46,1.46);
  const x=down('KeyD')-down('KeyA'),z=down('KeyW')-down('KeyS'),len=hypot(x,z)||1;
- const low=p.prone||down('ControlLeft')||down('ControlRight');
+ const low=!p.climb&&(p.prone||down('ControlLeft')||down('ControlRight'));
  const run=(down('ShiftLeft')||down('ShiftRight'))&&z>0&&!mouseAim&&!low&&p.flat<.1&&!a.cooldown&&a.reload<0;
  p.low=ease(p.low,low?1:0,14,dt);p.flat=ease(p.flat,p.prone?1:0,10,dt);
  a.sprint=ease(a.sprint,run?1:0,11,dt);
+ if(p.climb||p.grip)p.grip=clamp((p.grip||0)+(p.climb?1:-1)*dt*6);
+ if(p.climb){
+   const ladder=L.lab.ladder,prev=Math.floor((p.y-ladder.bottom)*2);
+   ladder.advance(p,dt);a.move=0;a.sprint=0;
+   const height=p.y-ladder.bottom;
+   if(!p.climb)audio.play('land',.44);
+   else if(prev!==Math.floor(height*2))audio.play('step',.49);
+   p.eye=p.y+1.65-p.low*.56-p.flat*.64+.013*sin(height*4*Math.PI)*Math.min(1,-p.y*4);
+   a.zone=L.zoneAt(p.x,p.z,p.y);
+   return;
+ }
  if(p.ride){
    L.extra.ascend(p,dt);a.move=0;a.sprint=0;
    p.eye=p.y+1.65-p.low*.56-p.flat*.64;a.zone=L.zoneAt(p.x,p.z,p.y);
@@ -10860,12 +11145,23 @@ function render(dt){
    if(!b.actor.root.visible)continue;
    bounds.center.set(b.x,b.y+.85,b.z);
    if(!cameraFrustum.intersectsSphere(bounds)){b.actor.root.visible=false;continue}
-   b.actor.update(dt,{time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield});
+   // Derive the remote climbing pose from the interpolated position. Keep
+   // the existing seven-field room protocol and leave local aim independent.
+   const rail=L.lab.ladder;
+   let climb=0;
+   if(a.pvp&&b.hp&&Math.abs(b.x-rail.feetX)<.09&&Math.abs(b.z-rail.z)<.09){
+     climb=clamp(Math.min(b.y-rail.bottom,-b.y)*3.4);
+     const delta=Math.PI/2-b.angle;
+     b.actor.root.rotation.y+=Math.atan2(sin(delta),cos(delta))*climb;
+   }
+   b.actor.update(dt,{time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield,
+     climb,rung:climb?(b.y-rail.bottom)/rail.rung:0});
  }
  station.cull(camera,cameraFrustum);
  station.animate(a.t);
  vm.camera.rotation.z=.10*lean;
- vm.update(dt,{time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swap:a.swap,skin:settings.skin});
+ vm.climb(p,L.lab.ladder);
+ vm.update(dt,{time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swap:Math.max(a.swap,1.85*p.grip),skin:settings.skin});
  renderer.clear();renderer.render(scene,camera);
  if(visible.west)west.render(camera,v,cameraFrustum,a.t);
  if(visible.east)east.render(camera,v,cameraFrustum,visible.lowerHall);
