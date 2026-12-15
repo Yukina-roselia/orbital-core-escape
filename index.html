@@ -443,7 +443,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.15.1</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.16.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head" inert>
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -4488,7 +4488,7 @@ function* stationSections(scene,L){
       const live=1-falling, m=move*live, aim=alert*live;
       const step=sin(phase)*m, bounce=Math.abs(cos(phase))*m;
       const breath=sin(time*2.54+seed)*live;
-      const recoil=hit*live, stagger=sin(dead*PI), jolt=flash*live;
+      const recoil=hit*live, nod=state.headHit?recoil*recoil:0, stagger=sin(dead*PI), jolt=flash*live;
       const flat=kit?T.MathUtils.clamp(state.flat||0,0,1)*live:0;
       const low=kit||role==='heavy'?T.MathUtils.clamp(state.low||0,0,1)*live*(1-flat):0;
       // The avatar faces local +Z, so the player's right is local -X.
@@ -4501,8 +4501,8 @@ function* stationSections(scene,L){
       chest.rotation.set(mix(.035+.084*aim+.097*m+.008*breath-.26*recoil-.03*jolt-.22*stagger,-.19,flat)+.386*low,
         -.128*step+.1*recoil-.084*falling,.039*step-.14*recoil+.01*falling+bendAngle);
       head.position.set(-.032*aim,.718,.022+.035*aim+.012*m);
-      head.rotation.set(-pitch-chest.rotation.x*.82-.033*aim+.046*breath-.138*recoil-.044*falling,
-        -chest.rotation.y*.84+.21*sin(time*.87+seed)*(1-aim)*live+.46*falling,.093*aim+.046*recoil-.68*bendAngle);
+      head.rotation.set(-pitch-chest.rotation.x*.82-.033*aim+.046*breath-.138*recoil-.30*nod-.044*falling,
+        -chest.rotation.y*.84+.21*sin(time*.87+seed)*(1-aim)*live+.46*falling,.093*aim+.046*recoil+.155*nod-.68*bendAngle);
       tool.position.set(-.115+.033*aim-.24*falling,.314+.075*aim+.009*breath-.235*falling,
         .225+.026*aim-.03*jolt-.209*falling);
       tool.rotation.set(.39-.521*aim-.11*jolt-.09*recoil+.035*step+1.01*falling,
@@ -5620,7 +5620,7 @@ function createViewmodel(){
 // Original, locally synthesized game audio. All source buffers are reused.
 function createSound() {
   const rate = 32000, tau = 2 * Math.PI, cache = new Map();
-  let ctx, master, bus, air, airSource, level = .8, running = false, foot = 0;
+  let ctx, master, bus, air, airSource, lastHead, level = .8, running = false, foot = 0;
   const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
   const coefficient = hz => 1 - Math.exp(-tau * hz / rate);
 
@@ -5704,7 +5704,7 @@ function createSound() {
 
   // Synthesize short cues between scene setup tasks. Each buffer can also
   // be created on demand when audio unlocks after the initial load.
-  const pending=['enemy','hurt','fire','impact','hit','kill','side','swap','magout','magin','ready','pickup','click','empty','deep','draw','swish','cycle','ward','wave','deflect','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
+  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','deep','draw','swish','cycle','ward','wave','deflect','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
   function primeNext(){
     if(!pending.length||!ctx||ctx.state==='closed')return;
     const id=pending.shift();
@@ -5870,6 +5870,17 @@ function createSound() {
         room = .37;
         break;
       }
+      case 'head':
+        // Three short, glassy attacks. Keep the third decay above the
+        // impact and the overall level below the compressor threshold.
+        for (const [t,hz,amp] of [[0,1567.98,.21],[.086,1760,.154],[.175,2093,.142]]) {
+          tone(t,hz*1.006,hz,t ? .054 : .039,amp,.0008);
+          tone(t,hz*2.38,hz*2.37,.016,amp*.32,.0005);
+          tone(t,hz*3.16,hz*3.16,.008,amp*.12,.0004);
+          noise(t,2700,8400,.0038,.125);
+        }
+        tone(0,490,310,.026,.077);room=.12;
+        break;
       case 'hit': case 'kill':
         tick(0, 1970, .49);
         tick(.022, 1620, .26);
@@ -5945,6 +5956,14 @@ function createSound() {
       src.playbackRate.value = .955 + Math.random() * .09;
     }
     amp.gain.value = clamp(v, 0, 1.5);
+    if (id === 'head') {
+      // Replace the previous tail on quick repeats. A short fade avoids
+      // both a click and multiple bells accumulating on a burst of replies.
+      if (lastHead && lastHead.context === ctx)
+        lastHead.gain.setTargetAtTime(0, ctx.currentTime, .003);
+      lastHead = amp;
+      src.onended = () => { if (lastHead === amp) lastHead = null; };
+    }
     src.connect(amp);
     if (pan && ctx.createStereoPanner) {
       const p = ctx.createStereoPanner();
@@ -6275,6 +6294,25 @@ function createHUD(canvas,L){
    rect(x,y+39,186*Math.max(0,Math.min(1,active?v.reveal/4:1-v.chargeIn/30)),2,color);
    g.restore();
  }
+ function connection(v){
+   const net=v.network;if(!net||!net.total)return;
+   const lost=net.mode==='retry'||performance.now()*.001-v.received>.85;
+   const ms=net.ms,poor=lost||ms>=190,mid=ms>=95;
+   const color=poor?'#ff8662':mid?'#ffd47c':'#7ee5ce';
+   const yy=147,x=W-215;
+   const label=lost?'等待同步':net.mode==='mixed'?'混合':net.mode==='relay'?'中继':'直连';
+   const showMax=v.id===v.host&&net.total>1;
+   g.save();g.shadowBlur=0;rect(x,yy,186,26,'#06121cd9');
+   for(let j=0;j<3;j++){
+     rect(x+11+j*5,yy+19-(5+4*j),3,5+4*j,j<(poor?1:mid?2:3)?color:'#576270');
+   }
+   text(label,x+32,yy+13,13,soft);
+   if(!lost&&ms!=null){
+     if(showMax)text('最高',x+87,yy+13,12,soft);
+     text(Math.max(1,ms)+' ms',x+174,yy+12,16,color,'right',true);
+   }else if(!lost)text(net.legacy?'兼容模式':'测速中',x+174,yy+13,12,soft,'right');
+   g.restore();
+ }
  function matchHUD(v,mw){
    const team=teams[v.team],narrow=W<865;
    const size=Math.min(1,Math.max(.65,(W-460)/380));
@@ -6286,7 +6324,7 @@ function createHUD(canvas,L){
    const n=narrow?13:15;
    text('击杀',x+12,y+42,n,soft);text(v.kills,x+w*.46,y+41,21,white,'right',true);
    text('阵亡',x+w*.55,y+42,n,soft);text(v.deaths,x+w-10,y+41,21,white,'right',true);
-   if(v.spawnIn<=0)scanMeter(v,narrow);
+   if(v.spawnIn<=0){scanMeter(v,narrow);connection(v)}
    scanWarning(v,narrow?85:137);
    if(v.shield>0&&v.spawnIn<=0){
      const y=H-143;
@@ -6604,10 +6642,32 @@ function createHUD(canvas,L){
    }
    if(a.marker>0){
      g.save();g.rotate(PI/4);g.globalAlpha=Math.min(1,a.marker*9);
-     for(let i=0;i<4;i++){g.rotate(PI/2);rect(-1.4,8,2.8,9,a.fatal?red:a.deflect>0?'#79efff':white)}
+     const critical=a.headMark>0,expand=critical?Math.max(0,(a.marker-.15)*58):0;
+     const tone=a.fatal?red:critical?'#ffce62':a.deflect>0?'#79efff':white;
+     for(let i=0;i<4;i++){
+       g.rotate(PI/2);
+       if(critical){
+         rect(-2.6,7+expand,5.2,13,'#351b0cc9');
+         rect(-1.65,8+expand,3.3,11,tone);
+         rect(-1.35,22+expand,2.7,4,'#ffecad');
+       }else rect(-1.4,8,2.8,9,tone);
+     }
      g.restore();
    }
-   if(a.marker>0&&a.heavyHead)text('头部 ×3',0,36,14,'#ffe79d','center');
+   if(a.headMark>0){
+     g.save();g.globalAlpha=Math.min(1,a.headMark*8);
+     g.translate(0,40-Math.max(0,.32-a.headMark)*8);
+     const gold='#ffdb80',label=a.heavyHead?'头部 ×3':a.fatal?'爆头击倒':'头部命中';
+     path([[-46,-12],[46,-12],[40,12],[-52,12]],'#1b1511dc');
+     path([[-49,-12],[-46,-12],[-52,12],[-55,12]],gold);
+     path([[46,-12],[49,-12],[43,12],[40,12]],gold);
+     text(label,-2,0,15,gold,'center');g.restore();
+   }
+   if(a.headHurt>0){
+     g.save();g.globalAlpha=Math.min(1,a.headHurt*7);
+     rect(-42,-68,84,23,'#471709df');rect(-42,-68,84,2,red);
+     text('头部受击',0,-55,14,'#ffcec0','center');g.restore();
+   }
    if(a.deflect>0&&!a.fatal){
      g.save();g.globalAlpha=Math.min(1,a.deflect*10);
      path([[-6,26],[0,24],[6,26],[5,32],[0,36],[-5,32],[-6,26]],'#79efff',1.7);
@@ -13844,64 +13904,125 @@ function roomToken(){
  const letters='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  return Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>letters[v&31]).join('');
 }
-function createRoomNet(code,id,{ready,receive,problem}){
+function createRoomNet(code,id,{ready,receive,problem,preview}){
  const host=id==='host',peers=new Map(),te=new TextEncoder(),td=new TextDecoder();
  const enc=s=>te.encode(s),field=v=>[v.length>>8,v.length&255,...v];
  const valid=v=>typeof v==='string'&&/^[A-Z2-9]{12}$/.test(v);
  let socket,key,topic,online=false,closed=false,opened=false,attempt=0,lastAck=0;
  let keepalive,timeout,retry,serial=Promise.resolve(),buffer=new Uint8Array();
+ // All movement packets contain a complete pose. Loss of an earlier packet
+ // never prevents decoding a newer one. Old builds still get JSON objects.
+ const links=new Map();
+ const now=()=>performance.now();
+ function register(other,v2,fast=true,rtc=true){
+   let link=links.get(other);
+   if(!link){
+     link={v2,fast,rtc,attempts:0,retryAt:0,probeAt:0,rtt:null,ping:0};
+     links.set(other,link);
+   }
+   return link;
+ }
+ function compact(d){
+   if(d.kind==='pose'&&!d.dir&&d.transient)
+     return ['p',d.round,d.seq,d.life,d.pos,d.slot,d.lean,d.pull,d.at,d.after||0];
+   if(d.kind!=='state'||d.phase!=='play')return d;
+   return ['s',d.seq,d.round,d.goal,d.duration,d.maxHp,d.scores,d.remaining,
+     d.players.map(b=>[b.id,b.name,b.team,b.hp,b.kills,b.deaths,b.life,b.pos,b.slot,b.lean,b.pull,
+       Math.ceil(b.spawnIn*1000),Math.ceil(b.shield*1000),b.used,b.scanLeft,b.at,b.ack]),d.fan?1:0,
+     d.fx?.map(e=>[e.seq,e.slot,e.source,e.target,(e.head?1:0)|(e.kill?2:0),e.origin.map(v=>+v.toFixed(3)),
+       e.dir.map(v=>+v.toFixed(4)),+e.dist.toFixed(3)])];
+ }
+ function unpack(d){
+   if(!Array.isArray(d))return d;
+   if(d[0]==='p'&&d.length===10){
+     const [,round,seq,life,pos,slot,lean,pull,at,after]=d;
+     return {kind:'pose',round,seq,life,pos,slot,lean,pull,at,after,transient:true};
+   }
+   if(host||d[0]!=='s'||!Array.isArray(d[8])||d[8].length>8)return;
+   const [,seq,round,goal,duration,maxHp,scores,remaining,rows]=d;
+   const players=rows.map(([id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawn,guard,used,scanLeft,at,ack])=>
+      ({id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawnIn:spawn/1000,shield:guard/1000,used,scanLeft,at,ack}));
+   const fx=Array.isArray(d[10])&&d[10].length<=6?d[10].map(([seq,slot,source,target,flags,origin,dir,dist])=>
+     ({kind:'effect',round,seq,slot,source,target,head:!!(flags&1),kill:!!(flags&2),origin,dir,dist})):undefined;
+   return {kind:'state',v:2,fan:d[9]===1,phase:'play',seq,round,goal,duration,maxHp,scores,remaining,winner:null,reason:'',players,fx};
+ }
+ let watchTimer,sendPrefix,movePrefix,subscribed=false,fan=false,fanSeq=-1;
  function packet(header,body){
    const prefix=[header];
    for(let n=body.length;;){
      const digit=n%128;n=Math.floor(n/128);prefix.push(digit+(n?128:0));if(!n)break;
    }
-   if(socket?.readyState===1)socket.send(new Uint8Array([...prefix,...body]));
+   if(socket?.readyState===1){
+     const frame=new Uint8Array(prefix.length+body.length);
+     frame.set(prefix);frame.set(body,prefix.length);socket.send(frame);
+   }
  }
- // Leave control messages reliable, but never queue seconds of obsolete
- // movement behind an encryption task or a congested socket.
+ // A busy relay only needs the most recent movement. Encryption, control
+ // events and the final leave still finish in send order.
  const pending=new Map();
- function relay(to,data){
-   if(!online||socket.bufferedAmount>(data.transient?4096:65536))return;
-   if(data.transient)pending.set(to,data);
-   const bytes=enc(JSON.stringify([id,to,data]));
-   if(bytes.length>16384)return;
-   const iv=crypto.getRandomValues(new Uint8Array(12));
+ function relay(to,data,transient=!!data.transient){
+   if(!online||socket.bufferedAmount>(transient?2304:65536))return;
+   if(transient)pending.set(to,data);
+   else if(data.kind==='pose'||data.kind==='state'||data[0]==='s')pending.delete(to);
+   const ws=socket;
    serial=serial.then(async()=>{
-     if(data.transient){
+     if(!online||socket!==ws)return;
+     if(transient){
        if(pending.get(to)!==data||closed)return;
        pending.delete(to);
+       if(ws.bufferedAmount>2304)return;
      }
-     const body=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes);
-     if(online)packet(48,[...field(enc(topic+(host?'/out':'/in'))),...iv,...new Uint8Array(body)]);
+     const bytes=enc(JSON.stringify([id,to,data]));
+     if(bytes.length>16384)return;
+     const iv=crypto.getRandomValues(new Uint8Array(12));
+     const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes));
+     if(!online||socket!==ws)return;
+     // A single encrypted movement packet can reach the host and, on
+     // slow relays, the other viewers. Never fan out controls, signals,
+     // or anything affecting the score. The normal route is the fallback.
+     const prefix=!host&&fan&&transient&&data[0]==='p'?movePrefix:sendPrefix;
+     const out=new Uint8Array(prefix.length+iv.length+cipher.length);
+     out.set(prefix);out.set(iv,prefix.length);out.set(cipher,prefix.length+iv.length);
+     packet(48,out);
    }).catch(()=>{});
  }
  // Async decryption is serialized so a team choice can't overtake a join.
  let incoming=Promise.resolve();
  function mqtt(header,body){
-   if(header===32&&body[1]===0)packet(130,[0,1,...field(enc(topic+(host?'/in':'/out'))),0]);
+   if(header===32&&body[1]===0)packet(130,[0,1,...field(enc(topic+(host?'/in':'/out'))),0,...field(enc(topic+'/move')),0]);
    if(header===144&&body[2]===0){
+     subscribed=body[3]===0;
      online=true;attempt=0;lastAck=Date.now();clearTimeout(timeout);
      keepalive=setInterval(()=>{
        if(Date.now()-lastAck>35000){socket.close();return}
        packet(192,[]);
      },12000);
-     if(!opened){opened=true;ready()}
+     if(!opened){opened=true;watchTimer=setInterval(watch,250);ready()}
    }
    if(header===208)lastAck=Date.now();
    if((header&255)!==48||!online||body.length>17000)return;
    const offset=2+body[0]*256+body[1];
    if(offset+28>=body.length)return;
    incoming=incoming.then(async()=>{
-     const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:body.slice(offset,offset+12)},key,body.slice(offset+12));
+     const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:body.subarray(offset,offset+12)},key,body.subarray(offset+12));
      const [from,to,data]=JSON.parse(td.decode(payload));
-     if(closed||!(to===id||(!host&&to==='*'))||!(host?valid(from):from==='host')||!data)return;
-     if(data.kind==='rtc')negotiate(from,data);
-     else receive(from,data);
+     if(closed||!data||from===id)return;
+     if(!host&&to==='host'&&fan&&subscribed&&valid(from)&&data[0]==='p'&&!direct('host')){
+       const m=unpack(data);
+       if(m)preview?.(from,m);
+       return;
+     }
+     if(!(to===id||(!host&&to==='*'))||!(host?valid(from):from==='host'))return;
+     route(from,unpack(data));
    }).catch(()=>{});
  }
  function parse(chunk){
    if(chunk.byteLength>131072)return;
-   const next=new Uint8Array(buffer.length+chunk.byteLength);next.set(buffer);next.set(new Uint8Array(chunk),buffer.length);buffer=next;
+   if(!buffer.length)buffer=new Uint8Array(chunk);
+   else{
+     const next=new Uint8Array(buffer.length+chunk.byteLength);
+     next.set(buffer);next.set(new Uint8Array(chunk),buffer.length);buffer=next;
+   }
    while(buffer.length>=2){
      let pos=1,n=0,m=1,b;
      do{
@@ -13910,8 +14031,8 @@ function createRoomNet(code,id,{ready,receive,problem}){
        if(pos>5||n>65536){socket.close();return}
      }while(b&128);
      if(pos+n>buffer.length)return;
-     const header=buffer[0],body=buffer.slice(pos,pos+n);
-     buffer=buffer.slice(pos+n);mqtt(header,body);
+     const header=buffer[0],body=buffer.subarray(pos,pos+n);
+     buffer=buffer.subarray(pos+n);mqtt(header,body);
    }
  }
  function connect(){
@@ -13933,79 +14054,254 @@ function createRoomNet(code,id,{ready,receive,problem}){
  }
  function direct(other){
    const peer=peers.get(other);
-   return peer?.ch?.readyState==='open'&&peer.pc.connectionState!=='disconnected';
+   return peer?.ch?.readyState==='open'&&peer.pc.connectionState!=='disconnected'&&peer.pc.connectionState!=='failed';
+ }
+ function dispose(other){
+   const peer=peers.get(other);if(!peer)return;
+   peers.delete(other);clearTimeout(peer.timer);clearTimeout(peer.flush);
+   peer.motion?.close();peer.ch?.close();peer.pc.close();
  }
  function drop(other){
-   const peer=peers.get(other);if(!peer)return;
-   peers.delete(other);clearTimeout(peer.timer);peer.motion?.close();peer.ch?.close();peer.pc.close();
+   links.delete(other);pending.delete(other);dispose(other);
  }
- function attach(other,peer,ch){
-   if(ch.label==='motion')peer.motion=ch;
-   else peer.ch=ch;
-   ch.onmessage=e=>{
-     if(closed||peers.get(other)!==peer||typeof e.data!=='string'||e.data.length>16384)return;
-     let data;try{data=JSON.parse(e.data)}catch{return}
-     if(data&&typeof data==='object')receive(other,data);
-   };
+ function reset(other,peer,signal=true){
+   if(closed||peers.get(other)!==peer)return;
+   const link=links.get(other);
+   if(link?.v2&&signal)relay(other,{kind:'rtc',token:peer.token,reset:true});
+   dispose(other);
+   if(!link)return;
+   link.rtt=null;link.probeAt=link.ping=0;
+   link.retryAt=now()+Math.min(45000,1300*2**Math.min(6,link.attempts++));
  }
- // Gather the candidates before signaling. This also works on LANs without STUN.
- async function negotiate(other,msg,fast=false){
-   if(closed||!window.RTCPeerConnection)return;
-   let peer=peers.get(other);
-   if(host&&msg){
-     if(!peer||msg.token!==peer.token||typeof msg.answer!=='string'||peer.pc.signalingState!=='have-local-offer')return;
-     try{await peer.pc.setRemoteDescription({type:'answer',sdp:msg.answer})}catch{}
+ function route(other,data,peer){
+   if(!data||typeof data!=='object')return;
+   if(!peer&&data.kind==='rtc'){negotiate(other,data);return}
+   const link=!host&&data.kind==='state'?register(other,data.v===2):links.get(other);
+   if(!host&&data.kind==='state'&&Number.isSafeInteger(data.seq)&&data.seq>fanSeq){
+     fan=data.fan===true;fanSeq=data.seq;
+   }
+   if(peer)peer.heard=now();
+   if(data.kind==='echo'||data.kind==='ack'){
+     if(!link?.v2||!Number.isFinite(data.t))return;
+     if(data.kind==='echo'){
+       const ack={kind:'ack',t:data.t};
+       if(peer)ack.motion=peer.rx;
+       if(peer)send(other,ack);else relay(other,ack);
+     }else if(data.t===link.ping&&!!peer===link.viaRtc){
+       const t=now()-link.ping;
+       if(t>=0&&t<8000)link.rtt=link.rtt===null?t:link.rtt*.56+t*.44;
+       if(peer&&Number.isSafeInteger(data.motion)){
+         // If only the unordered lane stalls, keep the room on WebRTC.
+         // Use ordered updates briefly, then probe the fast lane again.
+         if(data.motion===peer.remoteRx&&peer.tx-peer.checked>=5)peer.orderedUntil=now()+2800;
+         peer.remoteRx=data.motion;peer.checked=peer.tx;
+       }
+       link.ping=0;
+     }
      return;
    }
-   if(!host&&(!msg||!valid(msg.token)||typeof msg.offer!=='string'))return;
-   if(host&&peer||direct(other))return;
-   drop(other);
+   receive(other,data);
+ }
+ function attach(other,peer,ch){
+   if(closed||peers.get(other)!==peer){ch.close();return}
+   if(ch.label==='motion')peer.motion=ch;
+   else peer.ch=ch;
+   if(ch===peer.ch){
+     ch.onopen=()=>{
+       if(peers.get(other)!==peer||peer.opened)return;
+       peer.heard=now();peer.opened=true;
+       const link=links.get(other);
+       if(link){link.attempts=0;link.probeAt=link.ping=0;link.rtt=null}
+     };
+     ch.onclose=()=>reset(other,peer);
+     if(ch.readyState==='open')ch.onopen();
+   }
+   ch.onmessage=e=>{
+     if(closed||peers.get(other)!==peer||typeof e.data!=='string'||e.data.length>16384)return;
+     let data;try{data=unpack(JSON.parse(e.data))}catch{return}
+     if(ch===peer.motion)peer.rx++;
+     route(other,data,peer);
+   };
+ }
+ // Signal early. Some connections can already use a local candidate while
+ // the public STUN lookup is still waiting. Buffer candidates until the
+ // matching offer/answer is installed. Tokens isolate attempts.
+ function addCandidates(peer,items){
+   for(const c of items)if(c&&typeof c.candidate==='string'&&c.candidate.length<2048){
+     if(peer.known.has(c.candidate)||peer.known.size>=40)continue;
+     peer.known.add(c.candidate);
+     if(peer.pc.remoteDescription)peer.pc.addIceCandidate(c).catch(()=>{});
+     else if(peer.waiting.length<40)peer.waiting.push(c);
+   }
+ }
+ function flushCandidates(peer){
+   for(const c of peer.waiting.splice(0))peer.pc.addIceCandidate(c).catch(()=>{});
+ }
+ // A dropped offer, answer or trickle packet can leave a usable direct
+ // route idle. Retry the same negotiation with gathered candidates,
+ // without tearing down the connection or suspending the relay.
+ function repeatDescription(other,peer){
+   if(!peer.description||closed||peers.get(other)!==peer||peer.repeats>=2)return;
+   peer.resend=now()+2100;peer.repeats++;
+   relay(other,{...peer.description,ice:peer.gathered.slice()});
+ }
+ async function negotiate(other,msg){
+   if(closed||!window.RTCPeerConnection)return;
+   let peer=peers.get(other),link=links.get(other);
+   if(msg&&peer&&peer.token===msg.token){
+     if(msg.reset){reset(other,peer,false);return}
+     if(Array.isArray(msg.ice)&&link?.v2&&msg.ice.length<=40)addCandidates(peer,msg.ice);
+     if(!host&&link?.v2&&typeof msg.offer==='string'&&peer.sent&&!peer.opened&&
+        (!peer.repeats||now()>=peer.resend))repeatDescription(other,peer);
+     if(host&&!peer.answering&&typeof msg.answer==='string'&&peer.pc.signalingState==='have-local-offer'){
+       try{
+         peer.answering=true;
+         await peer.pc.setRemoteDescription({type:'answer',sdp:msg.answer});
+         flushCandidates(peer);
+       }catch{reset(other,peer)}
+     }
+     return;
+   }
+   if(host){
+     if(msg||peer||!link?.rtc)return;
+   }else{
+     if(!msg||!valid(msg.token)||typeof msg.offer!=='string')return;
+     link=register(other,msg.v===2);
+     if(!link.v2&&direct(other))return;
+     dispose(other);
+   }
    try{
      const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
-     peer={pc,token:host?roomToken():msg.token};peers.set(other,peer);
+     peer={pc,token:host?roomToken():msg.token,waiting:[],local:[],started:now(),heard:now(),
+       rx:0,tx:0,remoteRx:0,checked:0,orderedUntil:0,anchor:0,
+       gathered:[],known:new Set(),resend:0,repeats:0};
+     peers.set(other,peer);
+     pc.onconnectionstatechange=()=>{
+       if(pc.connectionState==='failed'||pc.connectionState==='closed')reset(other,peer);
+     };
+     const flush=()=>{
+       peer.flush=0;
+       if(!closed&&peers.get(other)===peer&&peer.sent&&peer.local.length)
+         relay(other,{kind:'rtc',token:peer.token,ice:peer.local.splice(0)});
+     };
+     if(link.v2)pc.onicecandidate=e=>{
+       if(!e.candidate||closed||peers.get(other)!==peer)return;
+       const c=e.candidate.toJSON();
+       peer.local.push(c);
+       if(peer.gathered.length<12)peer.gathered.push(c);
+       if(peer.sent&&!peer.flush)peer.flush=setTimeout(flush,12);
+     };
      if(host){
        attach(other,peer,pc.createDataChannel('play'));
-       if(fast)attach(other,peer,pc.createDataChannel('motion',{ordered:false,maxRetransmits:0}));
+       if(link.fast)attach(other,peer,pc.createDataChannel('motion',{ordered:false,maxRetransmits:0}));
      }else{
        pc.ondatachannel=e=>attach(other,peer,e.channel);
        await pc.setRemoteDescription({type:'offer',sdp:msg.offer});
+       if(link.v2&&Array.isArray(msg.ice)&&msg.ice.length<=40)addCandidates(peer,msg.ice);
+       flushCandidates(peer);
      }
-     const gathered=new Promise(resolve=>{
-       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()};
-       peer.timer=setTimeout(resolve,2200);
-     });
      await pc.setLocalDescription(await (host?pc.createOffer():pc.createAnswer()));
-     await gathered;clearTimeout(peer.timer);
+     if(!link.v2&&pc.iceGatheringState!=='complete'){
+       await new Promise(resolve=>{
+         pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()};
+         peer.timer=setTimeout(resolve,2200);
+       });
+       clearTimeout(peer.timer);
+     }
      if(closed||peers.get(other)!==peer)return;
-     relay(other,{kind:'rtc',token:peer.token,[host?'offer':'answer']:pc.localDescription.sdp});
-   }catch{if(peers.get(other)===peer)drop(other)}
+     peer.description={kind:'rtc',v:2,token:peer.token,[host?'offer':'answer']:pc.localDescription.sdp};
+     relay(other,peer.description);
+     peer.sent=true;peer.resend=now()+(host?1150:850);flush();
+   }catch{
+     if(peer)reset(other,peer);
+     else link.retryAt=now()+30000;
+   }
+ }
+ function dial(other,fast,v2=false,rtc=true){
+   register(other,v2,fast,rtc);
+   if(rtc)negotiate(other,null);
+ }
+ // Replaceable samples may be dropped. Never queue them behind gameplay
+ // events. A single serialized snapshot is shared by all compatible peers.
+ function transmit(to,body,transient){
+   const peer=peers.get(to);
+   if(!direct(to))return false;
+   const t=now();
+   const fast=transient&&(host||links.get(to)?.v2)&&peer.motion?.readyState==='open'&&
+      t>=peer.orderedUntil&&t-peer.anchor<155;
+   const ch=fast?peer.motion:peer.ch;
+   if(transient&&ch.bufferedAmount>2304)return true;
+   try{
+     if(ch.bufferedAmount<12288){
+       ch.send(body);
+       if(fast)peer.tx++;
+       else if(transient)peer.anchor=t;
+       return true;
+     }
+   }catch{}
+   return false;
  }
  function send(to,data){
    if(closed)return;
-   if(direct(to)){
-     const peer=peers.get(to);
-     // Only supersedable host snapshots use the lossy lane. Inputs and
-     // actions from a guest retain their order relative to each other.
-     if(data.transient&&host&&peer.motion?.readyState==='open'){
-       try{if(peer.motion.bufferedAmount<4096)peer.motion.send(JSON.stringify(data));return}catch{}
-     }
-     const ch=peer.ch;
-     if(data.transient&&ch.bufferedAmount>4096)return;
-     try{if(ch.bufferedAmount<32768){ch.send(JSON.stringify(data));return}}catch{}
-   }
-   relay(to,data);
+   const value=links.get(to)?.v2?compact(data):data;
+   if(direct(to)&&transmit(to,JSON.stringify(value),data.transient))return;
+   relay(to,value,!!data.transient);
  }
  function broadcast(ids,data,allowRelay=true){
-   let viaBroker=false;
+   if(closed)return;
+   let viaBroker=false,packed,shortBody,longBody,legacy=false;
    for(const other of ids)if(other!==id){
-     if(direct(other))send(other,data);
-     else viaBroker=true;
+     const v2=links.get(other)?.v2;
+     if(direct(other)){
+       const body=v2?(shortBody??=JSON.stringify(packed??=compact(data))):(longBody??=JSON.stringify(data));
+       if(transmit(other,body,data.transient))continue;
+     }
+     viaBroker=true;if(!v2)legacy=true;
    }
-   if(viaBroker&&allowRelay)relay('*',data);
+   if(viaBroker&&allowRelay)relay('*',legacy?data:(packed??compact(data)),!!data.transient);
+   return viaBroker;
+ }
+ // A DataChannel can stay "open" for several seconds on a dead path.
+ // Keep the relay subscribed, let only the host redial, and back off if
+ // this network cannot support direct connections.
+ function watch(){
+   if(closed)return;
+   const t=now();
+   for(const [other,link] of links){
+     if(!link.v2)continue;
+     const peer=peers.get(other);
+     const limit=link.rtt>225||document.hidden?3150:1800;
+     if(peer&&(peer.opened?t-peer.heard>limit:t-peer.started>8600))reset(other,peer);
+     if(!peer&&host&&link.rtc&&online&&t>=link.retryAt)negotiate(other,null);
+     if(online&&peer?.sent&&!peer.opened&&t>=peer.resend)repeatDescription(other,peer);
+     if(t>=link.probeAt){
+       link.viaRtc=direct(other);link.ping=t;
+       link.probeAt=t+(link.viaRtc?690:1850);
+       send(other,{kind:'echo',t});
+     }
+   }
+ }
+ function canBundle(){
+   if(!links.size)return false;
+   for(const link of links.values())if(!link.v2)return false;
+   return true;
+ }
+ function slowRelay(){
+   for(const [other,link] of links)if(link.rtt>=280&&!direct(other))return true;
+   return false;
+ }
+ function status(){
+   let n=0,ms=null,legacy=0,total=links.size;
+   for(const [other,link] of links){
+     if(!link.v2)legacy++;
+     if(direct(other))n++;
+     if(link.rtt!==null)ms=Math.max(ms||0,Math.round(link.rtt));
+   }
+   return {mode:!total?'waiting':n===total?'direct':!online?'retry':n?'mixed':'relay',ms,total,direct:n,legacy};
  }
  function close(){
    if(closed)return;
-   closed=true;clearTimeout(retry);clearTimeout(timeout);clearInterval(keepalive);
+   closed=true;clearInterval(watchTimer);clearTimeout(retry);clearTimeout(timeout);clearInterval(keepalive);
    for(const other of peers.keys())drop(other);
    serial.finally(()=>{online=false;socket?.close()});
  }
@@ -14014,11 +14310,13 @@ function createRoomNet(code,id,{ready,receive,problem}){
    const hash=label=>crypto.subtle.digest('SHA-256',enc('core-escape/v10/'+label+'/'+code));
    const digest=new Uint8Array(await hash('topic'));
    topic='core-escape/10/'+Array.from(digest.slice(0,16),v=>v.toString(16).padStart(2,'0')).join('');
+   sendPrefix=new Uint8Array(field(enc(topic+(host?'/out':'/in'))));
+   movePrefix=new Uint8Array(field(enc(topic+'/move')));
    key=await crypto.subtle.importKey('raw',await hash('private'),'AES-GCM',false,['encrypt','decrypt']);
    connect();
  }
  init().catch(()=>{if(!closed)problem('联机需要支持加密的浏览器，请用新版 Chrome 或 Edge 打开 HTTPS 游戏链接')});
- return {send,broadcast,direct,dial:(other,fast)=>negotiate(other,null,fast),drop,close};
+ return {send,broadcast,direct,dial,drop,close,status,canBundle,slowRelay,canFan:()=>subscribed};
 }
 
 </script>
@@ -14055,6 +14353,11 @@ function bladeContact(layout,kit,targets,allowed,source,axis){
  }
  return {victim,dist};
 }
+// The head zone follows the stance and the camera rather than the top
+// of an individual lean collider. Keep the eyes inside it while prone.
+function avatarHeadLevel(height){
+ return height-Math.min(.38,Math.max(.26,height*.29));
+}
 // A room lives in the host's tab. Only that tab can award points, select
 // spawns, apply damage, or advance the round. Remote input is never HTML.
 function createMatch(L,name,invitation,events){
@@ -14076,6 +14379,12 @@ function createMatch(L,name,invitation,events){
  let phase='lobby',round=0,deadline=0,scores=[0,0],winner=null,reason='',closed=false;
  let started=false,joined=isHost,seen=clock(),tick=0,lastSnap=-1,out=0,life=-1;
  let effectSeq=0,lastEffect=0;
+ const receipts=[],delivered=new Set(),recentInputs=[];
+ let backup=null,collecting=false,flushHits=false;
+ // Movement can overtake a reliable action on the unordered channel. Track
+ // the last ordered sequence, separately from the latest movement sample.
+ let after=0,dirty=false,relayPending=false,keyframeAt=0;
+ const history=[];
  let lastInput='',lastSlot=-1,lastLean=0,lastPull=0,lastMove=0,lastPulse=0,relayAt=0,lastLobby='',frameAt=0;
  const spawns=[
    [[32.86,4.23,-4.2,-.17],[35.76,5.32,-4.2,-.54],[38.63,4.48,-4.2,-.96],[41.37,4.6,-4.2,-1.12]],
@@ -14092,29 +14401,70 @@ function createMatch(L,name,invitation,events){
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
    b.pos=[s.x,s.y,s.z,s.angle,0,0,0];b.peek=null;b.pull=0;b.slot=override?0:b.slot??0;b.readyAt=kit.map(()=>0);
    b.life++;b.hp=maxHp;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
+   b.held=null;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
  }
  // Match test hook
  const broadcast=(m,relay=true)=>net.broadcast(roster.keys(),m,relay);
  function publish(force=false){
    if(!isHost||closed||!started)return;
+   if(collecting&&phase==='play'){flushHits||=force;return}
    const now=clock(),running=phase==='play';
-   if(!force&&now-frameAt<(running?.049:1.7))return;
-   frameAt=now;
+   const catchUp=relayPending&&now>=relayAt;
+   // Push new poses promptly, coalescing multiple guests within a frame.
+   // Idle rooms only need clock updates and a periodic reliable keyframe.
+   if(!force&&!catchUp&&now-frameAt<(running?(dirty?.020:.18):1.7))return;
+   frameAt=now;dirty=false;
    const players=Array.from(roster.values(),b=>({
-     id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
+     id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
      spawnIn:b.hp?0:Math.max(.01,b.spawn-now),shield:Math.max(0,b.shield-now),
      used:b.used,scanLeft:running?Math.max(0,Math.round((b.scanUntil-now)*1000)/1000):0
    }));
-   const m={kind:'state',seq:++tick,round,phase,goal,duration,maxHp,scores:scores.slice(),winner,reason,
+   const m={kind:'state',v:2,fan:roster.size>2&&!!net.canFan?.(),seq:++tick,round,phase,goal,duration,maxHp,scores:scores.slice(),winner,reason,
      remaining:phase==='lobby'?duration:Math.max(0,deadline-now),players};
-   const relay=force||now>=relayAt;
-   if(relay)relayAt=now+.095;
-   if(running&&!force&&tick%10!==0)m.transient=true;
-   broadcast(m,relay);
+   const reliable=force||!running||now>=keyframeAt;
+   const relay=reliable||now>=relayAt;
+   if(relay)relayAt=now+(net.slowRelay?.() ? .066:.043);
+   if(reliable)keyframeAt=now+.46;
+   else m.transient=true;
+   // A hit and the resulting HP travel together. Include it in a few
+   // subsequent relay updates, never in a different round or new life.
+   if(phase==='lobby')receipts.length=0;
+   while(receipts.length&&(now-receipts[0].at>.96||!receipts[0].copies))receipts.shift();
+   if(relay&&receipts.length){
+     m.fx=receipts.map(r=>r.effect);
+     for(const r of receipts)r.copies--;
+   }
+   const needsRelay=broadcast(m,relay);
+   // A reliable direct send needs no backup copies in later motion frames.
+   if(m.fx&&!needsRelay)receipts.length=0;
+   relayPending=!relay&&!!needsRelay;
+   if(running){
+     // Keep only published, immutable poses. Never restore historical
+     // positions to the live simulation or accept them from a client.
+     history.push({seq:m.seq,time:now,players});
+     while(history.length>16||history[0].time<now-.22)history.shift();
+   }else history.length=0;
    apply(m);
  }
+ function deliver(e){
+   if(!e||e.round!==round||phase!=='play'||!Number.isInteger(e.slot)||e.slot<0||e.slot>=kit.length||
+      !Number.isSafeInteger(e.seq)||e.seq<1||e.seq<=lastEffect-64||delivered.has(e.seq)||
+      ![e.origin,e.dir].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))||!Number.isFinite(e.dist))return;
+   lastEffect=Math.max(lastEffect,e.seq);
+   delivered.add(e.seq);
+   for(const seq of delivered)if(seq<=lastEffect-64)delivered.delete(seq);
+   events.effect(e);
+ }
  function apply(m){
-   if(!Number.isSafeInteger(m.seq)||m.seq<=lastSnap||!Array.isArray(m.players)||m.players.length>8)return;
+   if(!Number.isSafeInteger(m.seq)||!Array.isArray(m.players)||m.players.length>8)return;
+   // The motion lane can outpace an ordered hit. Deliver its confirmation
+   // once, but never apply an older pose, score or health snapshot.
+   const fx=!isHost&&round===m.round&&phase==='play'&&Array.isArray(m.fx)&&m.fx.length<=6?m.fx:null;
+   if(m.seq<=lastSnap){
+     if(fx&&m.seq>lastSnap-24&&m.players.some(b=>b?.id===id&&b.life===life))
+       for(const e of fx)deliver(e);
+     return;
+   }
    if(!['lobby','play','end'].includes(m.phase)||!Number.isSafeInteger(m.round)||
       !validRules(m)||!Number.isFinite(m.remaining)||m.remaining<0||m.remaining>m.duration||!Array.isArray(m.scores)||m.scores.length!==2||
       !m.scores.every(n=>Number.isInteger(n)&&n>=0&&n<=m.goal))return;
@@ -14129,6 +14479,7 @@ function createMatch(L,name,invitation,events){
       (m.phase==='lobby'||Array.isArray(b.pos)&&b.pos.length===7&&b.pos.every(Number.isFinite))))return;
    const me=m.players.find(b=>b.id===id);
    if(!me){if(joined)events.error('已离开房间，请重新加入');return}
+   if(fx)for(const e of fx)deliver(e);
    lastSnap=m.seq;joined=true;seen=clock();phase=m.phase;round=m.round;
    ({goal,duration,maxHp}=m);
    let tagged=0;
@@ -14138,14 +14489,20 @@ function createMatch(L,name,invitation,events){
      const key=JSON.stringify([goal,duration,maxHp,m.players]);
      if(key!==lastLobby){lastLobby=key;events.lobby(state)}
    }else if(phase==='play'){
-     life=me.life;lastLobby='';events.frame(state,me);
+     if(life!==me.life){lastInput=null;lastMove=-Infinity;after=0}
+     if(life!==me.life||!me.hp){recentInputs.length=0;backup=null}
+     if(!isHost&&Number.isSafeInteger(me.ack)){
+       while(recentInputs.length&&recentInputs[0][0]<=me.ack)recentInputs.shift();
+       if(backup&&me.ack>=backup.seq)backup=null;
+     }
+     life=me.life;lastLobby='';state.network=net.status?.();events.frame(state,me);
    }else if(phase==='end'){
-     life=-1;events.finish(state);
+     life=-1;backup=null;recentInputs.length=0;events.finish(state);
    }
  }
  function start(){
    if(closed||!isHost||phase!=='lobby'||!count(0)||!count(1))return;
-   phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
+   receipts.length=0;phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
    for(const b of roster.values()){b.kills=b.deaths=b.slot=b.scanUntil=b.used=0;b.pos=null}
    for(const b of roster.values())respawn(b);
    publish(true);
@@ -14198,6 +14555,11 @@ function createMatch(L,name,invitation,events){
  }
  // Input snapshots carry a life number. Late packets from before a respawn
  // cannot move the new character back to the previous location.
+ function validPosition(x,y,z,low){
+   if(L.lab.ladder.contains(x,y,z))return true;
+   return L.can(x,z,y,.35,null,low)&&y>=L.ground(x,z,.358,y)-.08&&
+     L.airOK(x,z,y,L.ground(x,z,.362,y))&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
+ }
  function accept(b,m){
    if(phase!=='play'||!b.hp||m.life!==b.life||m.round!==round||
       !Number.isSafeInteger(m.seq)||m.seq<=b.latest)return;
@@ -14208,6 +14570,12 @@ function createMatch(L,name,invitation,events){
    if(!Number.isFinite(lean)||Math.abs(lean)>1)return;
    const pull=m.pull??0;
    if(!Number.isFinite(pull)||pull<0||pull>1||pull&&m.dir)return;
+   if(m.transient&&!m.dir&&Number.isSafeInteger(m.after)&&m.after>0&&m.after>b.latest&&m.after<m.seq){
+     // One pending sample per guest suffices. A dropped action on a path
+     // change must not block movement indefinitely.
+     if(!b.held||m.seq>b.held.packet.seq)b.held={packet:m,until:b.held?.until??now+.18};
+     return;
+   }
    if(Math.abs(angle)>1e6||Math.min(low,flat,move)<0||Math.max(low,flat,move)>1.001)return;
    // Keep a high-water mark even for a dropped sample. A later arrival
    // cannot replace a fresher position just because that sample was invalid.
@@ -14223,40 +14591,63 @@ function createMatch(L,name,invitation,events){
      if(cost>budget)return;
      // Position is rounded to a millimetre on the wire. Test both sides
      // of a prop edge and allow for the floor falling away on downhill jumps.
-     const onLadder=L.lab.ladder.contains(x,y,z);
-     if(!onLadder&&(!L.can(x,z,y,.35,null,low)||y<L.ground(x,z,.358,y)-.08||
-        !L.airOK(x,z,y,L.ground(x,z,.362,y))||y+1.81-.56*low>L.overhead(x,z,.358,y)+.08))return;
+     if(!validPosition(x,y,z,low))return;
      const sent=Number.isSafeInteger(m.at)?m.at:null;
      const span=sent===null?elapsed:b.sent===null?0:Math.max(0,(sent-b.sent)/1000);
      b.credit=Math.min(budget-cost,Math.max(.75,budget-span));
      b.sent=sent;
-   }
+   }else b.sent=Number.isSafeInteger(m.at)?m.at:null;
+   dirty=true;
    b.pos=v;b.seq=m.seq;b.last=now;b.slot=m.slot??b.slot;b.pull=pull;
    // Keep the seven movement fields compatible with earlier rooms. Peeking
    // never consumes movement credit or changes the player's floor.
    b.peek=lean?L.leanView(x,y,z,angle,low,flat,lean):null;
    if(m.dir)fire(b,m,now);
+   if(b.held&&b.latest>=b.held.packet.after){
+     const next=b.held.packet;b.held=null;
+     if(next.seq>b.latest)accept(b,next);
+   }
+   if(dirty)publish();
  }
  function fire(b,m,now){
    if(now>=deadline){finish('时间到');return}
-   if(now<b.fireAt||!Array.isArray(m.dir)||m.dir.length!==3||!m.dir.every(Number.isFinite)||
+   if(!Array.isArray(m.dir)||m.dir.length!==3||!m.dir.every(Number.isFinite)||
      Math.abs(Math.hypot(...m.dir)-1)>.01)return;
    const slot=b.slot,item=kit[slot];
-   if(now<b.readyAt[slot])return;
-   b.fireAt=now+.075;b.readyAt[slot]=now+item.interval;b.shield=0;
+   const due=Math.max(b.fireAt,b.readyAt[slot]);
+   const stamp=Number.isSafeInteger(m.at)?m.at:null;
+   // A burst of valid inputs may arrive together. Borrow at most 150 ms
+   // against the next host deadline. Sender time can only veto, never
+   // grant an unbounded rate or reset that deadline.
+   if(now<due&&(due-now>.15||stamp===null||b.lastAction===null||stamp-b.lastAction<75||
+      b.slotTimes[slot]!==null&&stamp-b.slotTimes[slot]<item.interval*1000))return;
+   // Preserve the spacing of a running stream if a relay stalls and then
+   // delivers a batch. Recover only time already paid on the host clock;
+   // a fresh burst cannot claim previous idle time or reset the rate cap.
+   const gap=stamp!==null&&b.lastAction!==null?(stamp-b.lastAction)/1000:0;
+   const paced=b.id!=='host'&&gap>=.075&&gap<=.5?Math.min(now,b.scheduled+gap):now;
+   const when=b.scheduled=Math.max(due,now-.42,paced);
+   b.fireAt=when+.075;b.readyAt[slot]=when+item.interval;b.shield=0;
+   b.slotTimes[slot]=b.lastAction=stamp;
    const [px,y,pz,,low,flat]=b.pos,[dx,dy,dz]=m.dir;
    const {x,eye,z}=b.peek||{x:px,eye:y+1.65-.56*low-.64*flat,z:pz};
-   let victim,dist;
+   let victim,dist,head=false;
    if(item.melee){
      ({victim,dist}=bladeContact(L,item,roster.values(),q=>q.hp>0&&q.team!==b.team&&q.shield<=now,{x,eye,z},m.dir));
    }else{
      dist=L.trace(x,eye,z,dx,dy,dz,item.reach);
-     // Vertical capsules shrink with the same crouch and prone blend as the camera.
+     const view=b.id!=='host'&&Number.isSafeInteger(m.view)?
+       history.find(s=>s.seq===m.view&&now-s.time<=.22):null;
+     // Use only the short window the guest really saw. No crossing a
+     // respawn or team change. Geometry and damage remain host-authoritative.
      for(const q of roster.values()){
        if(!q.hp||q.team===b.team||q.shield>now)continue;
-       const [u,h,w,,c,f]=q.pos;
-       const height=q.peek?q.peek.eye-h+.21:1.86-.56*c-.64*f;
-       L.playerParts(u,h,w,height,.37,q.peek,(cx,cz,base,size,radius)=>{
+       const seen=view?.players.find(player=>player.id===q.id);
+       if(seen&&(!seen.hp||seen.life!==q.life))continue;
+       const [u,h,w,yaw,c,f]=seen?.pos||q.pos;
+       const peek=seen?(seen.lean?L.leanView(u,h,w,yaw,c,f,seen.lean):null):q.peek;
+       const height=peek?peek.eye-h+.21:1.86-.56*c-.64*f;
+       L.playerParts(u,h,w,height,.37,peek,(cx,cz,base,size,radius)=>{
          const top=base+size,sx=cx-x,sz=cz-z,den=dx*dx+dz*dz;
          const t=(sx*dx+sz*dz)/(den||1e-9);
          const gap=radius*radius-(sx-dx*t)**2-(sz-dz*t)**2;
@@ -14265,7 +14656,12 @@ function createMatch(L,name,invitation,events){
          if(!dy&&(eye>top||eye<base))return;
          const near=Math.max(0,t-half,dy?((dy>0?base:top)-eye)/dy:-Infinity);
          const far=Math.min(t+half,dy?((dy>0?top:base)-eye)/dy:Infinity);
-         if(near<=far&&near<dist){dist=near;victim=q}
+         if(near<=far&&near<dist){
+           dist=near;victim=q;
+           // Classify against the full stance, not the top of a lower
+           // capsule on a leaning avatar. No change to team damage rules.
+           head=eye+dy*near>h+avatarHeadLevel(height);
+         }
        });
      }
    }
@@ -14275,26 +14671,61 @@ function createMatch(L,name,invitation,events){
        victim.deaths++;victim.spawn=now+3;victim.shield=0;b.kills++;scores[b.team]++;
      }
    }
-   const event={kind:'effect',seq:++effectSeq,round,slot,source:b.id,target:victim?.id,kill:victim?.hp===0,
+   const event={kind:'effect',seq:++effectSeq,round,slot,source:b.id,target:victim?.id,head,kill:victim?.hp===0,
      origin:[x,eye,z],dir:m.dir,dist};
-   events.effect(event);broadcast(event);
+   events.effect(event);
+   if(victim&&net.canBundle?.()){
+     receipts.push({at:now,effect:event,copies:7});
+     if(receipts.length>6)receipts.shift();
+   }else broadcast(event);
    if(scores[b.team]>=goal)finish('达到目标分数');
    else if(victim)publish(true);
  }
- function input(pos,dir,slot=0,lean=0,pull=0){
+ function input(pos,dir,slot=0,lean=0,pull=0,paused=false){
    if(closed||phase!=='play'||life<0)return;
    const now=clock(),direct=isHost||net.direct('host');
    // Deliver the release even when pausing stops the frame loop.
    lean=Math.round(lean*1000)/1000;
    pull=Math.round(pull*1000)/1000;
-   const release=lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0;
-   if(!dir&&!release&&now-lastMove<(direct?.032:.094))return;
-   const raw=JSON.stringify(pos);
-   if(!dir&&!release&&lastLean===lean&&lastPull===pull&&lastInput===raw&&now-lastMove<.85)return;
-   lastInput=raw;lastMove=now;lastLean=lean;lastSlot=slot;lastPull=pull;
+   const release=paused||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
+   if(!dir&&!release&&now-lastMove<(direct?.016:net.slowRelay?.() ? .065:.047))return;
+   if(!dir&&!release&&lastLean===lean&&lastPull===pull&&lastInput&&
+      now-lastMove<.85&&pos.every((n,i)=>n===lastInput[i]))return;
+   lastInput=pos;lastMove=now;lastLean=lean;lastSlot=slot;lastPull=pull;
    const m={kind:'pose',round,seq:++out,life,pos,dir,slot,lean,pull,at:Math.round(now*1000),transient:!dir&&!release};
-   if(isHost)accept(roster.get(id),m);
-   else net.send('host',m);
+   if(dir)m.view=lastSnap;
+   if(!m.transient)after=m.seq;
+   else if(after)m.after=after;
+   if(isHost){accept(roster.get(id),m);return}
+   if(!m.transient&&!direct&&net.canBundle?.()){
+     // MQTT delivery can skip consecutive messages. Carry only recent,
+     // still-unconfirmed controls, bounded by count, age, round and life.
+     while(recentInputs.length&&m.at-recentInputs[0][1]>590)recentInputs.shift();
+     if(recentInputs.length)m.prior=recentInputs.slice();
+     if(dir){
+       recentInputs.push([m.seq,m.at,pos,dir,slot,lean,m.view]);
+       if(recentInputs.length>4)recentInputs.shift();
+     }
+     backup=dir||m.prior?m:null;
+   }
+   net.send('host',m);
+ }
+ function acceptGroup(b,m){
+   if(m.seq<=b.latest||m.life!==b.life||m.round!==round||!Number.isSafeInteger(m.seq)||
+      !Number.isSafeInteger(m.at)||!Array.isArray(m.prior)||m.prior.length>4)return;
+   // Run every recovered action through normal movement and cadence
+   // validation. Publish the resulting state once for this batch.
+   collecting=true;flushHits=false;
+   try{
+     for(const row of m.prior){
+       if(!Array.isArray(row)||row.length!==7)continue;
+       const [seq,at,pos,dir,slot,lean,view]=row;
+       if(seq<=b.latest||seq>=m.seq||!Number.isSafeInteger(at)||at>m.at||at<m.at-590||!dir)continue;
+       accept(b,{round,life:m.life,seq,at,pos,dir,slot,lean,view});
+     }
+     accept(b,m);
+   }finally{collecting=false}
+   if(phase==='play'&&(dirty||flushHits))publish(flushHits);
  }
  function receive(other,m){
    if(closed||!started)return;
@@ -14305,14 +14736,17 @@ function createMatch(L,name,invitation,events){
          net.send(other,{kind:'reject',full:roster.size>=8});return;
        }
        b=member(other,m.name,count(0)<=count(1)?0:1);
-       net.dial(other,m.fast===true);publish(true);return;
+       net.dial(other,m.fast===true,m.v===2,m.rtc!==false);publish(true);return;
      }
      if(!b)return;
      b.seen=clock();
      if(m.kind==='join')publish(true);
      if(m.kind==='leave')leavePlayer(other);
      if(m.kind==='team')change(b,m.team);
-     if(m.kind==='pose')accept(b,m);
+     if(m.kind==='pose'){
+       if(m.prior)acceptGroup(b,m);
+       else accept(b,m);
+     }
      if(m.kind==='scan')activate(b,m);
    }else{
      if(m.kind==='state')apply(m);
@@ -14322,10 +14756,7 @@ function createMatch(L,name,invitation,events){
      // A living player's camera is driven by local physics. Even an older host's
      // delayed correction must not rewrite this client's position or velocity.
      // In a mixed room a guest may receive a relay copy after the direct event.
-     if(m.kind==='effect'&&Number.isInteger(m.slot)&&m.slot>=0&&m.slot<kit.length&&Number.isSafeInteger(m.seq)&&m.seq>lastEffect&&
-       [m.origin,m.dir].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))&&Number.isFinite(m.dist)){
-       lastEffect=m.seq;events.effect(m);
-     }
+     if(m.kind==='effect')deliver(m);
    }
  }
  function pulse(){
@@ -14335,21 +14766,38 @@ function createMatch(L,name,invitation,events){
      let revived=false;
      for(const b of roster.values()){
        if(b.id!==id&&now-b.seen>16){leavePlayer(b.id);continue}
+       if(b.held&&b.held.until<=now){const pending=b.held.packet;b.held=null;pending.after=0;accept(b,pending)}
        if(phase==='play'&&!b.hp&&now>=b.spawn){respawn(b);revived=true}
      }
      if(phase==='play'&&now>=deadline)finish('时间到');
      else publish(revived);
    }else{
      if(now-seen>16){events.error(joined?'与房主的连接已中断':'找不到房间，请检查房间码或请房主重新创建');return}
+     // The final action may have no following input to carry a copy.
+     // One retry only, canceled by a host acknowledgement or respawn.
+     if(backup&&now*1000-backup.at>=145){
+       if(phase==='play'&&now*1000-backup.at<430)net.send('host',backup);
+       backup=null;
+     }
      if(now-lastPulse>(joined?2.1:1.35)){
-       lastPulse=now;net.send('host',joined?{kind:'ping'}:{kind:'join',name,fast:true});
+       lastPulse=now;
+       if(joined&&phase==='play'&&now-lastMove<1.05)return;
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,fast:true,v:2,rtc:typeof RTCPeerConnection!=='undefined'});
      }
    }
  }
  const timer=setInterval(pulse,25);
  const net=createRoomNet(code,id,{
    ready(){started=true;seen=clock();lastPulse=-Infinity;if(isHost)publish(true);else pulse()},
-   receive,problem:s=>events.error(s)
+   receive,problem:s=>events.error(s),
+   preview(other,m){
+     if(isHost||closed||phase!=='play'||m.round!==round||!Number.isSafeInteger(m.at)||
+       !Array.isArray(m.pos)||m.pos.length!==7||!m.pos.every(Number.isFinite))return;
+     const [x,y,z,angle,low,flat,move]=m.pos;
+     if(Math.abs(angle)>1e6||Math.min(low,flat,move)<0||Math.max(low,flat,move)>1.001||
+       Math.abs(x)>110||Math.abs(z)>110||Math.abs(y)>25||!validPosition(x,y,z,low))return;
+     events.preview?.(other,m);
+   }
  });
  function leave(){
    if(closed)return;closed=true;clearInterval(timer);
@@ -14480,9 +14928,10 @@ function adaptScale(seconds){
  // late frame. Never let a stalled tab inflate the running average.
  slowFrames=seconds>.033?slowFrames+1:0;
  frameSeconds+=Math.min(seconds,.1);frameCount++;
- if(slowFrames<5&&(frameSeconds<.8||frameCount<7))return;
+ const networked=!!a?.pvp;
+ if(slowFrames<(networked?4:5)&&(frameSeconds<(networked?.46:.8)||frameCount<7))return;
  const mean=frameSeconds/frameCount,previous=renderScale;
- if(mean>.024){
+ if(mean>(networked?.022:.024)){
    renderScale=Math.max(.56,renderScale*(mean>.04?.74:.86));fastSeconds=0;
  }else{
    fastSeconds=mean<.0178?fastSeconds+frameSeconds:0;
@@ -14655,12 +15104,12 @@ async function warmLink(loading=false){
 // Distinct jobs in the same patrol roster. Team matches create only player avatars.
 const posts={2:'shield',3:'heavy',7:'flame',10:'shield',11:'heavy',13:'flame',15:'shield',18:'heavy',19:'flame',21:'shield'};
 const patterns={
-  shield:{name:'盾兵',capacity:1000,visor:4,color:'#73ebff',range:2.78,wind:.54,live:.28,rest:2.28,ready:'护盾',cue:'冲击',act:'冲击',recover:'回充'},
-  heavy:{name:'机枪兵',hp:800,size:1.5,head:3,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
-  flame:{name:'喷火兵',hp:400,color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'}
+  shield:{name:'盾兵',bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:2.78,wind:.54,live:.28,rest:2.28,ready:'护盾',cue:'冲击',act:'冲击',recover:'回充'},
+  heavy:{name:'机枪兵',hp:1600,size:1.5,head:3,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
+  flame:{name:'喷火兵',hp:800,color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'}
 };
 function roleState(i,type){
-  const role=posts[i],pattern=patterns[role],hp=pattern?.hp??[88,100,129][type];
+  const role=posts[i],pattern=patterns[role],hp=pattern?.hp??[88,100,129][type]*(pattern?.bodyScale||1);
   const body={hp,maxHp:hp,size:pattern?.size||1,low:0};
   if(!role)return body;
   return {...body,role,pattern,stage:'ready',progress:0,pulse:0,charge:0,action:0,
@@ -14684,7 +15133,7 @@ function initRound(){
    weapons:createGameLoadout(),zoom:3.5,lens:3.5,swing:0,contact:0,cycle:0,handed:1,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1},
    cooldown:0,spread:.01,shock:0,swayX:0,swayY:0,hurt:0,from:0,lastHurt:-10,
-   tip:4,tipText:'清除五区的 '+bots.length+' 名守卫  ·  按住 Tab 查看各区剩余人数',complete:0,marker:0,fatal:false,feed:0,shots:0,hits:0,bigMap:false};
+   tip:4,tipText:'清除五区的 '+bots.length+' 名守卫  ·  按住 Tab 查看各区剩余人数',complete:0,marker:0,headMark:0,headHurt:0,fatal:false,feed:0,shots:0,hits:0,bigMap:false};
  resetInput();
 }
 function stopFire(){fireHeld=false;queued=0}
@@ -14721,7 +15170,7 @@ function pause(){
  if(mode!=='playing')return;
  pauseAt=performance.now();
  if(a.pvp){
-   if(a.hp>0)match.input(playerPose(),undefined,a.slot);
+   if(a.hp>0){const pose=playerPose();pose[6]=0;match.input(pose,undefined,a.slot,0,0,true)}
    roomLabels(true);
    $('objective').textContent='对局仍在进行　·　'+(a.pvp.team?'蓝队':'橙队')+'　·　'+a.pvp.scores.join(' : ');
  }else $('objective').textContent=L.zones[a.zone].name+'　·　'+hud.clock(a.t)+'　·　'+('已清除 '+a.kills+' / '+a.bots.length+' 名守卫');
@@ -14754,6 +15203,25 @@ function addPeer(team){
  actor.scanShape=shape;actor.scanHead=suit.skeleton.getBoneByName('head');
  scanScene.add(shape);
  return actor;
+}
+// Prepare each team skin and compile the additional scan pass once behind
+// the lobby. Keep solo startup unaffected and restore the game viewport.
+function warmRoom(){
+ if(avatars[0].length&&avatars[1].length)return;
+ const viewport=renderer.getViewport(new T.Vector4());
+ try{
+   for(const team of [0,1]){
+     const actor=avatars[team][0]??=addPeer(team);
+     actor.root.visible=false;
+     actor.root.updateMatrixWorld(true);
+     actor.scanShape.visible=true;
+   }
+   renderer.setViewport(0,0,8,8);
+   renderer.render(scanScene,camera);
+ }finally{
+   for(const shape of scanScene.children)shape.visible=false;
+   renderer.setViewport(viewport);
+ }
 }
 function updateScan(v){
  const age=Math.max(0,performance.now()*.001-v.received);
@@ -14789,15 +15257,26 @@ function connectRoom(name,code){
  if(match)return;
  if(!ready)makeScene();
  if(!ready){roomUI.error('无法启动游戏，请检查浏览器硬件加速');return}
+ warmRoom();
  match=createMatch(L,name,code,{
    lobby(state){
      if(mode!=='home'){
        if(panel.open)panel.close();
        ui('home');roomLabels(false);a.pvp=null;
      }
+     // Create any additional suits before the round starts. Reuse the
+     // high-water count for subsequent teams and rounds.
+     const active=[0,0];
+     for(const q of state.players)if(q.id!==state.id){
+       const index=active[q.team]++;
+       if(!avatars[q.team][index]){
+         const actor=addPeer(q.team);actor.root.visible=false;
+         avatars[q.team].push(actor);
+       }
+     }
      roomUI.show(state);
    },
-   frame:syncRoom,finish:roomResult,effect:roomEffect,
+   frame:syncRoom,finish:roomResult,effect:roomEffect,preview:previewPeer,
    error(s){
      const inRound=!!a.pvp;
      leaveRoom();
@@ -14821,10 +15300,61 @@ function spawnPlayer(me){
  localLife=me.life;resetInput();autoLoad=0;vm.reset();
  setPosition(me.pos);
  Object.assign(p,{angle:me.pos[3],pitch:0,low:0,prone:false,flat:0,step:0,walk:0});
- Object.assign(a,{swap:0,swapT:0,ads:0,lens:a.zoom,swing:0,contact:0,cycle:0,move:0,phase:0,sprint:0,reload:-1,cooldown:0,shock:0,hurt:0,marker:0,
+ Object.assign(a,{swap:0,swapT:0,ads:0,lens:a.zoom,swing:0,contact:0,cycle:0,move:0,phase:0,sprint:0,reload:-1,cooldown:0,shock:0,hurt:0,marker:0,headMark:0,headHurt:0,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1}});
  for(const g of a.weapons){g.mag=g.cap;g.stock=g.cap*3;g.readyAt=0}
  tip((me.team?'蓝队  ·  浮力一楼':'橙队  ·  黑室一楼')+'  ·  开火解除保护',2);
+}
+// Time differences are measured on one clock at a time. Packet arrival
+// intervals include relay jitter, while successive sender timestamps tell
+// us how long this segment of the walk actually took.
+function trackPeer(b,q,now){
+ const [x,y,z,,,flat,move]=q.pos,old=b.goal;
+ const change=old[0]!==x||old[1]!==y||old[2]!==z;
+ if(!change&&q.hp&&q.at===b.sample)return;
+ const gap=now-b.stamp;
+ const dt=Number.isSafeInteger(q.at)&&Number.isSafeInteger(b.sample)?(q.at-b.sample)*.001:gap;
+ b.sample=q.at;b.stamp=now;
+ if(!change&&q.hp&&b.move===move)return;
+ const dx=x-old[0],dz=z-old[2],dist=hypot(dx,dz);
+ const valid=dt>=.008&&dt<.19&&gap<.32;
+ if(valid&&change){
+   b.interval=clamp(b.interval*.56+dt*.44,.017,.073);
+   b.noise=b.noise*.68+Math.min(.105,Math.abs(gap-dt))*.32;
+ }
+ const catchup=hypot(x-b.x,z-b.z)/17;
+ b.blend=b.span=clamp(Math.max(catchup,.92*b.interval+.42*b.noise),.019,.106);
+ b.offsetX=b.drawX-b.x;b.offsetZ=b.drawZ-b.z;
+ b.extra=0;b.foreX=b.foreZ=0;
+ // Only extend a stable, level run, and only on the display model. The
+ // collision body stays on the confirmed segment. Check the upcoming
+ // floor and wall before allowing at most 32 cm of visual continuation.
+ const speed=valid?dist/dt:0;
+ if(speed>1.4&&speed<8.4&&q.hp&&move>.46&&b.move>.46&&!flat&&!q.pull&&
+    Math.abs(y-old[1])<.01&&dx*b.dx+dz*b.dz>dist*b.travel*.93&&
+    hypot(x-p.x,z-p.z)>2.1){
+   const t=Math.min(.054,.32/speed),fx=dx*t/dt,fz=dz*t/dt;
+   if(L.can(x+fx,z+fz,y,.36)&&Math.abs(L.ground(x+fx,z+fz,.36,y)-y)<.045){
+     b.foreX=fx;b.foreZ=fz;b.tail=t;
+   }
+ }
+ b.dx=dx;b.dz=dz;b.travel=dist;
+}
+// A relayed viewer sees a pose one hop before the next host snapshot.
+// Keep the fast path separate from collision, scores and authoritative
+// positions, and reject old or implausibly distant samples.
+function previewPeer(other,m){
+ if(!a.pvp||mode!=='playing')return;
+ const b=a.bots.find(b=>b.id===other);
+ if(!b?.hp||b.life!==m.life||!Number.isSafeInteger(b.sample)||m.at<=b.sample||
+    m.at<=(b.preview?.sample??-1))return;
+ const elapsed=Math.min(.9,(m.at-b.sample)*.001);
+ if(hypot(m.pos[0]-b.goal[0],m.pos[2]-b.goal[2])>8.3*elapsed+.10||
+    Math.abs(m.pos[1]-b.goal[1])>12*elapsed+.16)return;
+ const now=performance.now()*.001;
+ const v=b.preview??={...b};
+ trackPeer(v,{pos:m.pos,at:m.at,pull:m.pull,hp:b.hp},now);
+ v.goal=m.pos;v.move=m.pos[6];v.arrival=now;
 }
 function syncRoom(state,me){
  const first=a.pvp?.round!==state.round;
@@ -14850,17 +15380,20 @@ function syncRoom(state,me){
    const cache=avatars[q.team],index=used[q.team]++;
    if(!cache[index])cache[index]=addPeer(q.team);
    let b=a.bots.find(b=>b.id===q.id);
-   const now=performance.now()/1000;
+   const now=state.received;
    if(!b||b.life!==q.life){
      b={id:q.id,name:q.name,team:q.team,life:q.life,x,y,z,angle:Math.PI-yaw,
-       dead:0,alert:1,phase:0,flash:0,hit:0,lean:0,pull:q.pull||0,stamp:now,interval:.055,blend:0};
-   }else if(x!==b.goal[0]||y!==b.goal[1]||z!==b.goal[2]){
-     // Keep a short, adaptive interpolation window. A repeated snapshot
-     // must not restart the blend or move the avatar past its target.
-     const gap=now-b.stamp;
-     if(gap>.012&&gap<.36)b.interval=clamp(b.interval*.45+gap*.55,.035,.20);
-     b.blend=gap>.36?.11:b.interval;
-     b.stamp=now;
+       dead:0,alert:1,phase:0,flash:0,hit:0,lean:0,pull:q.pull||0,stamp:now,interval:.035,blend:0,noise:0,
+       drawX:x,drawZ:z,offsetX:0,offsetZ:0,foreX:0,foreZ:0,extra:0,tail:.05,span:1,
+       dx:0,dz:0,travel:0,sample:q.at};
+   }else{
+     trackPeer(b,q,now);
+     const v=b.preview;
+     if(!q.hp)b.preview=null;
+     else if(v&&(q.at>=v.sample||now-v.arrival>1.2)){
+       trackPeer(v,q,now);v.goal=q.pos;v.move=move;
+       if(now-v.arrival>1.2&&hypot(b.x-v.x,b.y-v.y,b.z-v.z)<.018)b.preview=null;
+     }
    }
    Object.assign(b,{actor:cache[index],goal:q.pos,slot:q.slot,hp:q.hp,low,flat,move,leanGoal:q.lean||0,pullGoal:q.pull||0,shield:q.shield});
    next.push(b);
@@ -14877,13 +15410,23 @@ function syncRoom(state,me){
    pauseAt=performance.now();ui('paused');
  }
 }
-function animatePeers(dt){
- for(const b of a.bots){
+function animateTrack(b,dt){
    const [x,y,z,yaw]=b.goal,turn=Math.PI-yaw-b.angle;
    const u=b.blend>dt?dt/b.blend:1;
    b.x+=(x-b.x)*u;b.y+=(y-b.y)*u;b.z+=(z-b.z)*u;
+   b.extra+=Math.max(0,dt-b.blend);
    b.blend=Math.max(0,b.blend-dt);
+   const remain=b.blend/b.span;
+   const tail=b.extra&&b.hp?1-Math.exp(-b.extra/b.tail):0;
+   b.drawX=b.x+b.offsetX*remain+b.foreX*tail;
+   b.drawZ=b.z+b.offsetZ*remain+b.foreZ*tail;
    b.angle+=ease(0,Math.atan2(sin(turn),cos(turn)),24,dt);
+   return u;
+}
+function animatePeers(dt){
+ for(const b of a.bots){
+   const u=animateTrack(b,dt);
+   if(b.preview)animateTrack(b.preview,dt);
    b.lean=ease(b.lean,b.hp?b.leanGoal:0,25,dt);
    // Complete the last reaching pose on release instead of replaying
    // the whole pull backwards if the final network sample was dropped.
@@ -14896,12 +15439,23 @@ function animatePeers(dt){
    if(!b.hp)b.dead=Math.min(1,b.dead+dt*1.27);
  }
 }
+// Both modes confirm hits through one cue. In a room only the host can
+// award a head hit. The shooter hears one chime, even for a finishing hit.
+function confirmedHit(head,kill,heavy=false){
+ a.hits++;a.fatal=kill;a.marker=head?.255:.19;a.heavyHead=head&&heavy;
+ if(head){
+   a.headMark=.39;
+   audio.play('head');
+ }else{
+   a.headMark=0;audio.play(kill?'kill':'hit');
+ }
+}
 function roomEffect(e){
  if(!a.pvp||mode!=='playing')return;
  const [x,y,z]=e.origin;
  if(e.source===a.pvp.id){
    if(e.target){
-     a.marker=.19;a.hits++;a.fatal=e.kill;audio.play(e.kill?'kill':'hit');
+     confirmedHit(e.head===true,e.kill);
      if(e.kill){a.feedText='我方得分  +1';a.feed=1.6}
    }
  }else{
@@ -14917,8 +15471,9 @@ function roomEffect(e){
  }
  if(e.target===a.pvp.id){
    a.from=Math.atan2(x-p.x,p.z-z);a.hurt=.52;audio.play('hurt');
+   if(e.head)a.headHurt=.42;
  }else if(e.target){
-   const target=a.bots.find(b=>b.id===e.target);if(target)target.hit=1;
+   const target=a.bots.find(b=>b.id===e.target);if(target){target.hit=1;target.headHit=e.head===true}
  }
 }
 function roomResult(state){
@@ -15164,10 +15719,11 @@ function hitGuard(b,damage,critical,absorbed=false){
    }else audio.play('deflect',.74);
  }
  b.hp=Math.max(0,b.hp-damage*(critical?(b.pattern?.head||2.55):1));b.hit=1;b.next=0;b.seen=4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
- a.hits++;a.marker=.19;a.fatal=b.hp<=0;a.heavyHead=critical&&b.role==='heavy';
- if(b.hp>0){audio.play('hit');return}
+ b.headHit=critical;
+ confirmedHit(critical,b.hp<=0,b.role==='heavy');
+ if(b.hp>0)return;
  if(b.role){endAction(b,0);b.showRole=false;b.field=b.pulse=b.glint=b.screen=0}
- a.kills++;b.dead=.001;b.flash=0;audio.play('kill');
+ a.kills++;b.dead=.001;b.flash=0;
  a.feed=2.3;a.feedText=(critical?'精准命中   ·   ':'已清除   ·   ')+(b.pattern?.name||['巡逻守卫','警戒守卫','精英守卫'][b.type]);
  if(a.kills===a.bots.length){a.burn=null;a.douse=0;a.complete=.95;tip('五个区域已清空',1)}
  else if(!a.bots.some(o=>o.hp>0&&o.sector===b.sector)){
@@ -15175,9 +15731,10 @@ function hitGuard(b,damage,critical,absorbed=false){
    tip(L.sectors[b.sector].name+'已清空  ·  '+(next.length===1?'最后一区  '+next[0].name:'剩余 '+(a.bots.length-a.kills)+' 名，按住 Tab 查看位置'),4);
  }else if(a.kills===1)tip('按住 Tab 查看分层地图和剩余守卫',3);
 }
-function hitPlayer(amount,x,z){
+function hitPlayer(amount,x,z,head=false){
  if(a.complete||a.t<3.25||a.t-a.lastHurt<.17)return;
  a.from=Math.atan2(x-p.x,p.z-z);a.hurt=.52;a.lastHurt=a.t;a.hp=Math.max(0,a.hp-amount);audio.play('hurt');
+ if(head)a.headHurt=.42;
  if(a.hp<=0)finish(false);
 }
 function catchFire(b){
@@ -15250,13 +15807,14 @@ function updateFx(dt){
          }
        }
      }else if(!a.pvp){
-       L.playerParts(p.x,p.y,p.z,(p.peek||p).eye-p.y+.17,.34,p.peek,(...args)=>test(p,...args));
+       const height=(p.peek||p).eye-p.y+.17,level=p.y+avatarHeadLevel(height);
+       L.playerParts(p.x,p.y,p.z,height,.34,p.peek,(x,z,base,h,r)=>test(p,x,z,base,h,r,level-base));
      }
      const x=f.x+d.x*end,y=f.y+d.y*end,z=f.z+d.z*end;
      f.traveled=end;f.ttl-=dt;
      if(m)m.position.set(x,y,z);
      if(victim){
-       if(f.own)hitGuard(victim,f.damage,head,absorbed);else hitPlayer(f.damage,f.x,f.z);
+       if(f.own)hitGuard(victim,f.damage,head,absorbed);else hitPlayer(f.damage,f.x,f.z,head);
        done=true;
      }else if(end>=f.dist||f.ttl<=0){
        if(end>=f.dist&&f.dist<80){dust(x-d.x*.06,y,z-d.z*.06,5);if(f.own)audio.play('impact',.32)}
@@ -15555,7 +16113,7 @@ function movePlayer(dt){
 function step(dt){
  if(a.complete){a.complete-=dt;if(a.complete<=0){finish(true);return}}else a.t+=dt;
  if(a.deflect>0)a.deflect=Math.max(0,a.deflect-dt);
- for(let k of ['cooldown','feed','tip','marker','hurt'])a[k]=Math.max(0,a[k]-dt);
+ for(let k of ['cooldown','feed','tip','marker','hurt','headMark','headHurt'])a[k]=Math.max(0,a[k]-dt);
  if(a.pvp){animatePeers(dt);if(!a.hp){updateFx(dt);return}}
  else if(a.burn){updateBurn(dt);if(a.hp<=0)return}
  else if(a.hp<65&&a.t-a.lastHurt>6.5)a.hp=Math.min(65,a.hp+dt*4.2);
@@ -15642,27 +16200,28 @@ function render(dt){
  const behindEastBend=v.x>=28||v.x>20&&!cameraFrustum.intersectsBox(east.door)&&!cameraFrustum.intersectsBox(east.courtyard);
  camera.layers.mask=section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
  for(let b of a.bots){
-   b.actor.root.position.set(b.x,b.y,b.z);b.actor.root.rotation.y=b.angle;
-   const region=L.extra.section(b.x,b.z,b.y);
-   b.actor.root.visible=region?expansion.shows(region,b.z):b.x>=19.7?visible.east:L.inLab(b.x,b.z)
+   const model=b.preview||b,bx=model.drawX??b.x,by=model.y,bz=model.drawZ??b.z;
+   b.actor.root.position.set(bx,by,bz);b.actor.root.rotation.y=model.angle;
+   const region=L.extra.section(bx,bz,by);
+   b.actor.root.visible=region?expansion.shows(region,bz):bx>=19.7?visible.east:L.inLab(bx,bz)
      ? visible.west&&(v.x< -14&&v.z< -12||v.x<=-23||section==='road')
-     : (camera.layers.mask&2)!==0||b.x< -11.7&&v.x> -23;
+     : (camera.layers.mask&2)!==0||bx< -11.7&&v.x> -23;
    const mark=scanning&&b.hp>0;
    if(!b.actor.root.visible&&!mark)continue;
    bounds.radius=b.jet>0?b.jet+1:2.1*(b.size||1);
-   bounds.center.set(b.x,b.y+.85*(b.size||1),b.z);
+   bounds.center.set(bx,by+.85*(b.size||1),bz);
    if(!cameraFrustum.intersectsSphere(bounds)){b.actor.root.visible=false;if(!mark)continue}
    // Derive the remote climbing pose from the interpolated position. Keep
    // the existing seven-field room protocol and leave local aim independent.
    const rail=L.lab.ladder;
    let climb=0;
-   if(a.pvp&&b.hp&&Math.abs(b.x-rail.feetX)<.09&&Math.abs(b.z-rail.z)<.09){
-     climb=clamp(Math.min(b.y-rail.bottom,-b.y)*3.4);
-     const delta=Math.PI/2-b.angle;
+   if(a.pvp&&b.hp&&Math.abs(bx-rail.feetX)<.09&&Math.abs(bz-rail.z)<.09){
+     climb=clamp(Math.min(by-rail.bottom,-by)*3.4);
+     const delta=Math.PI/2-model.angle;
      b.actor.root.rotation.y+=Math.atan2(sin(delta),cos(delta))*climb;
    }
-   b.actor.update(dt,{unit:b.role?b:null,time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield,slot:b.slot,swing:b.swing,
-     climb,pull:b.pull||0,rung:climb?(b.y-rail.bottom)/rail.rung:0});
+   b.actor.update(dt,{unit:b.role?b:null,time:a.t,phase:b.phase,move:model.move,alert:b.alert,hit:b.hit,headHit:b.headHit,dead:b.dead,flash:b.flash,low:b.preview?.goal[4]??b.low,flat:b.preview?.goal[5]??b.flat,lean:b.lean,shield:b.shield,slot:b.slot,swing:b.swing,
+     climb,pull:b.pull||0,rung:climb?(by-rail.bottom)/rail.rung:0});
    if(mark){
      b.actor.scanShape.visible=cameraFrustum.intersectsSphere(bounds);
      if(!b.actor.root.visible)b.actor.root.updateMatrixWorld(true);
