@@ -166,6 +166,39 @@ body.playing{cursor:none}
 #roomInvite{color:#ffab70}
 .room-invite button:hover,#roomRandom:hover,#roomInvite:hover{color:#fff;text-decoration:underline}
 #roomManual{margin-bottom:12px}
+#roomOptions{margin-bottom:15px;padding:13px 0 11px;border-block:1px solid var(--line)}
+.rule-head,.rule-info,.rule>div{display:flex;align-items:center}
+.rule-head{gap:12px;margin-bottom:9px}
+.rule-head h3{margin:0;font-size:15px;color:#f5f9ff}
+#roomPanel #ruleOwner{color:#ffae6a;font-size:12px}
+#roomPanel .readonly #ruleOwner{color:var(--soft)}
+.rule-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#roomPanel .rule label{display:flex;align-items:baseline;justify-content:space-between;color:#d3e2eb;font-size:13px;margin:0 0 4px;line-height:1.4}
+.rule>div{border:1px solid #436075;background:#081620}
+.rule>div:focus-within{border-color:var(--orange)}
+.rule>div:has([aria-invalid]){border-color:#ff8371}
+#roomPanel .rule input{
+ appearance:textfield;text-align:center;font:600 23px/1 Cond,monospace;font-variant-numeric:tabular-nums;
+ border:0;outline:none;min-width:0;flex:1;padding:0 2px;height:34px;background:none
+}
+#roomPanel .rule input::-webkit-inner-spin-button,#roomPanel .rule input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#roomPanel .rule button{width:36px;align-self:stretch;padding:0;font:500 21px/1 Arial;color:#bfced8;background:#203341}
+#roomPanel .rule button:enabled:hover,#roomPanel .rule button:focus-visible{color:white;background:#3b596d}
+#roomPanel .readonly .rule button{display:none}
+#roomPanel .readonly .rule input{cursor:default;color:#deeff9}
+#roomPanel .readonly .rule>div{border-color:#819dbb35;background:#122330}
+.rule-info{gap:8px;margin-top:10px;color:#aec4d3;font-size:12px;line-height:1.5}
+.rule-info kbd{display:grid;place-items:center;border:1px solid #7ca9b9;color:#99e9ff;background:#143447;border-radius:2px;font:bold 14px/1 Cond,monospace;width:19px;height:19px;min-width:19px}
+#roomPanel[data-phase=lobby] #roomTitle{margin-bottom:0}
+@media(max-width:580px){
+ .rule-values{gap:7px}
+ #roomPanel .rule label,#roomPanel .rule label small{font-size:11px}
+ #roomPanel .rule label{flex-wrap:wrap;gap:1px}
+ #roomPanel .rule button{width:22px;font-size:17px}
+ #roomPanel .rule input{font-size:18px;padding:0}
+ .rule-info{font-size:11px;align-items:flex-start}
+ #roomOptions{margin-bottom:11px;padding:9px 0}
+}
 .room-teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .room-teams section{--team:#ff9b50;background:linear-gradient(170deg,#ff97451b,transparent 43%),#0b161fcc;border:1px solid var(--line);border-top:2px solid var(--team);padding:14px}
 .room-teams section+section{--team:#65c7ff;background:linear-gradient(170deg,#59baff20,transparent 43%),#0b161fcc}
@@ -230,6 +263,34 @@ body.playing{cursor:none}
  #roomStatus,.room-actions{margin-top:10px}
  .room-teams ol{margin:7px 0 10px}
 }
+@media(max-height:820px) and (min-width:581px){
+ #roomPanel[data-phase=lobby]{padding-top:18px;padding-bottom:18px;--h:42px}
+ #roomPanel[data-phase=lobby] .close{top:15px}
+ #roomPanel[data-phase=lobby] .kicker{display:none}
+ #roomPanel[data-phase=lobby] .room-invite{margin-block:6px}
+ #roomOptions{padding:9px 0;margin-bottom:10px}
+ .rule-head{margin-bottom:5px}
+ .rule-info{margin-top:7px}
+ .room-teams li{height:29px}
+ .room-teams ol{margin-block:7px 9px}
+ #roomPanel[data-phase=lobby] #roomStatus,.room-actions{margin-top:10px}
+}
+@media(max-height:680px) and (min-width:581px){
+ #roomPanel[data-phase=lobby]{padding:12px 21px;--h:36px}
+ #roomPanel[data-phase=lobby] .close{top:9px;right:19px}
+ #roomPanel[data-phase=lobby] h2{font-size:24px}
+ #roomPanel[data-phase=lobby] .room-invite{margin:2px 0}
+ #roomOptions{padding:6px 0;margin-bottom:7px}
+ .rule-head{margin-bottom:3px}
+ .rule-info{margin-top:5px}
+ #roomPanel .rule input{height:28px;font-size:20px}
+ .room-teams section{padding:8px 11px}
+ .room-teams ol{margin:5px 0}
+ .room-teams li{height:23px}
+ #roomPanel .room-teams .ghost{height:28px}
+ #roomPanel[data-phase=lobby] #roomStatus,.room-actions{margin-top:6px}
+ #roomPanel[data-phase=lobby] #roomNote{margin:3px 0}
+}
 @media(max-height:430px){
  .actions{--h:39px}
  .cover{transform:translateY(-43%);top:49%}
@@ -242,7 +303,19 @@ body.playing{cursor:none}
  #roomPanel .room-actions button{font-size:13px}
  footer{font-size:10px}
 }
-@media(max-height:630px) and (max-width:580px){
+@media(max-height:521px) and (min-width:581px){
+ #roomPanel[data-phase=lobby]{padding-block:8px;--h:32px;max-height:calc(100dvh - 12px)}
+ #roomPanel[data-phase=lobby] .close{top:5px;width:31px;height:31px}
+ #roomPanel[data-phase=lobby] #roomTitle{font-size:21px}
+ .room-invite button{min-height:30px}
+ .room-teams li{height:21px}
+ #roomPanel .rule label{font-size:12px;margin-bottom:2px}
+ #roomOptions{padding:5px 0}
+ .rule-info{margin-top:4px}
+ #roomPanel[data-phase=lobby] #roomNote{font-size:11px}
+ #roomPanel[data-phase=lobby] #roomStatus,.room-actions{margin-top:4px}
+}
+@media(max-height:814px) and (max-width:580px){
  #roomPanel[data-phase=lobby]{padding:13px 14px;--h:37px}
  #roomPanel[data-phase=lobby] .kicker{display:none}
  #roomPanel .close{top:10px;right:12px}
@@ -250,6 +323,7 @@ body.playing{cursor:none}
  .room-invite{margin-block:6px;row-gap:2px}
  .room-teams section{padding:8px}
  .room-teams h3{row-gap:3px}
+ .room-teams li{height:26px}
  .room-teams ol{margin-block:5px}
  #roomPanel .room-actions{margin-top:7px}
 }
@@ -369,7 +443,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.14.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.15.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head" inert>
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -398,7 +472,7 @@ body.playing{cursor:none}
     <div class="kicker"><b></b> CONTROLS</div><h2>操作指南</h2>
     <p>清除 23 名守卫，包括 4 名盾兵、3 名机枪兵和 3 名喷火兵。总裁室有 5 人，浮力 6 人，黑室、离心、蓝室各 4 人。沿总裁室两侧连廊前往浮力和黑室。浮力实验池南门通离心，北广场通蓝室。蓝室一楼沿橙线可进入黑室。绿色补给箱可恢复生命和弹药。</p>
     <div id="bindings"></div>
-    <div class="tip">面向矮箱或矮台，出现提示后按空格攀上。按 F 使用黄梯或滑索。按住 Ctrl 蹲下，按 Z 卧倒或起身。按住 Tab 查看地图，用 1、2、3 或滚轮切层。红点表示守卫，绿色十字表示补给。</div>
+    <div class="tip">按空格攀上矮物或翻过低栏。黄梯和滑索两端按 F 上下楼，途中再按 F 换向。着火后每秒损失 3 点生命，按一次 F，2 秒扑灭。按住 Tab 查看地图，用 1、2、3 或滚轮切层。</div>
   </div>
   <div id="options" hidden>
     <div class="kicker"><b></b> SETTINGS</div><h2>设置</h2>
@@ -417,8 +491,8 @@ body.playing{cursor:none}
   <h2 id="roomTitle" tabindex="-1">玩家对战</h2>
   <div class="room-rules" id="roomRules">
     <span><svg><use href="#squad"/></svg>每队最多 4 人</span>
-    <span><svg><use href="#target"/></svg>先得 15 分</span>
-    <span><svg><use href="#watch"/></svg>限时 8 分钟</span>
+    <span><svg><use href="#target"/></svg>房主设置规则</span>
+    <span><svg><use href="#watch"/></svg>G 扫描玩家</span>
     <span><svg><use href="#respawnIcon"/></svg>3 秒复活</span>
   </div>
   <form id="roomForm" novalidate>
@@ -441,6 +515,36 @@ body.playing{cursor:none}
       <button id="roomInvite"><svg><use href="#shareIcon"/></svg>复制邀请链接</button>
     </div>
     <input id="roomManual" aria-label="手动复制" readonly hidden>
+    <section id="roomOptions" aria-labelledby="roomOptionTitle" hidden>
+      <div class="rule-head"><h3 id="roomOptionTitle">对战规则</h3><small id="ruleOwner"></small></div>
+      <div class="rule-values">
+        <div class="rule" data-jump="1">
+          <label for="roomGoal">获胜分数<small>分</small></label>
+          <div>
+            <button type="button" aria-label="减少获胜分数" data-delta="-1">−</button>
+            <input id="roomGoal" type="number" inputmode="numeric" aria-label="获胜分数" min="1" max="999" step="1" value="15" autocomplete="off" title="1 至 999 分">
+            <button type="button" aria-label="增加获胜分数" data-delta="1">+</button>
+          </div>
+        </div>
+        <div class="rule" data-jump="1">
+          <label for="roomDuration">对局时长<small>分钟</small></label>
+          <div>
+            <button type="button" aria-label="减少对局时长" data-delta="-1">−</button>
+            <input id="roomDuration" type="number" inputmode="numeric" aria-label="对局时长" min="1" max="120" step="1" value="8" autocomplete="off" title="1 至 120 分钟">
+            <button type="button" aria-label="增加对局时长" data-delta="1">+</button>
+          </div>
+        </div>
+        <div class="rule" data-jump="10">
+          <label for="roomMaxHp">血量上限<small>HP</small></label>
+          <div>
+            <button type="button" aria-label="减少血量上限" data-delta="-1">−</button>
+            <input id="roomMaxHp" type="number" inputmode="numeric" aria-label="血量上限" min="1" max="9999" step="1" value="100" autocomplete="off" title="1 至 9999 HP">
+            <button type="button" aria-label="增加血量上限" data-delta="1">+</button>
+          </div>
+        </div>
+      </div>
+      <div class="rule-info"><kbd>G</kbd><span>每 30 秒获得 1 次扫描，可隔墙标红其他玩家 4 秒。被扫描时会收到提示。</span></div>
+    </section>
     <div class="room-teams" id="roomTeams">
       <section>
         <h3>橙队<small>黑室一楼</small><span id="roomCount0"></span></h3>
@@ -490,11 +594,11 @@ function labPoolAccess(){
  const railX=-23.56,feetX=-24.18,exitX=-22.57,exitZ=-18.05,bottom=-4.6;
  const rung=(top-base-.055)/14;
  function near(p){
-   if(!p.onGround||p.x< -25.28||p.x> -22.04)return 0;
-   if(Math.abs(p.y-bottom)<.06&&p.x<=-23.4&&Math.abs(p.z-z)<=1.16)return 1;
+   if(!p.onGround||p.x< -25.28||p.x> -21.75)return 0;
+   if(Math.abs(p.y-bottom)<.06&&p.x<=-23.4&&Math.abs(p.z-z)<=1.675)return 1;
    // The circular player footprint can hug both rounded corners of the
    // opening, even when neither cardinal clearance is a full radius.
-   if(Math.abs(p.y)<.06&&p.z>=well.z1-1.04&&p.z<=well.z2+.45&&
+   if(Math.abs(p.y)<.06&&p.z>=well.z1-1.52&&p.z<=well.z2+.56&&
       (p.x>well.x2||p.z<well.z1))return -1;
    return 0;
  }
@@ -563,6 +667,7 @@ function createLabFloor(){
  }
  const wall=(x,z,w,d,b,t)=>add('wall',x,z,w,d,b,t);
  const prop=(x,z,w,d,b,t)=>add('prop',x,z,w,d,b,t);
+ const balustrade=(...args)=>{prop(...args).rail=true};
  const beam=(x,z,w,d,b,t)=>add('beam',x,z,w,d,b,t);
  const roof=(x,z,w,d,b)=>add('deck',x,z,w,d,b,b+.2,false);
  function stairs(x,w,n,s,hNorth,hSouth,count,thick=.39){
@@ -590,13 +695,13 @@ function createLabFloor(){
    stairs(-48.35,2.82,n,s,a,b,count);
    for(const x of [-49.76,-46.94])for(let i=0;i<count;i++){
      const dz=(s-n)/count;
-     prop(x,n+(i+.5)*dz,.08,dz,2.8,a+(b-a)*(i+.5)/count+1.035);
+     balustrade(x,n+(i+.5)*dz,.08,dz,2.8,a+(b-a)*(i+.5)/count+1.035);
    }
  }
  deck(0,-49.76,-46.94,-31.3,-28.5,4.53);
- for(const x of [-49.76,-46.94])prop(x,-29.9,.095,2.8,2.8,5.53);
+ for(const x of [-49.76,-46.94])balustrade(x,-29.9,.095,2.8,2.8,5.53);
  deck(2,-50,-46,-24.96,-21.45,6.06);
- prop(-46.47,-24.96,.94,.1,6.06,7.08);
+ balustrade(-46.47,-24.96,.94,.1,6.06,7.08);
  roof(-48,-26.225,4,9.55,11.8);
  wall(-50.08,-26.225,.16,9.55,2.8,11.8);
  wall(-48,-21.35,4,.2,2.8,11.8);
@@ -630,22 +735,24 @@ function createLabFloor(){
  beam(-33,-32,5,.25,10.72,13.29);
  beam(-33,-32,5,.25,16.32,17.2);
  // The lift is below the east flight. Never extend its collision into the treads.
- wall(-31.44,-37.98,2.76,5.9,2.8,4.98);
- wall(-31.44,-36.42,2.76,2.78,4.98,6.45);
+ wall(-31.44,-37.98,2.76,5.9,2.8,4.98).stand=true;
+ wall(-31.44,-36.42,2.76,2.78,4.98,6.45).stand=true;
  wall(-31.43,-34.88,2.28,.19,2.8,5.84);
  for(const [base,rise] of [[2.8,2.5],[7.8,2.8]]){
    const mid=base+rise;
    deck(0,-36,-30,-44,-41,mid,.24);
    stairs(-34.46,2.82,-41,-35,mid,base,17);
+   floors[floors.length-1].r=-33;
    stairs(-31.54,2.82,-41,-35,mid,base+2*rise,17);
+   floors[floors.length-1].l=-33;
    for(const dir of [-1,1]){
      for(let i=0;i<8;i++){
        const h=mid+dir*rise*(i+.5)/8;
-       prop(-33+dir*.12,-41+(i+.5)*.75,.08,.75,h-.1,h+1.02);
+       balustrade(-33+dir*.12,-41+(i+.5)*.75,.08,.75,h-.1,h+1.02);
      }
    }
  }
- prop(-34.525,-34.97,2.75,.07,13.4,14.42);
+ balustrade(-34.525,-34.97,2.75,.07,13.4,14.42);
  for(const x of [-35.42,-30.54])prop(x,-43.42,.58,.58,5.3,5.81);
  for(const x of [-35.28,-34.07])prop(x,-43.31,1.14,1.07,10.6,12.02).caseTop=true;
 
@@ -702,7 +809,7 @@ function createLabFloor(){
  for(const x of [-45.63,-43.63]){
    for(let i=0;i<5;i++){
      const h=7.8-1.74*(i+.5)/5;
-     prop(x,-27.85+(i+.5)*.7,.08,.7,6,h+1);
+     balustrade(x,-27.85+(i+.5)*.7,.08,.7,6,h+1);
    }
  }
  wall(-46.1,-14.725,.2,13.45,2.8,21);
@@ -725,9 +832,13 @@ function createLabFloor(){
  for(const z of [-25.8,-20.2,-14.6,-9.06])prop(-45.79,z,.42,.49,6.01,21);
  for(const z of [-23.14,-18.1,-13.06,-8.15])prop(-23.16,z,.34,.24,6.01,z===-18.1?13.18:21);
  beam(-36.32,-9.61,17.92,3.39,8.10,11.86);
+ // The shallow service shelf sits just under the animated water. Keep
+ // the two occupied vessel footprints solid and let players climb back out.
+ deck(0,-43.36,-31.32,-23,-12.42,5.18);
+ deck(0,-41.5,-31.32,-26.48,-23,5.18);
  // Rails at the pool edge. Keep the gaps between the bars open to rays.
  function rail(l,r,n,s){
-   for(const h of [.42,.85])prop((l+r)/2,(n+s)/2,r-l+.06,s-n+.06,6.06+h-.035,6.06+h+.035);
+   for(const h of [.42,.85])balustrade((l+r)/2,(n+s)/2,r-l+.06,s-n+.06,6.06+h-.035,6.06+h+.035);
  }
  rail(-43.5,-43.5,-23,-12.3);
  rail(-43.5,-31.25,-12.3,-12.3);
@@ -754,7 +865,7 @@ function createLabFloor(){
    for(const x of [-25.28,-23.4])for(let i=0;i<8;i++){
      const h=a+(b-a)*(i+.5)/8;
      const start=n+(s-n)*i/8,end=n+(s-n)*(i+1)/8,bay=ladder.bay;
-     const infill=(l,r,base)=>{if(r>l)prop(x,(l+r)*.5,.074,r-l,base,h+.95)};
+     const infill=(l,r,base)=>{if(r>l)balustrade(x,(l+r)*.5,.074,r-l,base,h+.95)};
      infill(start,Math.min(end,bay.n),6.06);
      infill(Math.max(start,bay.n),Math.min(end,bay.s),h-.206);
      infill(Math.max(start,bay.s),end,6.06);
@@ -770,8 +881,8 @@ function createLabFloor(){
    for(const z of [-18.05,-14.7]){
      prop(x,z,.13,.13,6.06,8.64);prop(x,z,.21,.21,6.06,6.22);
    }
-   prop(x,ladder.z,.13,3.35,ladder.base-.22,ladder.base+.03);
-   prop(x,ladder.z,.074,3.35,ladder.base,ladder.base+.95);
+   prop(x,ladder.z,.13,3.35,ladder.base-.22,ladder.base+.03).stand=true;
+   balustrade(x,ladder.z,.074,3.35,ladder.base,ladder.base+.95);
  }
  for(const z of [-24.52,-10.35]){
    prop(-25.31,z,.067,.084,6.06,7.82);
@@ -785,27 +896,28 @@ function createLabFloor(){
  function surface(x,z,y){
    if(x>=-45.63&&x<=-43.63&&z>=-28&&z<=-24.35)
      return -5.6-Math.max(0,z+27.85)*1.74/3.5;
-   let best,dist=Infinity;
+   let best,next=Infinity;
    for(const f of floorsAt(x,z)){
-     if(x<f.l||x>f.r||z<f.n||z>f.s)continue;
-     const h=f.h+f.slope*(z-f.n),diff=Math.abs(h-y+.35);
-     if(diff<dist){dist=diff;best=h}
+     if(x<f.l-.000001||x>f.r+.000001||z<f.n-.000001||z>f.s+.000001)continue;
+     const h=f.h+f.slope*(z-f.n);
+     if(h<=y+.185)best=Math.max(best??-Infinity,h);
+     else next=Math.min(h,next);
    }
-   return best;
+   return best??(next<Infinity?next:undefined);
  }
  function floor(x,z,y=0){return surface(x,z,y)??y}
- function can(x,z,y=0,r=.36,hit,airOK){
+ function can(x,z,y=0,r=.36,hit,airOK,low=0){
    const h=surface(x,z,y);
    if(h===undefined||h>y+.185||h<y-2.75&&!airOK?.(x,z,y,h))return false;
    // A descending jump can enter a stair's underside horizontally too.
    // Check headroom before accepting that position, also for remote poses.
-   if(y>h+.002&&y+1.81>overhead(x,z,y,r)+.002)return false;
-   if(h===0&&x>lip.x1-r&&x<lip.x2+r&&z>lip.z1-r&&z<lip.z2+r){
+   if(y>h+.002&&y+1.81-.56*low>overhead(x,z,y,r)+.003)return false;
+   if((h===0||y>=-.22&&h<0)&&x>lip.x1-r&&x<lip.x2+r&&z>lip.z1-r&&z<lip.z2+r){
      const dx=Math.max(0,lip.x1-x,x-lip.x2),dz=Math.max(0,lip.z1-z,z-lip.z2);
      if(dx*dx+dz*dz<r*r){if(hit)hit.block=lip;return false}
    }
    for(const b of blocksAt(x,z,r)){
-     if(b.h<=h+.12||b.stand&&b.h<=y+.001||b.base>=Math.max(h,y)+1.81)continue;
+     if(b.h<=h+.12||b.stand&&b.h<=y+.001||b.base>=Math.max(h,y)+1.81-.56*low)continue;
      if(x<=b.x1-r||x>=b.x2+r||z<=b.z1-r||z>=b.z2+r)continue;
      const dx=Math.max(0,b.x1-x,x-b.x2),dz=Math.max(0,b.z1-z,z-b.z2);
      if(dx*dx+dz*dz<r*r||r===0){if(hit)hit.block=b;return false}
@@ -816,7 +928,11 @@ function createLabFloor(){
    const h=floor(x,z,y);
    let top=7.6;
    for(const b of roofsAt(x,z,r)){
-     if(b.base<h+1.79||b.base>=top||!touchesBody(b,x,z,r))continue;
+     // On a return stair the tread projects slightly past the central
+     // railing. The shoulder can brush this lip without trapping the head
+     // during descent. The wider feet still use the full support radius.
+     const head=b.kind==='step'?Math.max(0,r-.048):r;
+     if(b.h<=y+.002||b.base<h+1.79||b.base>=top||!touchesBody(b,x,z,head))continue;
      top=b.base;
    }
    return top;
@@ -1142,14 +1258,38 @@ function createLayout(){
   for(const b of lab.solids)if(b.caseTop)markTop(b);
   for(const b of east.solids)if(b.caseTop)markTop(b);
   for(const b of extra.solids)if(['crate','h1cases','h1cargo','cases','cleanCase','cart'].includes(b.style))markTop(b);
+  // Low guards have finite tops. Keep ordinary walking, bullets and
+  // lean tests on their original shapes, including curved and raked runs.
+  const rails=lab.solids.concat(east.solids).filter(b=>b.rail);
+  for(const b of extra.solids)if(b.style==='rail'||b.style==='banister'||b.style==='h1side'||
+    b.style==='arc'&&b.kind==='prop'||b.style==='balcony'&&b.h-b.base<1.4){
+    b.rail=true;rails.push(b);
+  }
+  for(const b of rails)b.stand=true;
+  const railsAt=indexFootprints(rails,2.6,2.6),dropAt=indexFootprints(rails,6.6,4);
   // The narrow circular machine feet can support a jump, but leave
   // no space for a two-handed pull past the central column.
-  const ledgesAt=indexFootprints(tops.concat(extra.solids.filter(b=>b.stand&&b.rounding)),1.4,2.4);
+  const ledgesAt=indexFootprints([...new Set([...tops,...lab.solids,...east.solids,...extra.solids].filter(b=>b.stand))],1.4,2.4);
+  const lipsAt=indexFootprints(extra.solids.concat(lab.solids).filter(b=>b.kind==='deck'||b.kind==='step'));
   const takeoffAt=indexFootprints(tops,6.75,5);
   // A sprinting jump from a crate beside descending stairs may be higher
   // than a jump from the local tread. Keep the normal limit everywhere else.
   function airOK(x,z,y,h){
     if(y<=h+2.75)return true;
+    // At the return above the passage in the black hall the last
+    // tiles project beyond the wall. Allow the complete descent arc.
+    if(h===-4.2&&x>48&&x<51&&z>=5&&z<9&&y<=.92)return true;
+    for(const slab of lipsAt(x,z))if(slab.h>h+.94&&slab.h<=y+.002&&y<=slab.h+.92&&overlap(slab,x,z,.358))return true;
+    if(h===extra.rope.bottom&&extra.overShaft(x,z,y)&&y<=extra.rope.top+.92)return true;
+    // On the low side of a guard the next real floor can be one or
+    // two flights below us. Bound the fall by a nearby take-off lip and
+    // the same horizontal and vertical speeds used for the local player.
+    if(y-h<=8.6)for(const b of dropAt(x,z)){
+      const fall=b.h+.14-y;
+      if(fall<-.79||b.h<=h+.31||b.h>h+7.84)continue;
+      const reach=Math.min(6.58,2.85+7.48*Math.sqrt(Math.max(0,fall+.79)*2/17.5));
+      if(overlap(b,x,z,reach))return true;
+    }
     if(y>h+3.85)return false;
     for(const b of takeoffAt(x,z)){
       const dy=y-b.h;
@@ -1160,8 +1300,14 @@ function createLayout(){
     return false;
   }
   function supportedTop(x,z,r,y,h){
+    const deck=h;
     for(const b of ledgesAt(x,z,r)){
       if(b.h>h&&b.h<=y+.001&&overlap(b,x,z,r))h=b.h;
+    }
+    // A foot that still overlaps a slab at an open edge cannot drop
+    // through its underside. Normal staircase interpolation uses the centre.
+    if(y-deck>.94)for(const b of lipsAt(x,z,r)){
+      if(b.h>h&&b.h>deck+(b.kind==='step'?1.54:.94)&&b.h<=y+.001&&overlap(b,x,z,r))h=b.h;
     }
     return h;
   }
@@ -1173,11 +1319,79 @@ function createLayout(){
     out.x=m.x+(m.waitX-m.x)*approach+(m.endX-m.waitX)*cross;
     out.z=m.z+(m.waitZ-m.z)*approach+(m.endZ-m.waitZ)*cross;
     out.y=m.y+(m.top-m.y)*rise+.062*Math.sin(Math.PI*smooth((t-.35)/.65));
+    out.low=m.vault?Math.max(0,Math.min(1,(out.y+1.86-overhead(out.x,out.z,.36,out.y))/.56)):0;
   }
   function freePose(q,bots){
-    if(!can(q.x,q.z,q.y,.36)||q.y+1.818>overhead(q.x,q.z,.36,q.y))return false;
-    for(const b of bots)if(b.hp>0&&Math.abs(b.y-q.y)<1.76&&(b.x-q.x)**2+(b.z-q.z)**2<.64**2)return false;
+    if(!can(q.x,q.z,q.y,.36,null,q.low)||q.y+1.818-.56*q.low>overhead(q.x,q.z,.36,q.y))return false;
+    for(const b of bots)if(b.hp>0&&q.y-b.y<1.76*(b.size||1)&&b.y-q.y<1.76&&
+      (b.x-q.x)**2+(b.z-q.z)**2<(.36+.28*(b.size||1))**2)return false;
     return true;
+  }
+  // Check the high point first to reject a wall immediately. Still sample
+  // the full motion, ending at 32 so the drop starts at the exact far lip.
+  const vaultTests=[24,28,20,16];
+  for(let i=0;i<=32;i++)if(!vaultTests.includes(i))vaultTests.push(i);
+  function vaultPlan(p,bots=[],angle=p.angle,jumping=false){
+    if(!p.onGround&&!jumping||p.climb||p.ride||p.mantle||p.prone||p.low>.64||p.flat>.18)return null;
+    const near=railsAt(p.x,p.z),dx=Math.sin(angle),dz=-Math.cos(angle);
+    let best=null,cost=Infinity;
+    // Try the intended line first. Beside a post or the seam of a
+    // curved rail, a short sideways foot placement can give both feet
+    // clear space without crossing the post or skipping any collisions.
+    if(!near.length)return null;
+    for(const bias of [0,.19,-.19,.327,-.327]){
+      for(const b of near){
+        if(b.h<p.y+.022||b.h>p.y+1.91)continue;
+        const alongZ=b.style==='banister'||b.w<b.d&&!b.orient;
+        const nx=b.orient?.s??(alongZ?1:0),nz=b.orient?.c??(alongZ?0:1);
+        const dist=(b.x-p.x)*nx+(b.z-p.z)*nz,sgn=dist>0?1:-1;
+        const fx=nx*sgn,fz=nz*sgn,facing=dx*fx+dz*fz;
+        const thick=alongZ?b.w:b.d,span=(alongZ?b.d:b.w)/2,gap=Math.abs(dist)-thick*.5;
+        if(facing<(bias ? .8 : .32)||gap<.3599||gap>(jumping ? .69 : 1.23))continue;
+        const lateral=(p.z-b.z)*fx-(p.x-b.x)*fz;
+        const aim=lateral+(bias||gap*(dz*fx-dx*fz)/facing);
+        if(Math.abs(aim)>span+.105&&Math.abs(lateral)>span+.028)continue;
+        const offset=Math.max(-span,Math.min(span,lateral+(bias||Math.max(-.31,Math.min(.31,(aim-lateral)*.69)))))-lateral;
+        const value=gap/facing+Math.abs(offset)*.29;
+        if(value>=cost||Math.abs(offset)>.365||bias&&Math.abs(offset-bias)>.095)continue;
+        // Take a short step to the rail, vault *past* its far face and
+        // return control in the air. Preflight the entire descent as well:
+        // no teleport, no push through glazing and no landing inside a case.
+        const lipX=p.x+fx*gap-fz*offset,lipZ=p.z+fz*gap+fx*offset;
+        const m={vault:true,x:p.x,y:p.y,z:p.z,fx,fz,lipX,lipZ,time:0,t:0,
+          waitX:lipX-fx*Math.min(gap,.45),waitZ:lipZ-fz*Math.min(gap,.45)};
+        const q={};
+        for(const reach of [.73,1.03,.505,1.36]){
+          m.endX=lipX+fx*(reach+thick);m.endZ=lipZ+fz*(reach+thick);
+          m.top=b.h;
+          // The footprint may cover multiple treads or both rails of a
+          // return staircase. Clear their highest point before advancing.
+          for(const bar of near){
+            if(bar.h<=m.top||bar.h>p.y+1.91)continue;
+            const s=Math.max(-.36,Math.min(reach+thick,(bar.x-lipX)*fx+(bar.z-lipZ)*fz));
+            if(overlap(bar,lipX+fx*s,lipZ+fz*s,.373))m.top=bar.h;
+          }
+          m.landing=ground(m.endX,m.endZ,.36,m.top);
+          if(!Number.isFinite(m.landing)||m.landing>m.top+.001||m.top-m.landing>7.81||
+             near.some(bar=>Math.abs(bar.h-m.landing)<.002&&overlap(bar,m.endX,m.endZ,.372)))continue;
+          m.duration=Math.max(.47+(m.top-p.y)*.111+(gap-.36)*.178,(reach+thick+.45)*.476);
+          let ok=true;
+          for(const i of vaultTests){
+            mantlePose(m,i/32,q);
+            if(!freePose(q,bots)||ground(q.x,q.z,.36,q.y)>q.y+.002){ok=false;break}
+          }
+          if(!ok)continue;
+          const count=Math.ceil((m.top-m.landing)/.131);
+          for(let i=1;i<=count;i++){
+            q.y=m.top+(m.landing-m.top)*i/count;
+            if(!freePose(q,bots)||ground(q.x,q.z,.36,q.y)>q.y+.003){ok=false;break}
+          }
+          if(ok){cost=value;best=m;break}
+        }
+      }
+      if(best)break;
+    }
+    return best;
   }
   function mantlePlan(p,bots=[]){
     if(!p.onGround||p.climb||p.ride||p.mantle||p.prone||p.low>.64||p.flat>.18||p.pitch>.65)return null;
@@ -1231,14 +1445,17 @@ function createLayout(){
       p.mantle=null;p.onGround=false;return false;
     }
     p.x=q.x;p.y=q.y;p.z=q.z;
+    if(m.vault)p.low=Math.max(p.low||0,q.low);
     if(m.t===1){
-      p.x=m.endX;p.y=m.top;p.z=m.endZ;p.mantle=null;p.onGround=true;
+      p.x=m.endX;p.y=m.top;p.z=m.endZ;p.mantle=null;
+      p.onGround=!m.vault||m.landing>=m.top-.002;
+      if(!p.onGround)p.vy=-.48;
     }
     return true;
   }
-  function can(x,z,y,r=.36,hit){
+  function can(x,z,y,r=.36,hit,low=0){
     const k=extra.section(x,z,y);if(k)return extra.can(k,x,z,y,r,hit,airOK);
-    if(inLab(x,z))return lab.can(x,z,y,r,hit,airOK);
+    if(inLab(x,z))return lab.can(x,z,y,r,hit,airOK,low);
     if(x>=19.34&&!east.can(x,z,y,r,hit,airOK))return false;
     // Keep touching footprints connected at the shared edge of the west passage.
     if(x<19.7&&!footprint.some(b=>Math.abs(x-b.x)<=b.w/2+1e-6&&Math.abs(z-b.z)<=b.d/2+1e-6))return false;
@@ -1274,14 +1491,14 @@ function createLayout(){
     const ox=p.x,oz=p.z,limit=dx*dx+dz*dz;
     function clear(x,z){
       hit.block=null;hit.guard=null;
-      // Only an actual ascent can be supported in the rope shaft. Never
-      // step back out onto the cable's temporary network support.
-      if(extra.overShaft(x,z,p.y))return false;
-      if(!can(x,z,p.y,.36,hit))return false;
+      // A deliberate jump clears the gap. Walking to the lip keeps F
+      // available even while the player holds the forward key.
+      if((p.onGround??p.ground??true)&&extra.overShaft(x,z,p.y))return false;
+      if(!can(x,z,p.y,.36,hit,p.low))return false;
       for(const b of bots){
-        if(b.hp<=0||Math.abs(p.y-b.y)>=1.75)continue;
+        if(b.hp<=0||p.y-b.y>=1.75*(b.size||1)||b.y-p.y>=1.75)continue;
         const d=(x-b.x)**2+(z-b.z)**2;
-        if(d<=.64**2&&d<=(ox-b.x)**2+(oz-b.z)**2){
+        if(d<=(.36+.28*(b.size||1))**2&&d<=(ox-b.x)**2+(oz-b.z)**2){
           // A grazing approach can slide round a guard. Leave network
           // players to the existing authoritative movement rules.
           if(b.sector>=0)hit.guard=b;
@@ -1306,7 +1523,7 @@ function createLayout(){
       }
       const dist=Math.sqrt(nx*nx+nz*nz);
       if(dist<.00001)break;
-      const push=((g?.64001:.36001+(b?.rounding||0))-dist)/dist;
+      const push=(.36001+(g ? .28*(g.size||1) : b?.rounding||0)-dist)/dist;
       x+=nx*push;z+=nz*push;
       // A second contact must never push us backwards or add speed.
       if((x-ox)*dx+(z-oz)*dz<=0)break;
@@ -1321,6 +1538,9 @@ function createLayout(){
     if(dx&&clear(ox+dx,oz)){p.x=ox+dx;return}
     if(dz&&clear(ox,oz+dz))p.z=oz+dz;
   }
+  // Follow slopes at walking speed. A sudden drop, even a short one
+  // between two rail segments, should start a fall instead of a snap.
+  function onGrade(difference,distance){return difference>-.16&&difference<=distance*.75+.005}
   function walkable(x,z,r=.36,y=0){return can(x,z,floorY(x,z,y),r)}
   function ground(x,z,r=.36,y=0){
     const k=extra.section(x,z,y);
@@ -1406,7 +1626,7 @@ function createLayout(){
     }
     return dist;
   }
-  return {extra,east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,can,travel,walkable,ground,overhead,floorY,airOK,tops,mantlePlan,mantleStep,leanView,playerParts,trace,spawns,sectors,sectorAt,spawn,supply,ceiling,hall,landing,office,suite};
+  return {extra,east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,can,travel,walkable,ground,overhead,floorY,airOK,onGrade,tops,rails,vaultPlan,mantlePlan,mantleStep,leanView,playerParts,trace,spawns,sectors,sectorAt,spawn,supply,ceiling,hall,landing,office,suite};
 }
 
 // East approach, orange gallery and the lower test hall. The passage
@@ -1483,7 +1703,7 @@ function createEastPlan(jambs=[]){
     const dz=(stair.end-stair.start)/stair.count,z=stair.start+dz*(i-.5);
     const y=stair.base*(1-i/stair.count);
     solid('step',stair.x,z,stair.width,dz,y,y-.32);
-    for(const x of [29,31.7])solid('prop',x,z,.092,dz,y+1.05,-4.2);
+    for(const x of [29,31.7])solid('prop',x,z,.092,dz,y+1.05,-4.2).rail=true;
   }
   blocks.push(...jambs);
   const blocksAt=indexFootprints(blocks);
@@ -1520,7 +1740,7 @@ function createExpansion(zones){
    ['离心 · 接待厅','#70d4e9'],['离心 · 数据室','#81c9ed'],['离心 · 东梯','#ffba53'],
    ['黑室 · 展厅','#92e6a2'],['黑室 · 机房','#53dcb2'],['蓝室 · 下沉区','#7ac6fa'],['蓝室 · 观察台','#82d6fa'],
    ['蓝室 · 数据中心','#71e6ae'],['蓝室 · 机房','#ff846f'],['蓝室 · 会议室','#67d9ff'],['蓝室 · 环廊','#7ac6fa'],['蓝室 · 露台','#8fe1ef']])zones.push({name,tone});
- const rope={x:49.86,z:-37.5,end:52,bottom:-5.4,top:-1.4};
+ const rope={x:49.86,z:-37.5,end:52,bottom:-5.4,top:-1.4,duration:1.72};
 
  function section(x,z,y=0){
    if(z<=-45&&z>=-60&&x>=-53&&x<=55)return 'road';
@@ -1805,8 +2025,8 @@ function createExpansion(zones){
  roof(-24,-15,2,20.65,V+4);
  wx(2,-24,-15,C,V+4,'blue');wz(-15,2,20.65,C,V+4,'blue');
  wx(20.65,-24,-15,C,V+4,'blue');
- wx(6.45,-21.03,-17.97,C,C+1.98,'slate');
- wz(-17.97,6.45,10.94,C,V-.2,'slate');
+ wx(6.45,-21.03,-17.97,C,C+1.98,'slate').stand=true;
+ wz(-17.97,6.45,10.94,C,V-.2,'slate').stand=true;
  wx(10.94,-17.97,-15,C,V-.2,'slate');
  wx(10.94,-24,-17.97,V,V+4,'blue');
  rail(-23.94,15.97,-15.1,15.97,V);rail(-21.01,6.45,-17.99,6.45,C+2);
@@ -1921,11 +2141,11 @@ function createExpansion(zones){
  flight(46.42,50.62,-35.35,-33.59,P,B,14,'x','pit');
  flight(41.38,45.58,-28.41,-26.65,B,P,14,'x','pit');
  for(const [x,n,s] of [[41.38,-35.35,-28.41],[50.62,-33.59,-26.65]]){
-   solid('wall',x-.035,x+.035,n,s,P,B,'h1well',false);
+   solid('wall',x-.035,x+.035,n,s,P,B,'h1well',false).stand=true;
    rail(x,n,x,s,B);
  }
  for(const z of [-35.35,-26.65]){
-   solid('wall',41.38,50.62,z-.035,z+.035,P,B,'h1well',false);
+   solid('wall',41.38,50.62,z-.035,z+.035,P,B,'h1well',false).stand=true;
    rail(41.38,z,50.62,z,B);
  }
  // Keep the backing and the rail at the local tread height. From the
@@ -1941,13 +2161,15 @@ function createExpansion(zones){
  solid('beam',43.91,48.09,-33.02,-28.98,B-.241,B+.194,'h1base',false);
  solid('prop',44.81,47.19,-32.19,-29.81,B+.194,U+2.69,'h1dishes',false);
  solid('prop',43.03,48.97,-31.98,-30.02,B+2.61,U+3.82,'h1array',false);
- // Rope and the open catwalk. The short eastern lip is the actual landing.
+ // Both lips meet the yellow cable. Keep the gap and the grab posts
+ // aligned with the walkable surfaces on the two sides of the shaft.
  surface(50.42,51,-38.33,-36.67,U,'grate');
+ surface(48.8,49.3,-38.33,-36.67,U,'grate');
  rail(51,-39,51,-38.38,U);rail(51,-36.62,51,-35.11,U);
  surface(38,48.8,-39,-35.11,U,'grate');surface(51,54,-39,-35.11,U,'grate');
  surface(38,41,-35.11,-26.55,U,'grate');surface(51,54,-35.11,-26.55,U,'grate');
  surface(38,54,-26.55,-24.8,U,'grate');
- rail(41,-35.11,48.8,-35.11,U);rail(48.8,-39,48.8,-35.11,U);
+ rail(41,-35.11,48.8,-35.11,U);rail(48.8,-39,48.8,-38.38,U);rail(48.8,-36.62,48.8,-35.11,U);
  for(const x of [41,51])rail(x,-35.11,x,-26.55,U);
  rail(41,-26.55,51,-26.55,U);
  prop(53.28,-30.84,1.05,3.92,U,1.22,'h1cases');
@@ -1999,8 +2221,8 @@ function createExpansion(zones){
  surface(30,49,-23,-19,B,'freight');surface(30,39.42,-19,-16,B,'freight');
  surface(43.34,49,-19,-16,B,'freight');
  flight(39.42,43.34,-19,-16,B,H,10,'z','ramp',false);
- for(const x of [39.42,43.34])for(let j=0;j<10;j++)
-   prop(x,-18.85+j*.3,.116,.30,B,.12*(j+1)+.218,'banister');
+ for(const x of [39.42,43.34])for(let j=0;j<20;j++)
+   prop(x,-18.925+j*.15,.116,.15,B,.06*(j+1)+.218,'banister');
  surface(30,49,-16,-12,H,'gold');
  wx(-16,30,39.42,B,H+3.24,'gold');wx(-16,43.34,49,B,H+3.24,'gold');
  // Two shallow wall cabinets protrude into the loading bay.
@@ -2201,7 +2423,7 @@ function createExpansion(zones){
    g.blocksAt=indexFootprints(g.blocks);
  }
  function overShaft(x,z,y){
-   return x<50.42&&x>rope.x-.25&&Math.abs(z-rope.z)<.25&&y>B+1;
+   return x<50.42&&x>49.3&&Math.abs(z-rope.z)<.84&&y>B+1;
  }
  function support(k,x,z,y){
    let best=-Infinity,next=Infinity;
@@ -2210,17 +2432,15 @@ function createExpansion(zones){
      const h=f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
      if(h<=y+.185)best=Math.max(best,h);else next=Math.min(next,h);
    }
-   // A cable has no deck in its shaft. During ascent a remote pose is
-   // supported by the line until the automatic step onto the landing.
-   if(k==='blue'&&y<=U+.002&&overShaft(x,z,y))
-     return Math.min(y,U);
+      // A cable is not a floating floor. Movement in the shaft has its own
+   // bounded height check and ends on the same decks used for walking.
    return best!==-Infinity?best:next;
  }
  function overhead(k,x,z,y,r=.36){
    const h=support(k,x,z,y);
    let top=80;
    for(const b of pieces[k].roofsAt(x,z,r)){
-     if(b.base<h+1.79||b.base>=top||!touchesBody(b,x,z,r))continue;
+     if(b.h<=y+.002||b.base<h+1.79||b.base>=top||!touchesBody(b,x,z,r))continue;
      top=b.base;
    }
    return top;
@@ -2236,18 +2456,39 @@ function createExpansion(zones){
    return true;
  }
  function nearRope(p){
-   return p.onGround&&Math.abs(p.y-B)<.15&&Math.hypot(p.x-rope.x,p.z-rope.z)<1.49;
+   if(!p.onGround)return 0;
+   if(Math.abs(p.y-B)<.12&&Math.hypot(p.x-rope.x,p.z-rope.z)<1.49)return 1;
+   const edge=p.x<rope.x?49.3-p.x:p.x-50.42;
+   if(Math.abs(p.y-U)<.08&&edge>=-.001&&edge<2.03&&Math.abs(p.z-rope.z)<1.45)return -1;
+   return 0;
+ }
+ function mountRope(p,dir){
+   const down=dir<0;
+   p.ride={dir,time:down?rope.duration:0,x:down?rope.x:p.x,z:down?rope.z:p.z,
+     end:down?p.x:rope.end,join:down?Math.abs(p.z-rope.z)/3.7:0,offset:p.z-rope.z};
+   p.prone=false;p.onGround=false;p.peek=null;p.vx=p.vy=p.vz=0;
  }
  function ascend(p,dt){
-   const ride=p.ride,ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
-   const t=ride.time+=dt;
+   const r=p.ride,ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
    p.vx=p.vy=p.vz=0;p.onGround=false;
-   p.x=ride.x+(rope.x-ride.x)*ease(t/.34)+(rope.end-rope.x)*ease((t-1.2)/.52);
-   p.z=ride.z+(rope.z-ride.z)*ease(t/.34);
+   if(r.join>0){
+     // Centre along the landing first. A diagonal approach would clip
+     // the corner post when the player arrives from the outer walkway.
+     const span=Math.abs(r.offset)/3.7;
+     if(r.dir>0){p.ride=null;p.onGround=true;return}
+     const part=Math.min(r.join,dt);
+     r.join-=part;dt-=part;
+     p.z=rope.z+r.offset*ease(r.join/span);
+     if(!dt)return;
+   }
+   const dir=r.dir||1,t=r.time=Math.max(0,Math.min(rope.duration,r.time+dt*dir));
+   const dock=ease((t-1.2)/.52),align=ease(t/.34);
+   p.x=r.x+(rope.x-r.x)*align+((r.end??rope.end)-rope.x)*dock;
+   p.z=r.z+(rope.z-r.z)*align;
    p.y=B+(U-B)*ease((t-.34)/.86);
-   if(t>=1.72){p.ride=null;p.onGround=true}
+   if(t===rope.duration||t===0){p.ride=null;p.onGround=true}
  }
- return {roadY,section,zone,level,can,support,overhead,overShaft,nearRope,ascend,rope,art,solids,floors,stairs,pieces};
+ return {roadY,section,zone,level,can,support,overhead,overShaft,nearRope,mountRope,ascend,rope,art,solids,floors,stairs,pieces};
 }
 
 </script>
@@ -2313,7 +2554,7 @@ async function createNavigation(L,progress){
    let y=b.y;
    for(let i=1;i<=n;i++){
      const u=b.x+dx*i/n,v=b.z+dz*i/n;
-     if(!L.can(u,v,y,.34)||b.sector>=2&&L.sectorAt(u,v,y)!==b.sector)return false;
+     if(!L.can(u,v,y,Math.max(.34,.33*(b.size||1)))||b.sector>=2&&L.sectorAt(u,v,y)!==b.sector)return false;
      const next=L.floorY(u,v,y);
      if(Math.abs(next-y)>.19)return false;
      y=next;
@@ -4242,7 +4483,7 @@ function* stationSections(scene,L){
       const breath=sin(time*2.54+seed)*live;
       const recoil=hit*live, stagger=sin(dead*PI), jolt=flash*live;
       const flat=kit?T.MathUtils.clamp(state.flat||0,0,1)*live:0;
-      const low=kit?T.MathUtils.clamp(state.low||0,0,1)*live*(1-flat):0;
+      const low=kit||role==='heavy'?T.MathUtils.clamp(state.low||0,0,1)*live*(1-flat):0;
       // The avatar faces local +Z, so the player's right is local -X.
       const lean=(state.lean||0)*live,shift=lean*(.072-.05*flat);
       const bendAngle=lean*(.56-.09*low-.26*flat);
@@ -5236,6 +5477,31 @@ function createViewmodel(){
      arm.visible=glove.visible=t>.018&&t<.81&&release<.999;
    }
  }
+ // Pat the raised left sleeve four times. The hand geometry stays shared
+ // with the climbing animation, but these transforms are camera-local.
+ const rescue=new T.Group(),mitts=pads.map(node=>node.clone()),arms=braces.map(node=>node.clone());
+ rescue.name='douse';rescue.visible=false;rescue.add(...mitts,...arms);scene.add(rescue);
+ for(const hand of mitts)hand.scale.setScalar(1);
+ function extinguish(left){
+   rescue.visible=left>0;
+   if(!rescue.visible)return 0;
+   const t=2-left,blend=ease(t/.23)*ease(left/.21),lift=1-blend;
+   const strike=cos(2*pi*(t-.29)),beat=(1-strike*strike)**.75;
+   const x=52+15*sin(6*t),y=-209-240*lift-7*strike*strike,z=-506+25*lift;
+   for(let i=0;i<2;i++){
+     const arm=arms[i],palm=mitts[i],side=i?1:-1;
+     const px=i?x+7+44*beat+125*lift:x-100*lift;
+     const py=i?y+45+68*beat:y;
+     const pz=i?z+88+23*sin(6*t):z;
+     palm.position.set(px,py,pz);
+     palm.rotation.set(i?-.18:.24,i?pi-.33:.44,i?.09+.15*beat:.2,'YXZ');
+     arm.position.set(px+side*48,py+12,pz+19);
+     armDir.set(side*329,-321-170*lift,-137).sub(arm.position);
+     arm.scale.set(armDir.length()/565,1,1);
+     arm.quaternion.setFromUnitVectors(back,armDir.normalize());
+   }
+   return blend;
+ }
  const plainCell=cell.children[0];
  const giltCell=new T.Mesh(plainCell.geometry.clone(),polished);
  const tones=giltCell.geometry.attributes.color;
@@ -5279,7 +5545,7 @@ function createViewmodel(){
    for(let i=0;i<models.length;i++)models[i].visible=i===slot;
    cell.visible=slot===0;hand.visible=!cut;
    const kick=Math.exp(-14*tick)*(.36*cos(25*tick)+1.72*sin(25*tick));
-   const time=s.time??s.t??0,p=s.phase||0,m=s.move||0,a=s.ads||0,h=1-a,spr=(s.sprint||0)*h,sw=s.swap||0,rl=s.reload??-1,low=(s.crouch||0)*h;
+   const time=s.time??s.t??0,p=s.phase||0,m=s.move||0,a=s.ads||0,h=1-a,spr=(s.sprint||0)*h,putOut=extinguish(s.douse||0),sw=Math.max(s.swap||0,1.85*putOut),rl=s.reload??-1,low=(s.crouch||0)*h;
    let tilt=ease(rl/.26)-ease((rl-.74)/.26),grab=ease(rl/.23)-ease((rl-.75)/.25),drop=ease((rl-.22)/.22)-ease((rl-.49)/.22);
    const swayX=(s.swayX||0)*h,swayY=(s.swayY||0)*h,bob=(sin(p)*m*7+sin(time*1.68)*1.5)*h,lift=(cos(p*2)*m*5+cos(time*1.84)*1.5)*h;
    const narrow=Math.min(1,aspect/1.38);
@@ -5325,7 +5591,7 @@ function createViewmodel(){
      hand.position.set((sidearm?14:dx)+grab*12-drop*33,(sidearm?-2:-68+dy)-grab*64-drop*147,(sidearm?217:0)+grab*(sidearm?110:200)+drop*38);
      cell.position.set(-drop*33,-66-drop*147,drop*38);
    }
-   if(s.hoist>.89)rig.visible=false;
+   if(s.hoist>.89||putOut>.88)rig.visible=false;
    const align=slot?.56:.82;
    reticle.visible=slot<2&&a>align&&tilt<.14&&sw<.15;reticle.position.set(0,0,-230);reticle.material.opacity=ease((a-align)/(.96-align));
    flash.position.set(0,long?-132:slot?-80:-149,long?-812:slot?-158:-650);flashLight.position.copy(flash.position);flash.visible=!cut&&tick<.067;
@@ -5334,7 +5600,7 @@ function createViewmodel(){
    for(let m of shards)if(m.visible){m.velocity.y-=1750*dt;m.position.addScaledVector(m.velocity,dt);m.rotation.x+=dt*17;m.rotation.z+=dt*24;if(m.position.x>720||m.position.z>-22)m.visible=false}
  }
  function reset(){
-   tick=3;index=0;slot=0;brace.visible=grips.visible=false;rig.visible=true;flash.visible=false;flashLight.intensity=0;
+   tick=3;index=0;slot=0;rescue.visible=brace.visible=grips.visible=false;rig.visible=true;flash.visible=false;flashLight.intensity=0;
    for(const m of shards)m.visible=false;
  }
  return {scene,camera,resize,update,fire,reset,grips,climb,brace,mantle}
@@ -5431,7 +5697,7 @@ function createSound() {
 
   // Synthesize short cues between scene setup tasks. Each buffer can also
   // be created on demand when audio unlocks after the initial load.
-  const pending=['enemy','hurt','fire','impact','hit','kill','side','swap','magout','magin','ready','pickup','click','empty','deep','draw','swish','cycle','ward','wave','deflect','crack','wind','rapid','heat','flare'];
+  const pending=['enemy','hurt','fire','impact','hit','kill','side','swap','magout','magin','ready','pickup','click','empty','deep','draw','swish','cycle','ward','wave','deflect','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
   function primeNext(){
     if(!pending.length||!ctx||ctx.state==='closed')return;
     const id=pending.shift();
@@ -5538,6 +5804,18 @@ function createSound() {
         noise(0,60,710,.303,.71,.051);noise(0,426,5100,.328,.6,.035);
         for(let j=0;j<5;j++)noise(.12+j*.16,81,1360,.079,.37,.068);
         tone(.016,207,64,.236,.33);room=.12;break;
+      case 'char':
+        noise(0,60,1130,.17,.4,.011);noise(.033,1650,5850,.094,.24);break;
+      case 'pat':
+        noise(0,268,2480,.082,.49,.051);tone(.079,208,71,.043,.59);
+        noise(.072,1050,6170,.096,.29);break;
+      case 'clear':
+        noise(0,1200,5820,.22,.41,.04);tone(.109,443,660,.108,.104);break;
+      case 'scan':
+        tone(0,288,1160,.38,.31,.04);chime(.18,1536,.17,.15);chime(.32,2304,.19,.08);
+        noise(.032,370,1820,.15,.21,.09);room=.22;break;
+      case 'tagged':
+        tone(0,1066,587,.096,.28);tone(.149,1066,587,.117,.22);break;
       case 'swish':
         noise(.008,320,3500,.074,.64,.092);noise(.071,2000,8200,.049,.49,.051);
         tone(.045,710,230,.057,.073,.074);room=.31;break;
@@ -5925,6 +6203,71 @@ function createHUD(canvas,L){
    }
    g.restore();
  }
+ // Match the 3D scan layer to the animated head, including when a
+ // player is on a ladder or leaning. Off-screen arrows are bearing only.
+ const scanLabels=[];
+ function scanMarks(a,camera){
+   const v=a.pvp,cx=W/2,cy=H/2;
+   anchor||=camera.position.clone();
+   scanLabels.length=0;
+   g.save();g.shadowBlur=3;g.shadowColor='#170810';
+   const ink='#ff3750';
+   for(const b of a.bots){
+     if(b.hp<=0||!b.actor.scanHead)continue;
+     anchor.setFromMatrixPosition(b.actor.scanHead.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+     const range=anchor.length(),focal=cy*camera.projectionMatrix.elements[5],inFront=anchor.z<-.04;
+     const ally=v.team===b.team,point=(ally?'队友':'对手')+'  '+Math.round(range)+' m';
+     const k=focal/Math.max(.04,-anchor.z);
+     const px=anchor.x*k,py=-anchor.y*k;
+     if(!inFront||Math.abs(px)>cx-8||Math.abs(py)>cy-8){
+       const angle=inFront?Math.atan2(py,px):Math.atan2(-anchor.y,anchor.x||.001);
+       const dx=Math.cos(angle),dy=Math.sin(angle),r=Math.min((cx-29)/Math.abs(dx),(cy-28)/Math.abs(dy));
+       g.save();g.translate(cx+dx*r,cy+dy*r);g.rotate(angle);
+       path([[9,0],[-4,-8],[-1,0],[-4,8]],ink);path([[-7,-6],[-4,0],[-7,6]],ally?'#92eeff':white,2);g.restore();
+       continue;
+     }
+     const x=cx+px,y=cy+py,gap=Math.max(12,Math.min(.26*k,cy*.42));
+     const left=Math.max(6,Math.min(W-92,x-43));
+     let top=Math.max(6,Math.min(H-38,y-gap-30));
+     for(let j=0;j<8&&scanLabels.some(q=>Math.abs(q.x-left)<88&&Math.abs(q.y-top)<23);j++)
+       top=top>=30?top-24:Math.min(H-26,y+gap+15);
+     scanLabels.push({x:left,y:top});
+     g.shadowBlur=2;
+     g.beginPath();g.moveTo(left+43,top+18);g.lineTo(x,y-gap+1);g.strokeStyle='#ff969d';g.lineWidth=1.25;g.stroke();
+     rect(left,top,86,20,'#4d0615ea');rect(left,top,3,20,ally?'#8ae7ff':ink);
+     text(point,left+44,top+10,13,ally?'#baf3ff':white,'center');
+     path([[x-5,y-gap],[x+5,y-gap],[x,y-gap+6]],ink);
+     if(k<32){
+       const sy=y+k*.55;
+       for(const sign of [-1,1])path([[x+sign*6,sy-7],[x+sign*9,sy-7],[x+sign*9,sy+7],[x+sign*6,sy+7]],ink,1.8);
+     }
+   }
+   g.restore();
+ }
+ function scanWarning(v,y){
+   if(!(v.warning>0)||v.spawnIn>0)return;
+   const x=W/2-116;
+   g.save();g.shadowBlur=0;
+   rect(x,y,232,34,'#520c1de8');rect(x,y,4,34,'#ff4155');
+   for(let j=0;j<2;j++)circle(x+24,y+17,5+j*5,'#ff7e83',1.4);
+   circle(x+24,y+17,2,white);
+   text('你已被扫描',x+45,y+17,16,white);text(countdown(v.warning),x+216,y+16.5,20,'#ffb3b3','right',true);
+   rect(x,y+32,232*Math.min(1,v.warning/4),2,'#ff5366');
+   g.restore();
+ }
+ function scanMeter(v,narrow){
+   const active=v.reveal>0,charged=v.scans>0;
+   const color=active?'#ff5466':charged?'#72f6e2':'#a4cbe0';
+   const y=narrow?95:97,x=W-215;
+   g.save();g.shadowBlur=0;
+   rect(x,y,186,41,shade);
+   rect(x+10,y+9,22,22,color);
+   text('G',x+21,y+20.5,18,'#071b21','center',true);
+   text(active?'扫描中':charged?'扫描  ×'+v.scans:'扫描充能',x+42,y+20,15,active||charged?white:soft);
+   text(active?countdown(v.reveal):(charged?'+1  ':'')+Math.ceil(v.chargeIn)+' s',x+174,y+20,18,color,'right',true);
+   rect(x,y+39,186*Math.max(0,Math.min(1,active?v.reveal/4:1-v.chargeIn/30)),2,color);
+   g.restore();
+ }
  function matchHUD(v,mw){
    const team=teams[v.team],narrow=W<865;
    const size=Math.min(1,Math.max(.65,(W-460)/380));
@@ -5936,6 +6279,8 @@ function createHUD(canvas,L){
    const n=narrow?13:15;
    text('击杀',x+12,y+42,n,soft);text(v.kills,x+w*.46,y+41,21,white,'right',true);
    text('阵亡',x+w*.55,y+42,n,soft);text(v.deaths,x+w-10,y+41,21,white,'right',true);
+   if(v.spawnIn<=0)scanMeter(v,narrow);
+   scanWarning(v,narrow?85:137);
    if(v.shield>0&&v.spawnIn<=0){
      const y=H-143;
      rect(29,y,187,30,shade);rect(29,y,3,30,green);
@@ -6059,23 +6404,29 @@ function createHUD(canvas,L){
    const pos=camera.position;
    for(const b of a.bots){
      if(!b.showRole||b.hp<=0||!b.actor.root.visible)continue;
-     anchor.set(b.x,b.y+1.845,b.z).project(camera);
+     const lift=.42*(b.low||0),size=b.size||1;
+     anchor.set(b.x,b.y+(1.885-lift)*size,b.z).project(camera);
      if(anchor.z>=1||anchor.z<0||Math.abs(anchor.x)>.915||Math.abs(anchor.y)>.9)continue;
      const x=Math.round((1+anchor.x)*W*.5),y=Math.round((1-anchor.y)*H*.5)-22;
-     if(y<56||y>H-112||Math.abs(x-lastX)<122&&Math.abs(y-lastY)<39)continue;
-     const dx=b.x-pos.x,dy=b.y+1.54-pos.y,dz=b.z-pos.z,d=Math.hypot(dx,dy,dz);
+     if(y<56||y>H-112||Math.abs(x-lastX)<164&&Math.abs(y-lastY)<39)continue;
+     const dx=b.x-pos.x,dy=b.y+(1.54-lift)*size-pos.y,dz=b.z-pos.z,d=Math.hypot(dx,dy,dz);
      if(L.trace(pos.x,pos.y,pos.z,dx/d,dy/d,dz/d,d)<d-.04)continue;
      const spec=b.pattern,wind=b.stage==='wind',active=b.stage==='act',rest=b.stage==='rest';
      const shield=b.role==='shield',down=shield&&b.reset>0;
      const title=wind?spec.cue:active?spec.act:down?'破盾':shield?spec.ready:rest?spec.recover:spec.ready;
      const color=wind||active?'#ff7143':down?'#ffd194':spec.color;
-     const fraction=wind?b.progress:active?1-b.progress:down?1-b.reset/5.45:shield?b.field/96:rest?b.progress:1;
-     const w=shield?91:105;
+     const fraction=wind?b.progress:active?1-b.progress:down?1-b.reset/5.45:shield?b.field/spec.capacity:rest?b.progress:b.hp/b.maxHp;
+     const w=shield?142:152;
      g.save();g.translate(x,y);g.globalAlpha=active||wind?1:.93;
      rect(-w/2,-13,w,26,'#09161ee0');
      rect(-w/2,-13,3,26,spec.color);
      if(active)rect(w/2-41,-13,41,26,'#a92e11');
-     text(spec.name,-w/2+11,.25,14,white);text(title,w/2-8,.25,14,active?white:color,'right');
+     text(spec.name,-w/2+10,.25,14,white);
+     const barrier=shield&&!down;
+     if(barrier)path([[-17,-6],[-11,-8],[-5,-6],[-6,2],[-11,7],[-16,2],[-17,-6]],spec.color,1.3);
+     else{rect(-21,-1,10,3,spec.color);rect(-17.5,-4.5,3,10,spec.color)}
+     text(Math.ceil(barrier?b.field:b.hp),barrier?-1:-7,0,17,white,'left',true);
+     text(title,w/2-8,.25,14,active?white:color,'right');
      rect(-w/2,12,w,2,'#0a151c');rect(-w/2,12,w*Math.max(0,fraction),2,color);
      path([[-4,17],[4,17],[0,21]],color);
      g.restore();
@@ -6083,15 +6434,31 @@ function createHUD(canvas,L){
      if(++count===2)break;
    }
  }
+ function burnEdges(t,remaining){
+   const heat=1-(remaining>0?.83*(1-remaining/2):0);
+   const y=H*(.79+.013*Math.sin(t*8));
+   const fire=g.createLinearGradient(0,y,0,H);
+   fire.addColorStop(0,'#ff541200');fire.addColorStop(.72,'#fa450539');fire.addColorStop(1,'#ff7b14b0');
+   g.save();g.globalAlpha=heat;rect(0,y,W,H-y,fire);
+   for(let j=0;j<48;j++){
+     const age=(t*(.69+.21*Math.sin(j*37))+j*.619)%1;
+     const x=(j*.3731%1)*W+25*age*Math.sin(3*t+j),h=(.13+.08*Math.sin(j*78))*H;
+     g.globalAlpha=(1-age)*heat;
+     rect(x,H-age*h,1.3+(j%3),3+(j%5),j%3?'#ffad3c':'#fff3b0');
+   }
+   g.restore();
+ }
  function draw(a,camera){
    const {p,t,hp,kills,bots,zone,ads,reload,slot,weapons}=a;
    const gun=weapons[slot],z=L.zones[zone],cx=W/2,cy=H/2,clear=kills===bots.length,v=a.pvp;
    g.clearRect(0,0,W,H);
-   if(v&&a.bigMap){matchMap(a);return}
+   if(v&&a.bigMap){matchMap(a);scanWarning(v,H-42);return}
    g.save();
    rect(0,0,W,H,vignette);
    if(camera&&!v&&hp>0&&!a.bigMap)warnings(a,camera);
+   if(camera&&v?.reveal>0&&hp>0&&!a.bigMap)scanMarks(a,camera);
    if(gun.optic&&!a.bigMap&&a.hp>0)drawScope(a);
+   if(hp>0&&a.burn)burnEdges(t,a.douse);
    g.shadowBlur=4;g.shadowColor='#08131ccc';
    const compact=W<915;
    let mw=compact?122:165;
@@ -6131,12 +6498,13 @@ function createHUD(canvas,L){
      g.restore();
    }
    g.shadowBlur=0;
-   const life=hp<35?red:white;
+   const maxHp=v?.maxHp||100,health=Math.max(0,Math.min(1,hp/maxHp)),life=health<.35?red:white;
    rect(30,H-85,24,8,life);rect(38,H-93,8,24,life);
-   text(Math.ceil(hp),66,H-83,45,life,'left',true);
-   text('HP',136,H-76,18,soft,'left',true);
-   if(p.prone||p.low>.6)text(p.prone?'卧倒':'蹲伏',217,H-79,14,soft,'right');
-   rect(30,H-50,188,10,'#04121dbf');rect(30,H-50,188*hp/100,10,life);
+   text(Math.ceil(hp),66,H-83,hp>=1000?39:45,life,'left',true);
+   if(v)text('/ '+maxHp,217,H-76,22,soft,'right',true);
+   else text('HP',136,H-76,18,soft,'left',true);
+   if(p.prone||p.low>.6)text(p.prone?'卧倒':'蹲伏',217,H-(v?108:79),14,soft,'right');
+   rect(30,H-50,188,10,'#04121dbf');rect(30,H-50,188*health,10,life);
    for(let j=1;j<5;j++)rect(30+37.6*j,H-50,2.5,10,'#0a1820');
    const panel=g.createLinearGradient(W-256,0,W-14,0);
    panel.addColorStop(0,'#06131f00');panel.addColorStop(.22,'#06131fa8');panel.addColorStop(1,'#06131f6e');
@@ -6174,34 +6542,41 @@ function createHUD(canvas,L){
        rect(W-214,H-22,182,2,'#20303e');rect(W-214,H-22,182*(1-a.cooldown/gun.delay),2,accent);
      }
    }
-   if(a.feed>0){g.globalAlpha=Math.min(1,a.feed*2);text(a.feedText,W-30,142,16,white,'right');g.globalAlpha=1}
-   const ladder=L.lab.ladder,climb=p.climb,ladderDir=climb?.dir||ladder.near(p);
-   if(hp>0&&p.mantle){
+   if(a.feed>0){g.globalAlpha=Math.min(1,a.feed*2);text(a.feedText,W-30,v?162:142,16,white,'right');g.globalAlpha=1}
+   const ladder=L.lab.ladder,climb=p.climb||p.ride,ladderDir=p.climb?.dir||ladder.near(p),ropeDir=p.ride?.dir||E.nearRope(p);
+   if(hp>0&&a.burn){
+     const y=cy+H*.148,k=a.douse,w=k?232:282,edge=cx-w/2;
+     rect(edge,y-20,w,40,'#1e1010ed');rect(edge,y-20,3,40,'#ff6b30');
+     text('灼烧  −3/秒',edge+15,y,16,'#ffab69');
+     if(k){
+       text('扑火中',cx+3,y,15,white);text(countdown(k),cx+w/2-13,y,17,'#ffda95','right',true);
+       rect(edge,y+18,w,3,'#754330');rect(edge,y+18,w*(1-k/2),3,'#ffbe6b');
+     }else{
+       rect(edge+115,y-11,23,22,white);text('F',edge+126.5,y+.3,18,'#171416','center',true);
+       text('扑灭火焰  ·  2 秒',edge+149,y,15,white);
+     }
+   }else if(hp>0&&p.mantle){
      const y=cy+H*.25,t=p.mantle.t;
      rect(cx-47,y,94,3,'#091721aa');rect(cx-47,y,94*t,3,accent);
-   }else if(hp>0&&ladderDir){
-     const y=cy+H*.2,w=climb?246:218,left=cx-w/2,up=ladderDir>0;
-     const gold='#ffd16b',caption=up?'上行至总裁室连廊':'下行至实验池';
+   }else if(hp>0&&(ladderDir||ropeDir)){
+     const y=cy+H*.2,w=climb?246:218,left=cx-w/2,up=(ladderDir||ropeDir)>0;
+     const gold='#ffd16b',caption=ropeDir?(up?'滑索   上行至蓝室二楼':'滑索   下行至蓝室一楼'):(up?'爬梯   上行至总裁室连廊':'爬梯   下行至实验池');
      rect(left,y-20,w,40,'#061420eb');rect(left,y-20,3,40,gold);
      const keyX=climb?left+w-61:left+25;
      rect(keyX-11,y-11,22,22,gold);text('F',keyX,y+.3,18,'#101d28','center',true);
      if(climb){
        text(up?'↑  正在上行':'↓  正在下行',left+22,y,16,white);
        text('换向',keyX+17,y,15,white);
-     }else text('爬梯   '+caption,left+46,y,15,white);
+     }else text(caption,left+46,y,15,white);
      if(climb){
-       const t=climb.t/ladder.duration;
+       const t=p.ride?p.ride.time/E.rope.duration:climb.t/ladder.duration;
        rect(left,y+18,w,2,'#4c6472');rect(left,y+18,w*(up?t:1-t),2,gold);
      }
-   }else if(hp>0&&(p.ride||E.nearRope(p))){
-     const y=cy+H*.2;
-     rect(cx-101,y-17,202,34,shade);rect(cx-101,y-17,3,34,accent);
-     text(p.ride?'正在上行  ·  蓝室二楼':'F    搭乘滑索上二楼',cx,y,16,white,'center');
    }else if(hp>0&&a.mantleHint){
      const y=cy+H*.178;
      rect(cx-78,y-18,156,36,'#061420dd');rect(cx-78,y-18,3,36,accent);
      rect(cx-67,y-11,58,22,white);text('SPACE',cx-38,y+.5,15,'#0b1a22','center',true);
-     text('攀上',cx+3,y,16,white);
+     text(a.mantleHint.vault?'翻越':'攀上',cx+3,y,16,white);
      g.beginPath();
      for(let j=0;j<2;j++){g.moveTo(cx+44,y+4-j*5);g.lineTo(cx+50,y-1-j*5);g.lineTo(cx+56,y+4-j*5)}
      g.strokeStyle=accent;g.lineWidth=1.9;g.stroke();
@@ -6212,9 +6587,9 @@ function createHUD(canvas,L){
    }
    g.translate(cx,cy);
    const fade=slot?.65:.86;
-   if(gun.melee&&!p.climb&&!p.mantle&&a.swap<.5){
+   if(gun.melee&&!a.douse&&!p.climb&&!p.mantle&&a.swap<.5){
      circle(0,0,2.35,'#08111c');circle(0,0,1.4,white);
-   }else if(!p.climb&&!p.mantle&&ads<fade&&reload<0&&a.swap<.5){
+   }else if(!a.douse&&!p.climb&&!p.mantle&&ads<fade&&reload<0&&a.swap<.5){
      g.globalAlpha=1-ads/fade;
      let r=6+a.spread*H*.62;g.shadowBlur=2;g.shadowColor='#010510';
      for(let i=0;i<4;i++){g.rotate(PI/2);rect(-1,r,2,6,white)}
@@ -6225,14 +6600,16 @@ function createHUD(canvas,L){
      for(let i=0;i<4;i++){g.rotate(PI/2);rect(-1.4,8,2.8,9,a.fatal?red:a.deflect>0?'#79efff':white)}
      g.restore();
    }
+   if(a.marker>0&&a.heavyHead)text('头部 ×3',0,36,14,'#ffe79d','center');
    if(a.deflect>0&&!a.fatal){
      g.save();g.globalAlpha=Math.min(1,a.deflect*10);
      path([[-6,26],[0,24],[6,26],[5,32],[0,36],[-5,32],[-6,26]],'#79efff',1.7);
+     if(a.visor)text('观察窗 ×4',0,51,14,'#a4f7ff','center');
      if(a.brokeGuard)path([[2,23],[-1,29],[2,29],[-2,36]],'#ffbd73',1.8);
      g.restore();
    }
    if(reload>=0){rect(-58,64,116,4,shade);rect(-58,64,116*reload,4,accent);text('装填中',0,86,14,white,'center')}
-   else if(!gun.melee&&gun.mag===0)text(gun.stock?'R   换弹':'1 / 2 / 3 / 4   切换装备',0,74,15,accent,'center');
+   else if(!a.douse&&!gun.melee&&gun.mag===0)text(gun.stock?'R   换弹':'1 / 2 / 3 / 4   切换装备',0,74,15,accent,'center');
    if(a.hurt>0){
      g.save();g.shadowBlur=0;g.shadowColor='transparent';
      g.globalAlpha=Math.min(.88,a.hurt*2.4);g.drawImage(tint,-cx,-cy,W,H);
@@ -11105,11 +11482,16 @@ function detailBlueHall(K,G,plan,A){
  for(const q of both){
    rod([rx+q*.971,U+.016,rz+q*.682],[rx+q*1.184,U+.894,rz+q*.743],.034,gold);
    box(50.71,U+.012,rz+q*.759,.614,.023,.096,gold);
+   box(49.05,U+.012,rz+q*.759,.5,.023,.096,gold);
  }
- box(50.612,U+.013,rz,.354,.019,1.39,gold);
- for(let j=-2;j<=2;j++)box(50.611,U+.024,rz+.264*j,.345,.012,.106,frame,.43);
+ for(const side of both){
+   const lip=rx+side*.752;
+   box(lip,U+.013,rz,.354,.019,1.39,gold);
+   for(let j=-2;j<=2;j++)box(lip,U+.024,rz+.264*j,.345,.012,.106,frame,.43*side);
+ }
  signpost(rx-.32,B+2.513,-38.58,2.08,'滑索   ↑   2F','F   /   ASCENDER',0,'#ffc34d');
  signpost(52.27,U+2.324,-38.595,2.297,'蓝室   /   环廊','H1   /   UPPER DECK',0,'#74d2ff');
+ signpost(rx-.32,U+2.05,-38.58,2.08,'滑索   ↓   1F','F   /   DESCEND',0,'#ffc34d');
  patch(rx,B+.067,rz,3.74,3.56,pool);
  // Recessed terminals and a low gantry on the north lip of the ring.
  for(const q of both){
@@ -13191,7 +13573,7 @@ function createExpansionScene(T,renderer,plan){
 </script>
 <script>
 'use strict';
-function createRoomUI({create,join,team,start,leave}){
+function createRoomUI({create,join,team,start,leave,configure}){
  const $=id=>document.getElementById(id);
  const panel=$('roomPanel'),name=$('roomName'),code=$('roomCode'),status=$('roomStatus');
  const manual=$('roomManual'),startButton=$('roomStart');
@@ -13213,7 +13595,8 @@ function createRoomUI({create,join,team,start,leave}){
    const form=next==='form',waiting=next==='waiting',running=next==='running';
    panel.dataset.phase=next;
    $('roomTitle').textContent=title;
-   $('roomRules').hidden=running||waiting;
+   $('roomRules').hidden=!form;
+   $('roomOptions').hidden=next!=='lobby';
    $('roomForm').hidden=!form;
    $('roomConnected').hidden=form||waiting;
    $('roomTeams').hidden=next!=='lobby';
@@ -13289,9 +13672,64 @@ function createRoomUI({create,join,team,start,leave}){
    button.disabled=mine||players.length>=4;
    button.textContent=mine?'当前队伍':players.length>=4?'队伍已满':index===0?'加入橙队':'加入蓝队';
  }
+ const fields=[$('roomGoal'),$('roomDuration'),$('roomMaxHp')];
+ const editable=()=>state&&state.host===state.id&&panel.dataset.phase==='lobby';
+ function updateButtons(){
+   for(const field of fields){
+     const [less,more]=field.parentNode.querySelectorAll('button');
+     less.disabled=!editable()||field.valueAsNumber<=+field.min;
+     more.disabled=!editable()||field.valueAsNumber>=+field.max;
+   }
+ }
+ function ruleError(){
+   let message='';
+   fields.forEach(field=>{
+     const n=field.valueAsNumber;
+     const valid=Number.isInteger(n)&&n>=+field.min&&n<=+field.max;
+     if(valid)field.removeAttribute('aria-invalid');
+     else{
+       field.setAttribute('aria-invalid','true');
+       if(!message)message=field.getAttribute('aria-label')+'请输入 '+field.min+' 至 '+field.max+' 的整数。';
+     }
+   });
+   return message;
+ }
+ function syncRules(fresh){
+   const values=[state.goal,state.duration/60,state.maxHp],host=editable();
+   $('roomOptions').classList.toggle('readonly',!host);
+   $('ruleOwner').textContent=host?'房主可修改 · 自动同步':'由房主设置';
+   fields.forEach((field,i)=>{
+     field.readOnly=!host;field.tabIndex=host?0:-1;
+     if(fresh||!host)field.value=values[i];
+   });
+   updateButtons();
+ }
+ function editRules(){
+   if(!editable())return;
+   updateButtons();
+   const error=ruleError();
+   if(error){startButton.disabled=true;say(error,'error');copyTimer=0;return}
+   const [goal,minutes,maxHp]=fields.map(f=>f.valueAsNumber);
+   configure({goal,duration:minutes*60,maxHp});
+   startButton.disabled=!state.players.some(q=>q.team!==state.team);
+   if(!copyTimer)say(message,'ready');
+ }
+ for(const field of fields){
+   field.addEventListener('input',editRules);
+   field.addEventListener('focus',()=>{if(editable())field.select()});
+   field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();editRules();field.blur()}});
+   const rule=field.closest('.rule');
+   for(const btn of rule.querySelectorAll('button'))btn.onclick=()=>{
+     if(!editable())return;
+     const n=Number.isFinite(field.valueAsNumber)?Math.round(field.valueAsNumber):+field.defaultValue;
+     field.value=Math.max(+field.min,Math.min(+field.max,n+Number(btn.dataset.delta)*Number(rule.dataset.jump)));
+     editRules();
+   };
+ }
  function show(next){
    const running=!!next.running;
    const changed=!state||state.code!==next.code||running!==(panel.dataset.phase==='running');
+   const fresh=changed||state?.round!==next.round||panel.dataset.phase!=='lobby';
    if(changed){revision++;clearTimeout(copyTimer);copyTimer=0;manual.hidden=true}
    state=next;
    phase(running?'running':'lobby',running?'对战进行中':'对战房间');
@@ -13301,11 +13739,14 @@ function createRoomUI({create,join,team,start,leave}){
    }else{
      const teams=[0,1].map(i=>state.players.filter(p=>p.team===i));
      teams.forEach(roster);
+     syncRules(fresh);
      const ready=teams.every(t=>t.length>0);
      startButton.disabled=!ready||state.host!==state.id;
      message=!ready?'双方各有至少 1 人即可开始。':state.id===state.host?'双方已就绪，可开始对战。':'等待房主开始对战。';
    }
-   if(!copyTimer)say(message,'ready');
+   const error=running?'':ruleError();
+   if(error){startButton.disabled=true;say(error,'error');copyTimer=0}
+   else if(!copyTimer)say(message,'ready');
    if(!running||panel.open)display(changed?$('roomTitle'):null);
  }
  function connect(isJoin){
@@ -13368,7 +13809,11 @@ function createRoomUI({create,join,team,start,leave}){
  for(const i of [0,1])$('roomTeam'+i).onclick=()=>team(i);
  $('roomInvite').onclick=()=>copy(true);
  $('roomCopyCode').onclick=()=>copy(false);
- startButton.onclick=()=>{if(!startButton.disabled&&!startButton.hidden)start()};
+ startButton.onclick=()=>{
+   if(!editable()||startButton.disabled||startButton.hidden)return;
+   editRules();
+   if(!startButton.disabled)start();
+ };
  $('roomLeave').onclick=$('roomClose').onclick=exit;
  panel.oncancel=e=>{e.preventDefault();exit()};
  panel.onkeydown=e=>e.stopPropagation();
@@ -13591,8 +14036,8 @@ function bladeContact(layout,kit,targets,allowed,source,axis){
    if(!allowed(b))continue;
    const [bx,by,bz,,low=0,flat=0]=b.pos||[b.x,b.y,b.z];
    if(Math.abs(bx-x)>3||Math.abs(bz-z)>3)continue;
-   const height=b.peek?b.peek.eye-by+.21:1.86-.56*low-.64*flat;
-   layout.playerParts(bx,by,bz,height,.37,b.peek,(cx,cz,bottom,size,radius)=>{
+   const height=b.peek?b.peek.eye-by+.21:b.size?(1.86-.42*(b.low||0))*b.size:1.86-.56*low-.64*flat;
+   layout.playerParts(bx,by,bz,height,.37*(b.size||1),b.peek,(cx,cz,bottom,size,radius)=>{
      const dx=cx-x,dz=cz-z,h=Math.hypot(dx,dz);
      const dy=Math.min(bottom+size-.03,Math.max(bottom+.03,eye+uy*h))-eye;
      const span=Math.hypot(dx,dy,dz),gap=Math.max(0,span-radius);
@@ -13608,7 +14053,17 @@ function bladeContact(layout,kit,targets,allowed,source,axis){
 function createMatch(L,name,invitation,events){
  const kit=createGameLoadout();
  const isHost=!invitation,code=invitation||roomToken(),id=isHost?'host':roomToken();
- const clock=()=>performance.now()/1000,goal=15,duration=480,roster=new Map();
+ const clock=()=>performance.now()/1000,roster=new Map();
+ let goal=15,duration=480,maxHp=100;
+ const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
+ const validRules=m=>m&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
+ function configure(m){
+   if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
+   if(goal===m.goal&&duration===m.duration&&maxHp===m.maxHp)return true;
+   ({goal,duration,maxHp}=m);
+   for(const b of roster.values())b.hp=maxHp;
+   publish(true);return true;
+ }
  const count=team=>Array.from(roster.values()).filter(b=>b.team===team).length;
  const clean=s=>String(s).replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,12)||'玩家';
  let phase='lobby',round=0,deadline=0,scores=[0,0],winner=null,reason='',closed=false;
@@ -13620,7 +14075,7 @@ function createMatch(L,name,invitation,events){
    [[-42.55,-42.2,-10.6,Math.PI],[-46.47,-41.53,-10.6,-2.85],[-38.13,-42.37,-10.6,Math.PI],[-44.66,-43.53,-10.6,2.73]]
  ];
  function member(key,nick,team){
-   const b={id:key,name:clean(nick),team,life:0,kills:0,deaths:0,hp:100,seen:clock(),seq:-1,spawn:0,shield:0};
+   const b={id:key,name:clean(nick),team,life:0,kills:0,deaths:0,hp:maxHp,used:0,scanUntil:0,seen:clock(),seq:-1,spawn:0,shield:0};
    roster.set(key,b);return b;
  }
  if(isHost)member(id,name,0);
@@ -13629,7 +14084,7 @@ function createMatch(L,name,invitation,events){
    const free=spots.find(([x,z])=>occupied.every(q=>Math.hypot(q.pos[0]-x,q.pos[2]-z)>1.15));
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
    b.pos=[s.x,s.y,s.z,s.angle,0,0,0];b.peek=null;b.pull=0;b.slot=override?0:b.slot??0;b.readyAt=kit.map(()=>0);
-   b.life++;b.hp=100;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
+   b.life++;b.hp=maxHp;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
  }
  // Match test hook
  const broadcast=(m,relay=true)=>net.broadcast(roster.keys(),m,relay);
@@ -13640,10 +14095,11 @@ function createMatch(L,name,invitation,events){
    frameAt=now;
    const players=Array.from(roster.values(),b=>({
      id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
-     spawnIn:b.hp?0:Math.max(.01,b.spawn-now),shield:Math.max(0,b.shield-now)
+     spawnIn:b.hp?0:Math.max(.01,b.spawn-now),shield:Math.max(0,b.shield-now),
+     used:b.used,scanLeft:running?Math.max(0,Math.round((b.scanUntil-now)*1000)/1000):0
    }));
-   const m={kind:'state',seq:++tick,round,phase,goal,scores:scores.slice(),winner,reason,
-     remaining:Math.max(0,deadline-now),players};
+   const m={kind:'state',seq:++tick,round,phase,goal,duration,maxHp,scores:scores.slice(),winner,reason,
+     remaining:phase==='lobby'?duration:Math.max(0,deadline-now),players};
    const relay=force||now>=relayAt;
    if(relay)relayAt=now+.095;
    if(running&&!force&&tick%10!==0)m.transient=true;
@@ -13653,10 +14109,12 @@ function createMatch(L,name,invitation,events){
  function apply(m){
    if(!Number.isSafeInteger(m.seq)||m.seq<=lastSnap||!Array.isArray(m.players)||m.players.length>8)return;
    if(!['lobby','play','end'].includes(m.phase)||!Number.isSafeInteger(m.round)||
-      m.goal!==goal||!Number.isFinite(m.remaining)||!Array.isArray(m.scores)||m.scores.length!==2||
-      !m.scores.every(n=>Number.isInteger(n)&&n>=0&&n<=goal))return;
+      !validRules(m)||!Number.isFinite(m.remaining)||m.remaining<0||m.remaining>m.duration||!Array.isArray(m.scores)||m.scores.length!==2||
+      !m.scores.every(n=>Number.isInteger(n)&&n>=0&&n<=m.goal))return;
+   const elapsed=m.duration-m.remaining,earned=Math.floor((elapsed+1e-7)/30);
    if(!m.players.every(b=>b&&typeof b.id==='string'&&typeof b.name==='string'&&b.name.length<=12&&
-      [b.hp,b.life,b.kills,b.deaths,b.spawnIn,b.shield].every(n=>Number.isFinite(n)&&n>=0)&&
+      [b.hp,b.life,b.kills,b.deaths,b.spawnIn,b.shield,b.scanLeft].every(n=>Number.isFinite(n)&&n>=0)&&
+       Number.isInteger(b.hp)&&b.hp<=m.maxHp&&b.scanLeft<=4.000001&&Number.isInteger(b.used)&&b.used>=0&&b.used<=earned&&
       (b.team===0||b.team===1)&&
       (Number.isInteger(b.slot)&&b.slot>=0&&b.slot<kit.length)&&
        (b.lean===undefined||Number.isFinite(b.lean)&&Math.abs(b.lean)<=1)&&
@@ -13665,9 +14123,12 @@ function createMatch(L,name,invitation,events){
    const me=m.players.find(b=>b.id===id);
    if(!me){if(joined)events.error('已离开房间，请重新加入');return}
    lastSnap=m.seq;joined=true;seen=clock();phase=m.phase;round=m.round;
-   const state={...m,id,host:'host',code,team:me.team,running:phase==='play',kills:me.kills,deaths:me.deaths,shield:me.shield,spawnIn:me.spawnIn};
+   ({goal,duration,maxHp}=m);
+   let tagged=0;
+   for(const other of m.players)if(other.id!==id)tagged=Math.max(tagged,other.scanLeft);
+   const state={...m,scans:earned-me.used,nextScan:30*(earned+1)-elapsed,used:me.used,scanLeft:me.scanLeft,tagged,id,host:'host',code,team:me.team,running:phase==='play',kills:me.kills,deaths:me.deaths,shield:me.shield,spawnIn:me.spawnIn};
    if(phase==='lobby'){
-     const key=JSON.stringify(m.players);
+     const key=JSON.stringify([goal,duration,maxHp,m.players]);
      if(key!==lastLobby){lastLobby=key;events.lobby(state)}
    }else if(phase==='play'){
      life=me.life;lastLobby='';events.frame(state,me);
@@ -13678,7 +14139,7 @@ function createMatch(L,name,invitation,events){
  function start(){
    if(closed||!isHost||phase!=='lobby'||!count(0)||!count(1))return;
    phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
-   for(const b of roster.values()){b.kills=b.deaths=b.slot=0;b.pos=null}
+   for(const b of roster.values()){b.kills=b.deaths=b.slot=b.scanUntil=b.used=0;b.pos=null}
    for(const b of roster.values())respawn(b);
    publish(true);
  }
@@ -13703,8 +14164,30 @@ function createMatch(L,name,invitation,events){
  }
  function returnToRoom(){
    if(phase!=='end')return;
-   if(isHost){phase='lobby';lastLobby='';publish(true)}
+   if(isHost){
+     phase='lobby';lastLobby='';scores=[0,0];winner=null;reason='';
+     for(const b of roster.values()){
+       b.used=b.scanUntil=b.kills=b.deaths=b.spawn=b.shield=b.pull=0;
+       b.hp=maxHp;b.pos=null;b.peek=null;
+     }
+     publish(true);
+   }
    else events.wait();
+ }
+ // Earn on the host's round clock, including time spent respawning.
+ // The next use number makes a delayed duplicate harmless even after
+ // the 4-second reveal expires. Repeated key presses cannot drain the reserve.
+ function activate(b,m){
+   if(phase!=='play'||!b.hp||m.round!==round||m.life!==b.life||m.use!==b.used+1)return false;
+   const now=clock();
+   if(now>=deadline||now<b.scanUntil||m.use*30>duration-(deadline-now)+1e-7)return false;
+   b.used++;b.scanUntil=now+4;publish(true);return true;
+ }
+ function scan(used){
+   if(closed||phase!=='play'||life<0||!Number.isSafeInteger(used))return false;
+   const request={kind:'scan',round,life,use:used+1};
+   if(isHost)return activate(roster.get(id),request);
+   net.send('host',request);return true;
  }
  // Input snapshots carry a life number. Late packets from before a respawn
  // cannot move the new character back to the previous location.
@@ -13734,8 +14217,8 @@ function createMatch(L,name,invitation,events){
      // Position is rounded to a millimetre on the wire. Test both sides
      // of a prop edge and allow for the floor falling away on downhill jumps.
      const onLadder=L.lab.ladder.contains(x,y,z);
-     if(!onLadder&&(!L.can(x,z,y,.35)||y<L.ground(x,z,.358,y)-.08||
-        !L.airOK(x,z,y,L.ground(x,z,.362,y))||y+1.81>L.overhead(x,z,.358,y)+.08))return;
+     if(!onLadder&&(!L.can(x,z,y,.35,null,low)||y<L.ground(x,z,.358,y)-.08||
+        !L.airOK(x,z,y,L.ground(x,z,.362,y))||y+1.81-.56*low>L.overhead(x,z,.358,y)+.08))return;
      const sent=Number.isSafeInteger(m.at)?m.at:null;
      const span=sent===null?elapsed:b.sent===null?0:Math.max(0,(sent-b.sent)/1000);
      b.credit=Math.min(budget-cost,Math.max(.75,budget-span));
@@ -13748,6 +14231,7 @@ function createMatch(L,name,invitation,events){
    if(m.dir)fire(b,m,now);
  }
  function fire(b,m,now){
+   if(now>=deadline){finish('时间到');return}
    if(now<b.fireAt||!Array.isArray(m.dir)||m.dir.length!==3||!m.dir.every(Number.isFinite)||
      Math.abs(Math.hypot(...m.dir)-1)>.01)return;
    const slot=b.slot,item=kit[slot];
@@ -13822,6 +14306,7 @@ function createMatch(L,name,invitation,events){
      if(m.kind==='leave')leavePlayer(other);
      if(m.kind==='team')change(b,m.team);
      if(m.kind==='pose')accept(b,m);
+     if(m.kind==='scan')activate(b,m);
    }else{
      if(m.kind==='state')apply(m);
      if(!joined&&m.kind==='reject')events.error(m.full?'房间已满':'对局已开始，请等下一局再加入');
@@ -13867,7 +14352,7 @@ function createMatch(L,name,invitation,events){
    }
    net.close();
  }
- return {start,team,input,leave,returnToRoom};
+ return {configure,start,team,input,scan,leave,returnToRoom};
 }
 
 </script>
@@ -13937,15 +14422,20 @@ panel.addEventListener('click',ev=>{
 });
 const guideParts=[$('guide').querySelector('p'),$('guide').querySelector('.tip')],soloGuide=guideParts.map(el=>el.textContent);
 function bindings(){
- const teamGuide=['双方从黑室一楼和浮力一楼出发，可经总裁室连廊、北广场与蓝室，或从中央阶梯穿过中庭到南广场。靠近蓝室黄索按 F 上楼。击败对方玩家得 1 分。先得 15 分获胜，8 分钟到时按比分结算，同分平局。','看到攀爬提示后按空格登上矮物。阵亡 3 秒后回到本队出生点，复活后保护 2 秒，开火提前解除。按住 Tab 查看地图与战绩，用 1、2、3 或滚轮切层。打开菜单时对局继续。'];
- guideParts.forEach((el,i)=>el.textContent=(a?.pvp?teamGuide:soloGuide)[i]);
+ const v=a?.pvp;
+ const teamGuide=v?[
+   '黑室一楼对浮力一楼。每人 '+v.maxHp+' 血，击败对方玩家得 1 分。先得 '+v.goal+' 分获胜，'+v.duration/60+' 分钟到时按比分结算，同分平局。阵亡 3 秒后满血复活，保护 2 秒，开火提前解除。',
+   '每 30 秒获得 1 次扫描，可累积。按 G 将其他玩家（含队友）隔墙标红 4 秒，被扫描时会收到提示。按住 Tab 查看战绩，用 1、2、3 或滚轮切换地图楼层。打开菜单时对局继续。'
+ ]:null;
+  guideParts.forEach((el,i)=>el.textContent=(a?.pvp?teamGuide:soloGuide)[i]);
  $('bindings').replaceChildren();
  const rows=[
    ['移动','W A S D'],['转动视角','鼠标'],['开火 / 挥刀','左键'],[settings.aimMode?'点击切换开镜':'按住开镜','右键'],
    ['M14','1'],['P9','2'],['折光刀','3'],['AWM','4'],
    ['变倍 3.5× / 7.25×','滚轮 V'],['换弹','R'],['M14 / P9 开火模式','C'],['键盘视角','← ↑ ↓ →'],
-   ['奔跑','Shift'],['按住蹲下','Ctrl'],['趴下 / 起身','Z'],['跳跃 / 攀上矮物','Space'],['浮力爬梯 / 蓝室滑索','F'],['左探头 / 右探头（按住）','Q E'],[a?.pvp?'地图与战绩':'平面图','Tab'],[a?.pvp?'对战菜单':'暂停','Esc']
+   ['奔跑','Shift'],['按住蹲下','Ctrl'],['趴下 / 起身','Z'],['跳跃 / 攀爬 / 翻栏','Space'],[a?.pvp?'爬梯 / 滑索 / 换向':'爬梯 / 滑索 / 扑火','F'],['左探头 / 右探头（按住）','Q E'],[a?.pvp?'地图与战绩':'平面图','Tab'],[a?.pvp?'对战菜单':'暂停','Esc']
  ];
+ if(v)rows.push(['扫描全部玩家','G']);
  for(const [action,combo] of rows){
    const el=document.createElement('div');el.textContent=action;const k=document.createElement('span');
    for(let key of combo.split(' ')){let tag=document.createElement('kbd');tag.textContent=key;k.append(tag)}
@@ -14158,31 +14648,32 @@ async function warmLink(loading=false){
 // Distinct jobs in the same patrol roster. Team matches create only player avatars.
 const posts={2:'shield',3:'heavy',7:'flame',10:'shield',11:'heavy',13:'flame',15:'shield',18:'heavy',19:'flame',21:'shield'};
 const patterns={
-  shield:{name:'盾兵',color:'#73ebff',range:2.78,wind:.54,live:.28,rest:2.28,ready:'护盾',cue:'冲击',act:'冲击',recover:'回充'},
-  heavy:{name:'机枪兵',color:'#ffd564',range:20.4,wind:.79,live:.689,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
-  flame:{name:'喷火兵',color:'#ff9663',range:5.32,wind:.73,live:1.21,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'}
+  shield:{name:'盾兵',capacity:1000,visor:4,color:'#73ebff',range:2.78,wind:.54,live:.28,rest:2.28,ready:'护盾',cue:'冲击',act:'冲击',recover:'回充'},
+  heavy:{name:'机枪兵',hp:800,size:1.5,head:3,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
+  flame:{name:'喷火兵',hp:400,color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'}
 };
-function roleState(i){
-  const role=posts[i];
-  if(!role)return {};
-  return {role,pattern:patterns[role],stage:'ready',progress:0,pulse:0,charge:0,action:0,
-    field:role==='shield'?96:0,screen:role==='shield'?1:0,glint:0,reset:0,hot:0,
+function roleState(i,type){
+  const role=posts[i],pattern=patterns[role],hp=pattern?.hp??[88,100,129][type];
+  const body={hp,maxHp:hp,size:pattern?.size||1,low:0};
+  if(!role)return body;
+  return {...body,role,pattern,stage:'ready',progress:0,pulse:0,charge:0,action:0,
+    field:pattern.capacity||0,screen:role==='shield'?1:0,glint:0,reset:0,hot:0,
     barrel:0,jet:0,jetPitch:0,jetTime:0,showRole:false};
 }
 function initRound(){
  vm.reset();autoLoad=0;
  p={...L.spawn,grip:0,climb:null,mantle:null,release:null,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const bots=L.spawns.map(([x,z,type,y,sector],i)=>({
-   sector,...roleState(i),think:(i%9)/90,
-   actor:actors[i],x,z,y:L.floorY(x,z,y),homeX:x,homeZ:z,homeY:L.floorY(x,z,y),type,hp:[88,100,129][type],angle:i?rand()*TAU:-Math.PI/2,side:.55,
+   sector,...roleState(i,type),think:(i%9)/90,
+   actor:actors[i],x,z,y:L.floorY(x,z,y),homeX:x,homeZ:z,homeY:L.floorY(x,z,y),type,angle:i?rand()*TAU:-Math.PI/2,side:.55,
    wait:i?rand()*1.5:1.9,next:0,seen:0,cool:0,mx:0,mz:0,dead:0,hit:0,flash:0,phase:rand()*TAU,move:0,alert:0,blocked:0
  }));
- for(const b of bots)b.actor.root.visible=true;
+ for(const b of bots){b.actor.root.visible=true;b.actor.root.scale.setScalar(b.size)}
  for(let s of station.supplies)s.mesh.visible=true;
  for(const list of avatars)for(const actor of list)actor.root.visible=false;
  for(const f of fx)if(f.m)flashPool.push(f.m);
  for(let m of flashPool)m.visible=false;fx=[];
- a={p,bots,st:station,t:0,hp:100,kills:0,zone:0,ads:0,sprint:0,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
+ a={p,bots,st:station,t:0,hp:100,burn:null,douse:0,kills:0,zone:0,ads:0,sprint:0,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
    weapons:createGameLoadout(),zoom:3.5,lens:3.5,swing:0,contact:0,cycle:0,handed:1,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1},
    cooldown:0,spread:.01,shock:0,swayX:0,swayY:0,hurt:0,from:0,lastHurt:-10,
@@ -14230,6 +14721,7 @@ function pause(){
  ui('paused');
 }
 function finish(won){
+ a.burn=null;a.douse=0;
  if(mode!=='playing')return;
  ui('result');audio.play(won?'victory':'defeat');
  const record=won&&(!best||a.t<best);
@@ -14240,8 +14732,38 @@ function finish(won){
 }
 let match=null,localLife=-1;
 const avatars=[[],[]];
+// A separate depth pass draws only the other players' suits. Reuse their
+// animated skeletons so leaning, climbing and prone poses line up precisely.
+// Keep the ordinary room culling and scene materials untouched.
+const scanScene=new T.Scene(),scanInk=new T.MeshBasicMaterial({color:0xff183b,fog:false,toneMapped:false});
+scanScene.matrixWorldAutoUpdate=false;
+function addPeer(team){
+ const actor=addActor(createGuard(0,team));
+ const suit=actor.root.children.find(n=>n.isSkinnedMesh);
+ const shape=new T.SkinnedMesh(suit.geometry,scanInk);
+ shape.frustumCulled=false;shape.visible=false;
+ shape.skeleton=suit.skeleton;shape.bindMatrix=suit.bindMatrix;
+ shape.bindMatrixInverse=suit.bindMatrixInverse;shape.matrixWorld=suit.matrixWorld;
+ actor.scanShape=shape;actor.scanHead=suit.skeleton.getBoneByName('head');
+ scanScene.add(shape);
+ return actor;
+}
+function updateScan(v){
+ const age=Math.max(0,performance.now()*.001-v.received);
+ v.reveal=Math.max(0,v.scanLeft-age);
+ v.warning=Math.max(0,v.tagged-age);
+ v.chargeIn=Math.max(0,v.nextScan-age);
+}
+function useScan(){
+ const v=a.pvp;
+ if(!v||a.hp<=0||a.complete)return;
+ updateScan(v);
+ if(v.reveal>0)return;
+ if(v.scans<1){tip('扫描充能中  ·  '+Math.ceil(v.chargeIn)+' 秒',1);return}
+ match.scan(v.used);
+}
 const roomUI=createRoomUI({
- create:n=>connectRoom(n),join:connectRoom,team:t=>match?.team(t),start:()=>match?.start(),leave:leaveRoom
+ create:n=>connectRoom(n),join:connectRoom,team:t=>match?.team(t),configure:rules=>match?.configure(rules),start:()=>match?.start(),leave:leaveRoom
 });
 function roomLabels(active){
  $('pause').querySelector('h2').textContent=active?'对战菜单':'行动暂停';
@@ -14285,7 +14807,7 @@ function sendPose(dir,slot=a.slot){
  match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t);
 }
 function setPosition([x,y,z]){
- Object.assign(p,{x,y,z,ride:null,climb:null,mantle:null,release:null,grip:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
+ Object.assign(p,{x,y,z,vaultUntil:0,ride:null,climb:null,mantle:null,release:null,grip:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
  a.zone=L.zoneAt(x,z,y);
 }
 function spawnPlayer(me){
@@ -14307,13 +14829,19 @@ function syncRoom(state,me){
  }
  if(localLife!==me.life)spawnPlayer(me);
  if(a.hp>0&&!me.hp){resetInput();a.ads=0;a.hurt=.52;a.tip=0;p.mantle=p.release=a.mantleHint=null}
+ state.received=performance.now()*.001;
+ updateScan(state);
+ if(mode==='playing'&&me.hp){
+   if(state.scanLeft>0&&state.used!==a.pvp?.used)audio.play('scan',.8);
+   if(state.tagged>0&&(!a.pvp?.tagged||state.tagged>a.pvp.tagged+.08||!a.hp))audio.play('tagged',.83);
+ }
  a.pvp=state;a.hp=me.hp;a.kills=me.kills;
  const next=[],used=[0,0];
  for(const q of state.players){
    if(q.id===me.id)continue;
    const [x,y,z,yaw,low,flat,move]=q.pos;
    const cache=avatars[q.team],index=used[q.team]++;
-   if(!cache[index])cache[index]=addActor(createGuard(0,q.team));
+   if(!cache[index])cache[index]=addPeer(q.team);
    let b=a.bots.find(b=>b.id===q.id);
    const now=performance.now()/1000;
    if(!b||b.life!==q.life){
@@ -14418,7 +14946,7 @@ document.addEventListener('mousemove',e=>{
 view.addEventListener('mousedown',e=>{
  if(mode!=='playing'||a.hp<=0||a.bigMap)return;e.preventDefault();
  if(!document.pointerLockElement)lock();
- if(p.climb||p.mantle||p.release)return;
+ if(p.climb||p.ride||p.mantle||p.release||a.douse)return;
  if(e.button===2&&!a.weapons[a.swapT?a.newSlot:a.slot].melee&&!a.complete)mouseAim=settings.aimMode?!mouseAim:true;
  if(e.button===0&&!a.complete&&a.reload<0&&!a.swapT){
    fireHeld=a.weapons[a.slot].auto;
@@ -14430,6 +14958,18 @@ window.addEventListener('mouseup',e=>{
  if(e.button===2&&!settings.aimMode)mouseAim=false;
  if(e.button===0)fireHeld=false;
 });
+function railAhead(jumping=false){
+ const right=down('KeyD')-down('KeyA'),forward=down('KeyW')-down('KeyS');
+ if(jumping&&!right&&!forward)return null;
+ const angle=p.angle+Math.atan2(right,forward);
+ return L.vaultPlan(p,a.bots,angle,jumping);
+}
+function beginPull(plan){
+ plan.eye0=p.eye;p.mantle=plan;p.release=null;p.vx=p.vy=p.vz=0;a.mantleHint=null;
+ p.onGround=false;p.vaultUntil=0;
+ stopFire();mouseAim=false;a.reload=-1;a.contact=a.swing=0;
+ audio.play('step',.39);
+}
 window.addEventListener('keydown',e=>{
  if(panel.open||$('roomPanel').open)return;
  if(mode!=='playing'){
@@ -14445,10 +14985,21 @@ window.addEventListener('keydown',e=>{
    if(/^Digit[123]$/.test(e.code))a.mapFloor=+e.code.slice(-1);
    return;
  }
- if(a.hp<=0||p.mantle||p.release)return;
- if(p.climb){
+ if(a.hp<=0)return;
+ if(e.code==='KeyG'&&a.pvp){useScan();return}
+ // One press commits the action. Repeated F cannot reset the timer or
+ // trigger a nearby traversal while the hands are occupied.
+ if(e.code==='KeyF'&&a.burn&&!a.complete){
+   if(!a.douse){
+     stopFire();mouseAim=false;autoLoad=0;a.reload=-1;a.contact=a.swing=0;
+     a.douse=2;audio.play('pat',.72);
+   }
+   return;
+ }
+ if(p.mantle||p.release||a.douse)return;
+ if(p.climb||p.ride){
    if(e.code==='KeyF'&&!a.bigMap&&!a.complete){
-     p.climb.dir*=-1;audio.play('click',.55);
+     (p.climb||p.ride).dir*=-1;audio.play('click',.55);
    }
    return;
  }
@@ -14460,25 +15011,20 @@ window.addEventListener('keydown',e=>{
    audio.play('click',.65);
  }
  if(!a.bigMap&&!a.complete){
-   if(e.code==='KeyF'&&!p.ride){
-     const dir=L.lab.ladder.near(p);
-     if(dir){
+   if(e.code==='KeyF'){
+     const dir=L.lab.ladder.near(p),line=L.extra.nearRope(p);
+     if(dir||line){
        stopFire();mouseAim=false;a.contact=a.swing=0;
-       L.lab.ladder.mount(p,dir);audio.play('click',.69);
-     }else if(L.extra.nearRope(p)){
-       p.ride={x:p.x,z:p.z,time:0};p.prone=false;p.onGround=false;audio.play('click',.69);
+       if(dir)L.lab.ladder.mount(p,dir);else L.extra.mountRope(p,line);
+       audio.play('click',.69);
      }
    }
    if(e.code==='KeyZ'&&p.onGround)p.prone=!p.prone;
    if(e.code==='ControlLeft'||e.code==='ControlRight')p.prone=false;
    if(e.code==='Space'&&p.onGround&&!p.prone&&!e.ctrlKey&&p.low<.65&&p.flat<.18){
-     const plan=!a.swapT&&L.mantlePlan(p,a.bots);
-     if(plan){
-       plan.eye0=p.eye;p.mantle=plan;p.release=null;p.vx=p.vy=p.vz=0;a.mantleHint=null;
-       stopFire();mouseAim=false;a.reload=-1;a.contact=a.swing=0;
-       audio.play('step',.39);
-     }else p.vy=5.65;
-     p.onGround=false;
+     const plan=railAhead()||!a.swapT&&L.mantlePlan(p,a.bots);
+     if(plan)beginPull(plan);
+     else{p.vy=5.65;p.onGround=false;p.vaultUntil=a.t+.34;p.jumpY=p.y}
    }
  }
  if(e.code==='KeyR')reload();
@@ -14487,7 +15033,7 @@ window.addEventListener('keydown',e=>{
 // The map owns the wheel while Tab is down. Absolute wheel directions
 // keep high-resolution trackpad events from repeatedly flipping the lens.
 function setZoom(n){
- if(a.slot!==3||a.swapT||p.climb||p.mantle||a.hp<=0||a.bigMap||a.complete||a.zoom===n)return;
+ if(a.slot!==3||a.swapT||a.douse||p.climb||p.ride||p.mantle||a.hp<=0||a.bigMap||a.complete||a.zoom===n)return;
  a.zoom=n;audio.play('click',.7);
 }
 function opticalScale(){
@@ -14508,12 +15054,12 @@ window.addEventListener('wheel',e=>{
 window.addEventListener('keyup',e=>{keys.delete(e.code);if(a&&e.code==='Tab')a.bigMap=false});
 const down=(key)=>keys.has(key)?1:0;
 function reload(){
- const g=a.weapons[a.slot];if(g.melee||a.swapT||a.reload>=0||g.mag===g.cap)return;
+ const g=a.weapons[a.slot];if(a.douse||g.melee||a.swapT||a.reload>=0||g.mag===g.cap)return;
  if(!g.stock){tip(a.pvp?'备用弹药耗尽，复活后补满':'备用弹药耗尽，寻找绿色补给箱',1.7);return}
  a.reload=0;stopFire();autoLoad=0;audio.play('magout');
 }
 function switchTo(slot){
- if(a.complete||a.bigMap||p.climb||p.mantle||!a.weapons[slot]||slot===(a.swapT?a.newSlot:a.slot))return;
+ if(a.complete||a.bigMap||a.douse||p.climb||p.ride||p.mantle||!a.weapons[slot]||slot===(a.swapT?a.newSlot:a.slot))return;
  // A second key during the switch redirects the same hand motion.
  if(!a.swapT)a.swapT=.46;
  else if(a.swapT<.23)a.swapT=.46-a.swapT;
@@ -14566,7 +15112,7 @@ function trail(x,y,z,dir,dist,own,damage){
 }
 function shoot(){
  const gun=a.weapons[a.slot];
- if(a.hp<=0||a.complete||p.climb||p.mantle||a.bigMap||a.reload>=0||a.swapT||a.cooldown>0||mode!=='playing')return;
+ if(a.hp<=0||a.complete||a.douse||p.climb||p.ride||p.mantle||a.bigMap||a.reload>=0||a.swapT||a.cooldown>0||mode!=='playing')return;
  queued=0;
  if(gun.melee){
    a.cooldown=gun.delay;gun.readyAt=a.t+gun.delay;
@@ -14588,7 +15134,7 @@ function shoot(){
  if(a.pvp)sendPose(dir.toArray(),a.slot);
 }
 function bladeHit(gun){
- if(!gun.melee||p.climb||p.mantle||a.bigMap||a.complete||a.swapT)return;
+ if(!gun.melee||a.douse||p.climb||p.ride||p.mantle||a.bigMap||a.complete||a.swapT)return;
  const source=p.peek||p,dir=direction().toArray();
  a.shots++;
  if(a.pvp){sendPose(dir,a.slot);return}
@@ -14597,23 +15143,26 @@ function bladeHit(gun){
    (source.x-victim.x)*sin(victim.angle)+(source.z-victim.z)*cos(victim.angle)>.1);
 }
 function hitGuard(b,damage,critical,absorbed=false){
- a.deflect=0;a.brokeGuard=false;
+ a.deflect=0;a.brokeGuard=false;a.visor=false;
  if(b.role==='shield'&&b.field>0&&b.screen>.5&&absorbed){
-   const used=Math.min(b.field,.82*damage);
-   b.field=Math.max(0,b.field-used);damage-=used;b.glint=1;critical=false;
+   // The pane belongs to the shield. A stopped hit cannot also
+   // damage its carrier or carry a head bonus through the shield.
+   a.visor=absorbed==='pane';
+   b.field=Math.max(0,b.field-damage*(a.visor?b.pattern.visor:1));
+   damage=0;b.glint=1;critical=false;
    a.deflect=.205;
    if(!b.field){
      b.reset=5.45;endAction(b,1.29);
      a.deflect=.36;a.brokeGuard=true;audio.play('crack',.74);
    }else audio.play('deflect',.74);
  }
- b.hp-=damage*(critical?2.55:1);b.hit=1;b.next=0;b.seen=4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
- a.hits++;a.marker=.19;a.fatal=b.hp<=0;
+ b.hp=Math.max(0,b.hp-damage*(critical?(b.pattern?.head||2.55):1));b.hit=1;b.next=0;b.seen=4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
+ a.hits++;a.marker=.19;a.fatal=b.hp<=0;a.heavyHead=critical&&b.role==='heavy';
  if(b.hp>0){audio.play('hit');return}
  if(b.role){endAction(b,0);b.showRole=false;b.field=b.pulse=b.glint=b.screen=0}
  a.kills++;b.dead=.001;b.flash=0;audio.play('kill');
  a.feed=2.3;a.feedText=(critical?'精准命中   ·   ':'已清除   ·   ')+(b.pattern?.name||['巡逻守卫','警戒守卫','精英守卫'][b.type]);
- if(a.kills===a.bots.length){a.complete=.95;tip('五个区域已清空',1)}
+ if(a.kills===a.bots.length){a.burn=null;a.douse=0;a.complete=.95;tip('五个区域已清空',1)}
  else if(!a.bots.some(o=>o.hp>0&&o.sector===b.sector)){
    const next=L.sectors.filter((_,i)=>a.bots.some(o=>o.hp>0&&o.sector===i));
    tip(L.sectors[b.sector].name+'已清空  ·  '+(next.length===1?'最后一区  '+next[0].name:'剩余 '+(a.bots.length-a.kills)+' 名，按住 Tab 查看位置'),4);
@@ -14624,6 +15173,33 @@ function hitPlayer(amount,x,z){
  a.from=Math.atan2(x-p.x,p.z-z);a.hurt=.52;a.lastHurt=a.t;a.hp=Math.max(0,a.hp-amount);audio.play('hurt');
  if(a.hp<=0)finish(false);
 }
+function catchFire(b){
+ if(a.pvp||a.complete||a.t<3.25||a.hp<=0)return;
+ hitPlayer(5,b.x,b.z);
+ // Jet contact and periodic burn have separate clocks. Overlapping
+ // streams never stack or push back the next second of damage.
+ if(a.hp>0&&!a.burn){
+   a.burn={next:a.t+1,started:a.t};
+   audio.play('heat',.51);
+ }
+}
+function updateBurn(dt){
+ if(!a.burn||a.pvp||a.complete)return;
+ while(a.t+1e-7>=a.burn.next){
+   a.burn.next+=1;
+   a.hp=Math.max(0,a.hp-3);a.lastHurt=a.t;
+   audio.play('char',.55);
+   if(a.hp<=0){finish(false);return}
+ }
+ if(a.douse>0){
+   const was=a.douse;
+   a.douse-=dt;
+   if(Math.ceil(was*2-1e-7)!==Math.ceil(a.douse*2-1e-7)&&a.douse>.01)audio.play('pat',.61);
+   if(a.douse<1e-7){
+     a.burn=null;a.douse=0;audio.play('clear',.65);tip('火已扑灭',1.15);
+   }
+ }
+}
 function updateFx(dt){
  for(let i=fx.length-1;i>=0;i--){
    const f=fx[i],m=f.m;let done=false;
@@ -14633,7 +15209,7 @@ function updateFx(dt){
    }else{
      const d=f.dir,old=f.traveled;let end=Math.min(f.dist,old+dt*(f.own?162:60));
      let victim=null,head=false,absorbed=false;
-     const test=(b,x,z,bottom,height,radius)=>{
+     const test=(b,x,z,bottom,height,radius,headAt=1.46)=>{
        let dx=x-f.x,dz=z-f.z,h2=d.x*d.x+d.z*d.z;
        const mid=(dx*d.x+dz*d.z)/(h2||1e-8);
        const dd=radius*radius-(dx-d.x*mid)**2-(dz-d.z*mid)**2;
@@ -14644,11 +15220,12 @@ function updateFx(dt){
        if(d.y===0&&(f.y<bottom||f.y>bottom+height))return;
        const t=Math.max(old,mid-half,lo);
        if(t>Math.min(end,mid+half,hi))return;
-       end=t;victim=b;head=f.y+d.y*t>bottom+1.46;absorbed=false;
+       end=t;victim=b;head=f.y+d.y*t>bottom+headAt;absorbed=false;
      };
      if(!a.pvp&&f.own){
        for(const b of a.bots)if(b.hp>0){
-         test(b,b.x,b.z,b.y+.02,1.86,.398);
+         const s=b.size||1,duck=.42*(b.low||0);
+         test(b,b.x,b.z,b.y+.02*s,(1.86-duck)*s,.398*s,(1.46-duck)*s);
          if(b.role!=='shield'||!b.field||b.screen<.5)continue;
          const nx=sin(b.angle),nz=cos(b.angle),toward=nx*d.x+nz*d.z;
          if(toward>=-.015)continue;
@@ -14657,8 +15234,12 @@ function updateFx(dt){
          if(t<old||t>end)continue;
          const side=(f.x-b.x+d.x*t)*nz-(f.z-b.z+d.z*t)*nx;
          const h=f.y+d.y*t-b.y;
-         if(Math.abs(side)<.488*b.screen&&h>.207&&h<1.618){
-           end=t;victim=b;head=false;absorbed=true;
+         // Match the opening between the two frame rails, using the
+         // same animated height and local forward axis as the mesh.
+         const local=(h-.909)/(.018+.982*b.screen);
+         if(Math.abs(side)<.488*b.screen&&local>-.702&&local<.709){
+           end=t;victim=b;head=false;
+           absorbed=Math.abs(side)<=.35*b.screen&&local>=.394&&local<=.623?'pane':true;
          }
        }
      }else if(!a.pvp){
@@ -14691,7 +15272,7 @@ function patrol(b){
    const x=b.homeX+(near?r*cos(t):(rand()-.5)*13),z=b.homeZ+(near?r*sin(t):(rand()-.5)*13);
    const y=L.floorY(x,z,b.homeY);
    if(!Number.isFinite(y)||Math.abs(y-b.homeY)>.8||hypot(b.x-x,b.z-z)<.93||
-      b.sector>=2&&L.sectorAt(x,z,y)!==b.sector||!L.can(x,z,y,.43)||L.zoneAt(x,z,y)!==zone)continue;
+      b.sector>=2&&L.sectorAt(x,z,y)!==b.sector||!L.can(x,z,y,Math.max(.43,.33*b.size))||L.zoneAt(x,z,y)!==zone)continue;
    if(b.sector>=2){
      // Cross the stair if required, but keep the endpoints and rope clear.
      if(L.extra.stairs.some(f=>x>f.l-.91&&x<f.r+.91&&z>f.n-.91&&z<f.s+.91&&
@@ -14716,7 +15297,7 @@ function specialist(b,dt,sees,d,dy,ang){
  b.pulse=Math.max(0,b.pulse-3.5*dt);
  b.reset=Math.max(0,b.reset-dt);
  if(shield){
-   if(!b.field&&!b.reset)b.field=96;
+   if(!b.field&&!b.reset)b.field=spec.capacity;
    b.screen=ease(b.screen,b.field>0?1:0,13,dt);
  }
  const gain=clamp(1.14-d/26,.23,.86);
@@ -14736,7 +15317,7 @@ function specialist(b,dt,sees,d,dy,ang){
    if(d>spec.range+(heavy?2:.82)||front<.24)endAction(b,.66);
    else if(b.action>=spec.wind){
      b.stage='act';b.action=b.progress=0;b.charge=1;b.fired=0;b.jetTime=a.t;
-     b.lock=b.angle;b.jetPitch=Math.atan2(dy-.077,d);
+     b.lock=b.angle;b.jetPitch=Math.atan2(dy-.077+.07*(b.size-1),d);
      if(flame)audio.play('flare',gain,pan);
      if(shield)audio.play('wave',gain,pan);
    }
@@ -14744,11 +15325,13 @@ function specialist(b,dt,sees,d,dy,ang){
  if(b.stage==='act'){
    b.action+=dt;b.progress=clamp(b.action/spec.live);
    if(heavy){
-     if(b.fired<6&&b.action>=b.fired*.122){
-       const turn=b.lock+[-.09,-.044,0,.044,.075,.022][b.fired++];
+     const index=b.fired%6,cycle=Math.floor(b.fired/6);
+     if(cycle<3&&b.action>=cycle*spec.live/3+index*.122){
+       const turn=b.lock+[-.09,-.044,0,.044,.075,.022][index];
+       b.fired++;
        const rise=b.jetPitch+(rand()-.5)*.03,c=cos(rise);
        const dir=new T.Vector3(sin(turn)*c,sin(rise),cos(turn)*c);
-       const y=b.y+1.30;
+       const y=b.y+(1.30-.395*b.low)*b.size;
        trail(b.x,y,b.z,dir,L.trace(b.x,y,b.z,dir.x,dir.y,dir.z,26),false,6);
        b.flash=1;audio.play('rapid',gain*.78,pan);
      }
@@ -14763,7 +15346,7 @@ function specialist(b,dt,sees,d,dy,ang){
        b.fired++;
        const off=dy-.077;
        const width=.387+.112*d,side=Math.abs(dx*cos(b.angle)-dz*sin(b.angle));
-       if(front>.5&&side<width&&Math.abs(off-d*Math.tan(b.jetPitch))<width&&hypot(d,off)<b.jet+.18)hitPlayer(5,b.x,b.z);
+       if(front>.5&&side<width&&Math.abs(off-d*Math.tan(b.jetPitch))<width&&hypot(d,off)<b.jet+.18)catchFire(b);
      }
    }else if(!b.fired){
      b.fired=1;b.flash=b.pulse=1;
@@ -14777,10 +15360,18 @@ function specialist(b,dt,sees,d,dy,ang){
 function guardAI(b,dt){
  if(b.hp<=0){b.dead=Math.min(1,b.dead+dt*1.27);b.hit=Math.max(0,b.hit-dt*5);return}
  const v=p.peek||p;
- const dx=v.x-b.x,dz=v.z-b.z,dy=v.eye-.195-b.y-1.37,d=hypot(dx,dz)||.01,D=hypot(d,dy);
+ // A tall guard bends under a low lintel and stands back up gradually.
+ const radius=.33*b.size;
+ if(b.size>1){
+   const space=L.overhead(b.x,b.z,.5,b.y)-b.y;
+   const duck=clamp((1.88-space/b.size)/.42);
+   b.low=Math.max(duck,ease(b.low,duck,9,dt));
+ }
+ const sight=b.y+(1.37-.395*b.low)*b.size;
+ const dx=v.x-b.x,dz=v.z-b.z,dy=v.eye-.195-sight,d=hypot(dx,dz)||.01,D=hypot(d,dy);
  const range=[18.5,21.2,23.5][b.type],ang=Math.atan2(dx,dz);
  const focused=cos(b.angle-ang)>-.36||d<8||b.seen>0||a.cooldown>0||a.sprint>.55;
- const sees=d<range&&focused&&L.trace(b.x,b.y+1.37,b.z,dx/D,dy/D,dz/D,D)>=D-.02;
+ const sees=d<range&&focused&&L.trace(b.x,sight,b.z,dx/D,dy/D,dz/D,D)>=D-.02;
  if(sees&&a.t>1.45){
    if(b.seen<=0){b.cool=1.02-.2*b.type+rand()*.5;b.next=0}
    b.seen=3.8;b.lastX=p.x;b.lastY=p.y;b.lastZ=p.z;
@@ -14844,12 +15435,13 @@ function guardAI(b,dt){
  b.angle+=clamp(Math.atan2(sin(look-b.angle),cos(look-b.angle)),-dt*turnRate,dt*turnRate);
  for(let other of a.bots)if(other!==b&&other.hp>0&&Math.abs(other.y-b.y)<1.75){
    let u=b.x-other.x,v=b.z-other.z,q=hypot(u,v);
-   if(q<1.12&&q>.001){tx+=u*(1.12-q)/q;tz+=v*(1.12-q)/q}
+   const sep=.56*(other.size+b.size);
+   if(q<sep&&q>.001){tx+=u*(sep-q)/q;tz+=v*(sep-q)/q}
  }
- if(d<1.06&&Math.abs(b.y-p.y)<1.75){tx-=dx/d;tz-=dz/d}
+ if(d<.5+.56*b.size&&Math.abs(b.y-p.y)<1.75){tx-=dx/d;tz-=dz/d}
  const pace=dt*speed*(1-.56*b.hit),x=b.x+tx*pace,z=b.z+tz*pace,bx=b.x,bz=b.z;
- if((b.sector<2||L.sectorAt(x,b.z,b.y)===b.sector)&&L.can(x,b.z,b.y,.33))b.x=x;
- if((b.sector<2||L.sectorAt(b.x,z,b.y)===b.sector)&&L.can(b.x,z,b.y,.33))b.z=z;
+ if((b.sector<2||L.sectorAt(x,b.z,b.y)===b.sector)&&L.can(x,b.z,b.y,radius)&&(b.size===1||L.overhead(x,b.z,radius,b.y)-b.y>1.46*b.size))b.x=x;
+ if((b.sector<2||L.sectorAt(b.x,z,b.y)===b.sector)&&L.can(b.x,z,b.y,radius)&&(b.size===1||L.overhead(b.x,z,radius,b.y)-b.y>1.46*b.size))b.z=z;
  b.y=L.floorY(b.x,b.z,b.y);
  const moved=hypot(b.x-bx,b.z-bz);
  b.blocked=b.target&&!b.seen&&moved<.075*dt?b.blocked+dt:0;
@@ -14857,7 +15449,7 @@ function guardAI(b,dt){
  b.phase+=moved*5.05;b.move=ease(b.move,clamp(moved/dt*.86),11,dt);b.alert=ease(b.alert,b.seen>0?1:0,8,dt);
 }
 function updateLean(dt){
- const target=p.climb||p.mantle||a.bigMap||a.complete?0:down('KeyE')-down('KeyQ');
+ const target=p.climb||p.ride||p.mantle||a.bigMap||a.complete?0:down('KeyE')-down('KeyQ');
  if(!target&&!p.peek)return;
  let lean=ease(p.peek?.lean||0,target,19,dt);
  if(Math.abs(lean-target)<.005)lean=target;
@@ -14869,7 +15461,7 @@ function movePlayer(dt){
  const lookDt=a.slot===3?dt/opticalScale():dt,turn=(down('ArrowRight')-down('ArrowLeft'))*1.9*lookDt;
  p.angle+=turn;p.pitch=clamp(p.pitch+(down('ArrowUp')-down('ArrowDown'))*1.4*lookDt,-1.46,1.46);
  const x=down('KeyD')-down('KeyA'),z=down('KeyW')-down('KeyS'),len=hypot(x,z)||1;
- const low=!p.climb&&!p.mantle&&(p.prone||down('ControlLeft')||down('ControlRight'));
+ const low=!p.climb&&!p.ride&&!p.mantle&&(p.prone||down('ControlLeft')||down('ControlRight'));
  const run=(down('ShiftLeft')||down('ShiftRight'))&&z>0&&!mouseAim&&!low&&p.flat<.1&&!a.cooldown&&a.reload<0;
  p.low=ease(p.low,low?1:0,14,dt);p.flat=ease(p.flat,p.prone?1:0,10,dt);
  a.sprint=ease(a.sprint,run?1:0,11,dt);
@@ -14880,7 +15472,9 @@ function movePlayer(dt){
    a.sprint=a.move=0;
    if(!p.mantle){
      if(ok){
-       p.eye=p.y+1.65;audio.play('land',.59);
+       p.eye=p.y+1.65-p.low*.56;
+       if(p.onGround)audio.play('land',.59);
+       else p.tuck=p.low>0;
      }else{
        // If the landing fills mid-climb, the body drops from here. Blend
        // out the planted hands, view offset and tilt without a camera pop.
@@ -14892,6 +15486,7 @@ function movePlayer(dt){
      const sink=smooth(t/.24)*(1-smooth((t-.256)/.373));
      p.eye=m.y+1.65+h*push-Math.min(.345,Math.max(0,1.411-h))*sink;
      p.eye+=((m.eye0??(m.y+1.65))-m.y-1.65)*(1-smooth(t/.29));
+     if(m.vault)p.eye=Math.min(p.eye,p.y+1.65-p.low*.56);
      if(prev<.261&&t>=.261)audio.play('land',.31);
      if(prev<.328&&t>=.328)audio.play('step',.43);
    }
@@ -14910,6 +15505,7 @@ function movePlayer(dt){
  }
  if(p.ride){
    L.extra.ascend(p,dt);a.move=0;a.sprint=0;
+   if(!p.ride)audio.play('land',.44);
    p.eye=p.y+1.65-p.low*.56-p.flat*.64;a.zone=L.zoneAt(p.x,p.z,p.y);
    return;
  }
@@ -14924,13 +15520,14 @@ function movePlayer(dt){
  const ox=p.x,oz=p.z;
  L.travel(p,p.vx*dt,p.vz*dt,a.bots);
  const floor=L.ground(p.x,p.z,.36,p.y);
- if(p.onGround&&Math.abs(floor-p.y)<.16)p.y=floor;
+ if(p.onGround&&L.onGrade(p.y-floor,hypot(p.x-ox,p.z-oz)))p.y=floor;
  p.vy=Math.max(-11.9,p.vy-17.5*dt);p.y+=p.vy*dt;
  const maxY=L.overhead(p.x,p.z,.36,p.y)-1.82;
+ if(p.tuck)p.low=Math.max(p.low,clamp((p.y-maxY+.02)/.56));
  if(p.vy>0&&p.y>maxY){p.y=Math.max(floor,maxY);p.vy=0}
  if(p.y<=floor){
    if(p.vy< -3.2)audio.play('land',.75);
-   p.vy=0;p.y=floor;p.onGround=true;
+   p.vy=0;p.y=floor;p.onGround=true;p.tuck=false;p.vaultUntil=0;
  }else p.onGround=false;
  const moved=hypot(p.x-ox,p.z-oz);
  a.move=ease(a.move,p.onGround?clamp(moved/dt/4.65):0,10,dt);
@@ -14953,6 +15550,7 @@ function step(dt){
  if(a.deflect>0)a.deflect=Math.max(0,a.deflect-dt);
  for(let k of ['cooldown','feed','tip','marker','hurt'])a[k]=Math.max(0,a[k]-dt);
  if(a.pvp){animatePeers(dt);if(!a.hp){updateFx(dt);return}}
+ else if(a.burn){updateBurn(dt);if(a.hp<=0)return}
  else if(a.hp<65&&a.t-a.lastHurt>6.5)a.hp=Math.min(65,a.hp+dt*4.2);
  if(a.swapT){
    a.swapT=Math.max(0,a.swapT-dt);a.swap=sin(Math.PI*a.swapT/.46);
@@ -14975,18 +15573,22 @@ function step(dt){
      let n=Math.min(gun.stock,gun.cap-gun.mag);gun.mag+=n;gun.stock-=n;a.reload=-1;
    }
  }
- if(autoLoad>0&&!p.mantle){autoLoad-=dt;if(autoLoad<=0)reload()}
+ if(autoLoad>0&&!p.mantle&&!a.douse){autoLoad-=dt;if(autoLoad<=0)reload()}
  a.lens=ease(a.lens,a.zoom,25,dt);if(Math.abs(a.lens-a.zoom)<.002)a.lens=a.zoom;
- a.ads=ease(a.ads,mouseAim&&!gun.melee&&a.reload<0&&!a.swapT&&!p.climb&&!p.mantle?1:0,gun.optic&&mouseAim?13:19,dt);
+ a.ads=ease(a.ads,mouseAim&&!gun.melee&&a.reload<0&&!a.swapT&&!a.douse&&!p.climb&&!p.ride&&!p.mantle?1:0,gun.optic&&mouseAim?13:19,dt);
  if(a.ads>.997)a.ads=1;if(a.ads<.003)a.ads=0;
  updateRecoil(dt);a.shock*=Math.exp(-dt*9);
  a.swayX*=Math.exp(-dt*9);a.swayY*=Math.exp(-dt*9);
  a.spread=gun.melee?0:(.009+.012*a.move+.012*a.sprint+.004*a.slot+a.shock)*(1-a.ads)*(.99-p.low*.37);
+ if(p.vaultUntil>a.t&&!a.douse&&!p.mantle&&!a.bigMap&&!p.ride&&!p.climb){
+   const m=railAhead(true);
+   if(m&&m.top-p.jumpY<=1.91)beginPull(m);
+ }
  movePlayer(dt);if(mode!=='playing')return;
  updateLean(dt);
- if(!p.onGround||p.release||p.prone||p.low>.64||p.flat>.18||a.ads>.14||a.swapT||a.complete||a.bigMap)a.mantleHint=null;
+ if(!p.onGround||a.douse||p.release||p.prone||p.low>.64||p.flat>.18||a.ads>.14||a.swapT||a.complete||a.bigMap)a.mantleHint=null;
  else if(!(a.hintAt>a.t)){
-   a.hintAt=a.t+.06;a.mantleHint=L.mantlePlan(p,a.bots);
+   a.hintAt=a.t+.06;a.mantleHint=railAhead()||L.mantlePlan(p,a.bots);
  }
  if(a.contact>0){
    a.contact=Math.max(0,a.contact-dt);
@@ -14995,7 +15597,7 @@ function step(dt){
  if(!a.cooldown&&(queued>0||(fireHeld&&gun.auto)))shoot();
  queued=Math.max(0,queued-dt);
  if(!a.pvp)for(const b of a.bots){
-   if(!b.hp&&b.dead>=1)continue;
+   if(b.hp<=0&&b.dead>=1)continue;
    // Far patrols tick at staggered intervals. Never carry a large time
    // step into a near encounter or across a flight of steps.
    if(b.hp>0&&!b.seen&&(p.x-b.x)**2+(p.z-b.z)**2>28*28){
@@ -15008,6 +15610,9 @@ function step(dt){
 const cameraFrustum=new T.Frustum(),viewProjection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),2.1);
 function render(dt){
  const v=p.peek||p,lean=v.lean||0;
+ if(a.pvp)updateScan(a.pvp);
+ const scanning=a.hp>0&&a.pvp?.reveal>0&&!a.bigMap;
+ if(scanning)for(const mesh of scanScene.children)mesh.visible=false;
  if(v.x< -14.76){
    portal.normal.set(v.z+9.96,0,-14.76-v.x).normalize();
    portal.constant=14.76*portal.normal.x+9.96*portal.normal.z;
@@ -15035,10 +15640,11 @@ function render(dt){
    b.actor.root.visible=region?expansion.shows(region,b.z):b.x>=19.7?visible.east:L.inLab(b.x,b.z)
      ? visible.west&&(v.x< -14&&v.z< -12||v.x<=-23||section==='road')
      : (camera.layers.mask&2)!==0||b.x< -11.7&&v.x> -23;
-   if(!b.actor.root.visible)continue;
-   bounds.radius=b.jet>0?b.jet+1:2.1;
-   bounds.center.set(b.x,b.y+.85,b.z);
-   if(!cameraFrustum.intersectsSphere(bounds)){b.actor.root.visible=false;continue}
+   const mark=scanning&&b.hp>0;
+   if(!b.actor.root.visible&&!mark)continue;
+   bounds.radius=b.jet>0?b.jet+1:2.1*(b.size||1);
+   bounds.center.set(b.x,b.y+.85*(b.size||1),b.z);
+   if(!cameraFrustum.intersectsSphere(bounds)){b.actor.root.visible=false;if(!mark)continue}
    // Derive the remote climbing pose from the interpolated position. Keep
    // the existing seven-field room protocol and leave local aim independent.
    const rail=L.lab.ladder;
@@ -15050,17 +15656,22 @@ function render(dt){
    }
    b.actor.update(dt,{unit:b.role?b:null,time:a.t,phase:b.phase,move:b.move,alert:b.alert,hit:b.hit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield,slot:b.slot,swing:b.swing,
      climb,pull:b.pull||0,rung:climb?(b.y-rail.bottom)/rail.rung:0});
+   if(mark){
+     b.actor.scanShape.visible=cameraFrustum.intersectsSphere(bounds);
+     if(!b.actor.root.visible)b.actor.root.updateMatrixWorld(true);
+   }
  }
  station.cull(camera,cameraFrustum);
  station.animate(a.t);
  vm.camera.rotation.z=.10*lean;
  vm.climb(p,L.lab.ladder);vm.mantle(p);
- vm.update(dt,{time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swing:a.swing,handed:a.handed,cycle:a.cycle,zoom:a.zoom,hoist,swap:Math.max(a.swap,1.85*p.grip,1.83*hoist),skin:settings.skin});
+ vm.update(dt,{douse:!p.climb&&!m?a.douse:0,time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swing:a.swing,handed:a.handed,cycle:a.cycle,zoom:a.zoom,hoist,swap:Math.max(a.swap,1.85*p.grip,1.83*hoist),skin:settings.skin});
  renderer.clear();renderer.render(scene,camera);
  if(visible.west)west.render(camera,v,cameraFrustum,a.t);
  if(visible.east)east.render(camera,v,cameraFrustum,visible.lowerHall);
  expansion.render(camera,v,section);
  drawActorEffects();
+ if(scanning){renderer.clearDepth();renderer.render(scanScene,camera)}
  renderer.clearDepth();renderer.render(vm.scene,vm.camera);
  hud.draw(a,camera);
 }
