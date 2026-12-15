@@ -443,7 +443,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.15.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.15.1</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head" inert>
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -1261,7 +1261,7 @@ function createLayout(){
   // Low guards have finite tops. Keep ordinary walking, bullets and
   // lean tests on their original shapes, including curved and raked runs.
   const rails=lab.solids.concat(east.solids).filter(b=>b.rail);
-  for(const b of extra.solids)if(b.style==='rail'||b.style==='banister'||b.style==='h1side'||
+  for(const b of extra.solids)if(b.rail||b.style==='rail'||b.style==='banister'||b.style==='h1side'||
     b.style==='arc'&&b.kind==='prop'||b.style==='balcony'&&b.h-b.base<1.4){
     b.rail=true;rails.push(b);
   }
@@ -1319,6 +1319,7 @@ function createLayout(){
     out.x=m.x+(m.waitX-m.x)*approach+(m.endX-m.waitX)*cross;
     out.z=m.z+(m.waitZ-m.z)*approach+(m.endZ-m.waitZ)*cross;
     out.y=m.y+(m.top-m.y)*rise+.062*Math.sin(Math.PI*smooth((t-.35)/.65));
+    if(m.grade)out.y+=m.grade*approach*(1-rise);
     out.low=m.vault?Math.max(0,Math.min(1,(out.y+1.86-overhead(out.x,out.z,.36,out.y))/.56)):0;
   }
   function freePose(q,bots){
@@ -1360,6 +1361,10 @@ function createLayout(){
         const lipX=p.x+fx*gap-fz*offset,lipZ=p.z+fz*gap+fx*offset;
         const m={vault:true,x:p.x,y:p.y,z:p.z,fx,fz,lipX,lipZ,time:0,t:0,
           waitX:lipX-fx*Math.min(gap,.45),waitZ:lipZ-fz*Math.min(gap,.45)};
+        // The foot closest to an uphill post rises with the tread
+        // before the hands lift the body. Keep the original step limit.
+        const gain=floorY(m.waitX,m.waitZ,p.y)-p.y;
+        if(gain>0&&gain<=.18&&onGrade(gain,Math.hypot(m.waitX-p.x,m.waitZ-p.z)))m.grade=gain;
         const q={};
         for(const reach of [.73,1.03,.505,1.36]){
           m.endX=lipX+fx*(reach+thick);m.endZ=lipZ+fz*(reach+thick);
@@ -2025,8 +2030,10 @@ function createExpansion(zones){
  roof(-24,-15,2,20.65,V+4);
  wx(2,-24,-15,C,V+4,'blue');wz(-15,2,20.65,C,V+4,'blue');
  wx(20.65,-24,-15,C,V+4,'blue');
- wx(6.45,-21.03,-17.97,C,C+1.98,'slate').stand=true;
- wz(-17.97,6.45,10.94,C,V-.2,'slate').stand=true;
+ // Treat both concrete caps as part of the guard. The side cap sits
+ // above the lowest treads, and the return is too narrow to land on.
+ wx(6.45,-21.03,-17.97,C,C+1.98,'slate').rail=true;
+ wz(-17.97,6.45,10.94,C,V-.2,'slate').rail=true;
  wx(10.94,-17.97,-15,C,V-.2,'slate');
  wx(10.94,-24,-17.97,V,V+4,'blue');
  rail(-23.94,15.97,-15.1,15.97,V);rail(-21.01,6.45,-17.99,6.45,C+2);
