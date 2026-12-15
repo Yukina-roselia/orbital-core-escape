@@ -147,6 +147,9 @@ body.playing{cursor:none}
 #roomPanel .room-divider{justify-content:center;gap:16px;color:var(--soft);margin:22px 0 15px;font-size:13px}
 .room-divider::before,.room-divider::after{content:'';height:1px;background:var(--line);flex:1}
 .room-join{display:flex;gap:10px}
+#receivedTicket{display:flex;align-items:center;gap:8px;color:#8ae5c3;font-size:14px;flex:1}
+#roomForm:has(#receivedTicket:not([hidden])) .room-join{margin:18px 0 0;flex-wrap:wrap}
+#roomForm:has(#receivedTicket:not([hidden])) #roomJoin{min-width:32%}
 .has-code #roomCreate{background:#172837;color:#d5e0e9;border:1px solid #708492;clip-path:none}
 .has-code #roomCreate::before{display:none}
 .has-code #roomJoin{background:var(--orange);color:#131f29;border-color:var(--orange)}
@@ -154,7 +157,7 @@ body.playing{cursor:none}
 #roomStatus{font-size:14px;line-height:1.6;color:#c5d5dd;min-height:1.6em;margin-top:18px;overflow-wrap:anywhere;display:flex;align-items:center;gap:10px}
 #roomStatus[data-kind=error]{color:#ffab9e}
 #roomStatus[data-kind=ready]::before,#roomPanel[data-phase=waiting] #roomStatus::before{content:'';flex:none;width:7px;height:7px;background:#74f4b4;box-shadow:0 0 10px #69dfb48a;border-radius:50%}
-#roomPanel[data-phase=waiting] #roomStatus::before{background:none;box-shadow:none;width:13px;height:13px;border:2px solid #647682;border-top-color:var(--orange);animation:room-connect .8s linear infinite}
+#roomPanel[data-phase=waiting] #roomStatus:not([data-kind=error])::before{background:none;box-shadow:none;width:13px;height:13px;border:2px solid #647682;border-top-color:var(--orange);animation:room-connect .8s linear infinite}
 @keyframes room-connect{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#roomPanel[data-phase=waiting] #roomStatus::before{animation:none}}
 #roomNote{font-size:12px;color:var(--soft);line-height:1.6;margin:7px 0 0}
@@ -164,6 +167,22 @@ body.playing{cursor:none}
 #roomNumber{user-select:all;cursor:text;color:white;font:bold 19px/1.3 Consolas,monospace;letter-spacing:.066em}
 .room-invite button{min-height:37px;font-size:13px;gap:6px;color:#d9e5ec;white-space:nowrap;letter-spacing:.02em}
 #roomInvite{color:#ffab70}
+#roomPanel .direct-tag{color:#8ae5c3;display:inline-flex;gap:7px;align-items:center}
+.direct-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:#74edc1;box-shadow:0 0 9px #74edc14d}
+#roomPanel #roomNetwork{font-size:12px}
+#roomNetwork[data-network=local],#roomNetwork[data-network=variable]{color:#f6bd82}
+.room-rtt{margin-left:auto;white-space:nowrap;font:600 14px Cond,monospace;color:#80e8c5}
+.room-rtt[data-slow=yes]{color:#ff9c76}
+#roomPanel .room-rtt+small{margin-left:0}
+#roomPairHost{margin:0 0 14px}
+#roomPairHost .room-join{--h:39px}
+#roomPairing{margin-top:22px;border-block:1px solid var(--line);padding:18px 0}
+#roomPairing h3{margin:0;color:#f4f8fa;font-size:18px}
+#roomPairing p{margin:8px 0 15px;color:#bdcbd6;font-size:14px;line-height:1.6}
+#roomPanel :is(#roomAnswer,#roomReply,#roomManual,#roomCode){font:14px Consolas,monospace}
+#roomPanel :is(#roomApprove,#roomCopyAnswer){color:#ffb074;border-color:#b37a4d;gap:8px}
+#roomPanel :is(#roomApprove,#roomCopyAnswer):hover{background:#693b2377;border-color:#ff9847}
+#roomPanel :is(#roomAnswer,#roomManual){color:#cde6ef}
 .room-invite button:hover,#roomRandom:hover,#roomInvite:hover{color:#fff;text-decoration:underline}
 #roomManual{margin-bottom:12px}
 #roomOptions{margin-bottom:15px;padding:13px 0 11px;border-block:1px solid var(--line)}
@@ -238,9 +257,14 @@ body.playing{cursor:none}
  .room-rules{display:grid;grid-template-columns:1fr 1fr;font-size:12px;gap:10px 18px;padding-bottom:14px}
  #roomPanel input{font-size:16px}
  #roomPanel #roomJoin{padding:0 .77em;font-size:14px}
- .room-invite{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;margin:13px 0}
- .room-invite>div{grid-column:span 2}
- .room-invite button{border:1px solid var(--line);margin-top:4px}
+ .room-invite{gap:6px;margin:9px 0;flex-wrap:wrap}
+ .room-invite>div{gap:6px;flex-wrap:wrap}
+ .room-rtt{font-size:12px}
+ #roomPanel .room-invite small:not(:empty){flex-basis:100%}
+ #roomNumber{font-size:16px}
+ #roomPanel :is(#roomApprove,#roomCopyAnswer){padding-inline:.75em;font-size:14px}
+ #roomPanel :is(#roomAnswer,#roomReply,#roomManual,#roomCode){padding:0 8px}
+ #roomReply::placeholder{font-size:12px}
  .room-teams section{padding:10px 8px}
  .room-teams h3{font-size:15px;gap:6px;flex-wrap:wrap}
  .room-teams h3 small{order:3;flex-basis:100%}
@@ -253,7 +277,7 @@ body.playing{cursor:none}
  #roomPanel .room-actions{gap:10px}
  #roomStatus{font-size:13px}
 }
-@media(max-height:695px){
+@media(max-height:800px){
  #roomPanel{padding-top:18px;padding-bottom:18px;--h:40px}
  #roomPanel .close{top:16px}
  #roomTitle{margin:6px 0 10px;font-size:26px}
@@ -435,7 +459,7 @@ body.playing{cursor:none}
     <div class="specs">
       <span><svg><use href="#mapIcon"/></svg>总裁室 · 浮力 · 离心 · 蓝室 · 黑室</span>
       <span><svg><use href="#target"/></svg>23 名守卫</span>
-      <span><svg><use href="#squad"/></svg>2–8 人联机</span>
+      <span><svg><use href="#squad"/></svg>2–8 人直连</span>
     </div>
     <div class="actions">
       <button class="primary" id="start" disabled><strong>人机对战</strong><svg><use href="#next"/></svg></button>
@@ -443,7 +467,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.16.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.17.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head" inert>
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -487,7 +511,7 @@ body.playing{cursor:none}
 </dialog>
 <dialog id="roomPanel" aria-labelledby="roomTitle" data-phase="form">
   <button class="close" id="roomClose" aria-label="关闭"><svg><use href="#close"/></svg></button>
-  <div class="kicker"><b></b> TEAM MATCH</div>
+  <div class="kicker"><b></b> DIRECT MATCH</div>
   <h2 id="roomTitle" tabindex="-1">玩家对战</h2>
   <div class="room-rules" id="roomRules">
     <span><svg><use href="#squad"/></svg>每队最多 4 人</span>
@@ -501,20 +525,34 @@ body.playing{cursor:none}
       <input id="roomName" type="text" autocomplete="nickname" maxlength="12" placeholder="输入昵称" spellcheck="false">
       <button type="button" id="roomRandom" aria-label="随机昵称" title="随机昵称"><svg><use href="#dice"/></svg></button>
     </div>
-    <button id="roomCreate" disabled type="button" class="primary"><strong>创建房间</strong><svg><use href="#next"/></svg></button>
-    <label class="room-divider" for="roomCode">或加入已有房间</label>
+    <button id="roomCreate" disabled type="button" class="primary"><strong>在本机创建房间</strong><svg><use href="#next"/></svg></button>
+    <label class="room-divider" for="roomCode">或连接房主</label>
     <div class="room-join">
-      <input id="roomCode" aria-label="房间码或邀请链接" placeholder="12 位房间码或邀请链接" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+      <div id="receivedTicket" hidden><svg><use href="#squad"/></svg>已收到房主的直连邀请</div>
+      <input id="roomCode" aria-label="直连邀请" placeholder="粘贴房主发来的直连邀请" maxlength="8192" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
       <button id="roomJoin" disabled class="ghost" type="submit">加入房间</button>
     </div>
   </form>
+  <section id="roomPairing" hidden>
+    <h3>把配对码发回给房主</h3>
+    <p>保持这个页面打开。房主粘贴并确认后，你会自动进入房间。</p>
+    <div class="room-join">
+      <input id="roomAnswer" aria-label="配对码" dir="ltr" readonly>
+      <button id="roomCopyAnswer" class="ghost"><svg><use href="#copyIcon"/></svg>复制配对码</button>
+    </div>
+  </section>
   <div id="roomConnected" hidden>
     <div class="room-invite">
-      <div><span>房间码</span><b id="roomNumber" dir="ltr"></b></div>
-      <button id="roomCopyCode"><svg><use href="#copyIcon"/></svg>复制房间码</button>
-      <button id="roomInvite"><svg><use href="#shareIcon"/></svg>复制邀请链接</button>
+      <div><span class="direct-tag">房主直连</span><b id="roomNumber" dir="ltr"></b><small id="roomNetwork"></small></div>
+      <button id="roomInvite"><svg><use href="#shareIcon"/></svg><span>复制邀请链接</span></button>
     </div>
-    <input id="roomManual" aria-label="手动复制" readonly hidden>
+    <input id="roomManual" aria-label="手动复制邀请链接" readonly hidden>
+    <div id="roomPairHost" hidden>
+      <div class="room-join">
+        <input id="roomReply" aria-label="朋友返回的配对码" maxlength="8192" placeholder="粘贴朋友返回的配对码" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="roomApprove" class="ghost">确认连接</button>
+      </div>
+    </div>
     <section id="roomOptions" aria-labelledby="roomOptionTitle" hidden>
       <div class="rule-head"><h3 id="roomOptionTitle">对战规则</h3><small id="ruleOwner"></small></div>
       <div class="rule-values">
@@ -560,7 +598,7 @@ body.playing{cursor:none}
   </div>
   <div id="roomPrep" role="status">正在加载地图…</div>
   <div id="roomStatus" role="status" aria-live="polite"></div>
-  <p id="roomNote">房主退出将解散房间。联机会尝试浏览器直连，请只把房间码发给朋友。</p>
+  <p id="roomNote">连接仅在玩家之间建立，房主离开即解散。</p>
   <div class="room-actions" id="roomActions" hidden>
     <button class="ghost" id="roomLeave">离开房间</button>
     <button class="primary" id="roomStart" disabled><strong>开始对战</strong><svg><use href="#next"/></svg></button>
@@ -6296,11 +6334,11 @@ function createHUD(canvas,L){
  }
  function connection(v){
    const net=v.network;if(!net||!net.total)return;
-   const lost=net.mode==='retry'||performance.now()*.001-v.received>.85;
+   const lost=performance.now()*.001-v.received>.85;
    const ms=net.ms,poor=lost||ms>=190,mid=ms>=95;
    const color=poor?'#ff8662':mid?'#ffd47c':'#7ee5ce';
    const yy=147,x=W-215;
-   const label=lost?'等待同步':net.mode==='mixed'?'混合':net.mode==='relay'?'中继':'直连';
+   const label=lost?'等待同步':'直连';
    const showMax=v.id===v.host&&net.total>1;
    g.save();g.shadowBlur=0;rect(x,yy,186,26,'#06121cd9');
    for(let j=0;j<3;j++){
@@ -6310,7 +6348,7 @@ function createHUD(canvas,L){
    if(!lost&&ms!=null){
      if(showMax)text('最高',x+87,yy+13,12,soft);
      text(Math.max(1,ms)+' ms',x+174,yy+12,16,color,'right',true);
-   }else if(!lost)text(net.legacy?'兼容模式':'测速中',x+174,yy+13,12,soft,'right');
+   }else if(!lost)text('测速中',x+174,yy+13,12,soft,'right');
    g.restore();
  }
  function matchHUD(v,mw){
@@ -13640,27 +13678,36 @@ function createExpansionScene(T,renderer,plan){
 </script>
 <script>
 'use strict';
-function createRoomUI({create,join,team,start,leave,configure}){
+function createRoomUI({create,join,team,start,leave,configure,invite,confirm}){
  const $=id=>document.getElementById(id);
  const panel=$('roomPanel'),name=$('roomName'),code=$('roomCode'),status=$('roomStatus');
  const manual=$('roomManual'),startButton=$('roomStart');
+ const reply=$('roomReply'),replyButton=$('roomApprove'),inviteButton=$('roomInvite');
+ const note=$('roomNote'),answerField=$('roomAnswer'),pairing=$('roomPairing');
+ const privacy='只查询公网地址，对局数据直连房主。邀请和配对码含网络地址，请私发给朋友。';
+ const meters=new Map();
+ let makingInvite=false;
  let state=null,message='',copyTimer,revision=0;
  function randomName(){
    const tags=['猎户','流星','星环','云雀','天鹰','星尘','极光','彗星','远航','天琴'];
    return tags[Math.floor(Math.random()*tags.length)]+Math.floor(100+Math.random()*900);
  }
- function roomCode(text){
-   let value=text.trim();
-   if(value.includes('#'))value=new URLSearchParams(value.slice(value.indexOf('#')+1).toLowerCase()).get('room')||'';
-   return /^[a-z2-9]{12}$/i.test(value)?value.toUpperCase():'';
+ function readTicket(text){
+   try{return directRoom.parse(text)}catch{return null}
  }
+ function notice(text){if(panel.dataset.phase==='waiting')message=text;say(text,'error')}
  function say(text,kind=''){
-   clearTimeout(copyTimer);
+   clearTimeout(copyTimer);copyTimer=0;
    status.dataset.kind=kind;status.textContent=text;
  }
  function phase(next,title){
    const form=next==='form',waiting=next==='waiting',running=next==='running';
    panel.dataset.phase=next;
+   pairing.hidden=true;answerField.value='';
+   const host=next==='lobby'&&state?.id===state?.host;
+   inviteButton.hidden=!host;
+   $('roomPairHost').hidden=!host;
+   note.textContent=form?privacy:host?'房主离开即解散。每个邀请限一人，3 分钟内有效，请私发给朋友。':'你已直连房主。房主离开后，房间将自动解散。';
    $('roomTitle').textContent=title;
    $('roomRules').hidden=!form;
    $('roomOptions').hidden=next!=='lobby';
@@ -13683,10 +13730,13 @@ function createRoomUI({create,join,team,start,leave,configure}){
  }
  function form(errorText=''){
    revision++;state=null;manual.hidden=true;
-   phase('form','玩家对战');
+   const received=!!readTicket(code.value);
+   phase('form',received?'加入直连房间':'玩家对战');
+   $('receivedTicket').hidden=!received;
+   code.hidden=$('roomCreate').hidden=$('roomForm').querySelector('.room-divider').hidden=received;
    $('roomForm').classList.toggle('has-code',!!code.value.trim());
    name.removeAttribute('aria-invalid');code.removeAttribute('aria-invalid');
-   say(errorText|| (roomCode(code.value)?'已填入房间码，确认昵称后加入房间。':'创建房间后，可复制邀请链接发给朋友。'),errorText?'error':'');
+   say(errorText||(received?'点击加入房间，再把生成的配对码发回给房主。':'异地联机时，房主为每位朋友复制一条邀请，朋友回传配对码。'),errorText?'error':'');
    display(name);
  }
  function open(){
@@ -13699,9 +13749,11 @@ function createRoomUI({create,join,team,start,leave,configure}){
  }
  function clear(){
    hide();state=null;message='';
-   code.value=manual.value='';$('roomNumber').textContent='';
+   code.value=manual.value=reply.value=answerField.value='';
+   makingInvite=false;meters.clear();$('roomNetwork').textContent='';
+   inviteButton.disabled=false;replyButton.disabled=false;$('roomNumber').textContent='';
    for(const i of [0,1])$('roomRoster'+i).replaceChildren();
-   if(/^#room=/i.test(location.hash)){
+   if(/^#(?:room|direct)=/i.test(location.hash)){
      try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
    }
  }
@@ -13716,7 +13768,26 @@ function createRoomUI({create,join,team,start,leave,configure}){
    say(text||'正在连接房间…');
    display($('roomTitle'));
  }
- function error(text,number){if(number)code.value=number;form(text||'连接失败，请重试。')}
+ function error(text){form(text||'连接失败，请用新邀请重试。')}
+ function networkTip(local,other){
+   if(local==='local')return '未查到本机公网地址，异地连接可能失败。可换网络后重新配对。';
+   if(other==='local')return '房主没有查到公网地址，异地连接可能失败。';
+   if(local==='variable'&&other==='variable')return '双方公网端口都在变化。若连接失败，请一方换网络重试。';
+   return '已查到公网地址，等待房主确认。';
+ }
+ function answer(result,other){
+   if(panel.dataset.phase!=='waiting'||!panel.open)return;
+   pairing.hidden=false;answerField.value=result.text;
+   $('roomTitle').textContent='直连配对';
+   note.hidden=false;note.textContent=privacy;
+   message=networkTip(result.network,other);
+   say(message,result.network==='local'||other==='local'?'error':'');
+   display($('roomCopyAnswer'));
+ }
+ function quality(key,ms){
+   const item=meters.get(key);if(!item||!panel.open)return;
+   item.dataset.slow=ms>=190?'yes':'no';item.textContent=ms+' ms';
+ }
  function roster(players,index){
    const list=$('roomRoster'+index),button=$('roomTeam'+index);
    const mine=players.some(p=>p.id===state.id);
@@ -13727,6 +13798,12 @@ function createRoomUI({create,join,team,start,leave,configure}){
      if(p){
        li.dataset.player=p.id;
        const nick=document.createElement('bdi');nick.textContent=p.name;nick.title=p.name;li.append(nick);
+       if(p.id!==state.id&&(state.id===state.host||p.id===state.host)){
+         const meter=document.createElement('span');meter.className='room-rtt';
+         meter.textContent=meters.get(p.id)?.textContent||'测速中';
+         meter.title='与'+(p.id===state.host?'房主':p.name)+'的往返延迟';
+         meters.set(p.id,meter);li.append(meter);
+       }
        if(p.id===state.host||p.id===state.id){
          const tag=document.createElement('small');
          tag.textContent=p.id===state.host?(p.id===state.id?'房主 · 我':'房主'):'我';
@@ -13800,16 +13877,21 @@ function createRoomUI({create,join,team,start,leave,configure}){
    if(changed){revision++;clearTimeout(copyTimer);copyTimer=0;manual.hidden=true}
    state=next;
    phase(running?'running':'lobby',running?'对战进行中':'对战房间');
-   $('roomNumber').textContent=state.code;
+   $('roomNumber').textContent=state.players.length+' / 8';
+   if(changed){makingInvite=false;reply.value='';replyButton.disabled=false}
+   inviteButton.disabled=makingInvite||state.players.length>=8;
+   if(!running&&state.players.length>=8)$('roomPairHost').hidden=true;
+   if(!running&&state.id===state.host)inviteButton.querySelector('span').textContent=state.players.length>=8?'房间已满':'复制新邀请链接';
    if(running){
      message='对局仍在进行，可回到对局继续游戏。';
    }else{
      const teams=[0,1].map(i=>state.players.filter(p=>p.team===i));
+     for(const key of meters.keys())if(!state.players.some(p=>p.id===key))meters.delete(key);
      teams.forEach(roster);
      syncRules(fresh);
      const ready=teams.every(t=>t.length>0);
      startButton.disabled=!ready||state.host!==state.id;
-     message=!ready?'双方各有至少 1 人即可开始。':state.id===state.host?'双方已就绪，可开始对战。':'等待房主开始对战。';
+     message=!ready?(state.id===state.host&&state.players.length===1?'给每位朋友分别复制一条链接，再粘贴对方发回的配对码。':'双方各有至少 1 人即可开始。'):state.id===state.host?'双方已就绪，可开始对战。':'等待房主开始对战。';
    }
    const error=running?'':ruleError();
    if(error){startButton.disabled=true;say(error,'error');copyTimer=0}
@@ -13818,43 +13900,70 @@ function createRoomUI({create,join,team,start,leave,configure}){
  }
  function connect(isJoin){
    if($(isJoin?'roomJoin':'roomCreate').disabled)return;
-   const nick=name.value.trim().slice(0,12),number=roomCode(code.value);
+   const nick=name.value.trim().slice(0,12),number=readTicket(code.value);
    const field=!nick?name:isJoin&&!number?code:null;
    if(field){
      field.setAttribute('aria-invalid','true');
-     say(field===name?'请输入昵称。':'请输入有效的 12 位房间码或邀请链接。','error');
+     say(field===name?'请输入昵称。':'请粘贴完整的直连邀请链接，旧版房间码已停用。','error');
      field.focus();field.select();return;
    }
    name.value=nick;
    try{localStorage.setItem('orbital.nickname',nick)}catch{}
-   if(isJoin)code.value=number;
-   waiting(isJoin?'正在加入房间…':'正在创建房间…');
+   code.value='';
+   waiting(isJoin?'正在查询公网地址并生成配对码…':'正在本机创建房间…');
    try{if(isJoin)join(nick,number);else create(nick)}catch(e){error(e.message)}
  }
- async function copy(link){
-   if(!state)return;
-   const address=location.protocol==='file:'?'https://yukina-roselia.github.io/orbital-core-escape/':location.origin+location.pathname;
-   // Share this build and discard unrelated parameters from the host's address.
-   const version=$('version').textContent.match(/[0-9.]+$/)[0];
-   const rev=++revision,text=link?address+'?v='+version+'#room='+state.code:state.code;
-   manual.hidden=true;
+ async function copy(text,field,label,done){
+   const rev=revision;
    try{await navigator.clipboard.writeText(text)}
    catch{
      if(rev!==revision||!panel.open)return;
-     manual.value=text;manual.hidden=false;manual.focus();manual.select();
-     let done=false;
-     try{done=document.execCommand('copy')}catch{}
-     if(!done){say('已选中内容，请手动复制。');return}
-     manual.hidden=true;$(link?'roomInvite':'roomCopyCode').focus();
+     field.value=text;field.hidden=false;field.focus();field.select();
+     say('已选中'+label+'，请按 Ctrl+C 复制。');return;
    }
    if(rev!==revision||!panel.open)return;
-   say(link?'邀请链接已复制。':'房间码已复制。','ready');
-   copyTimer=setTimeout(()=>{copyTimer=0;say(message,'ready')},2200);
+   say(done,'ready');
+   copyTimer=setTimeout(()=>say(message,'ready'),3500);
+ }
+ async function issue(){
+   if(!editable()||inviteButton.disabled)return;
+   const rev=revision;
+   manual.hidden=true;makingInvite=inviteButton.disabled=true;
+   say('正在查询公网地址并生成邀请…');
+   try{
+     const result=await invite();
+     if(rev!==revision||!editable())return;
+     const address=location.protocol==='file:'?'https://yukina-roselia.github.io/orbital-core-escape/':location.origin+location.pathname;
+     const version=$('version').textContent.match(/[0-9.]+$/)[0];
+     const link=address+'?v='+version+'#direct='+result.text;
+     const check=$('roomNetwork');
+     check.dataset.network=result.network;
+     check.textContent={variable:'公网端口有变化',mapped:'已获取公网地址',local:'未查到公网地址'}[result.network];
+     check.title=result.network==='variable'?'如果朋友连不上，请让公网端口稳定的朋友开房。':'只通过 STUN 查询公网地址';
+     const info=result.replaced?'最早一条未用邀请已失效。':result.network==='local'?networkTip(result.network):'仅发给一人，邀请下一人请再复制一次。';
+     await copy(link,manual,'邀请链接','链接已复制。'+info);
+   }catch(e){if(rev===revision)notice(e.message)}
+   finally{if(rev===revision&&editable()){makingInvite=false;inviteButton.disabled=state.players.length>=8}}
+ }
+ async function approve(){
+   if(!editable()||replyButton.disabled)return;
+   const text=reply.value.trim(),rev=revision;
+   if(!text){notice('请先粘贴朋友发来的配对码。');reply.focus();return}
+   replyButton.disabled=true;
+   try{
+     await confirm(text);
+     if(rev!==revision||!editable())return;
+     reply.value='';say('正在和朋友建立直连…');
+   }catch(e){if(rev===revision){notice(e.message);reply.select()}}
+   finally{if(rev===revision)replyButton.disabled=false}
  }
  function invited(){
-   const number=roomCode(location.hash);
-   if(!number||state||$('home').hidden||panel.dataset.phase==='waiting'&&panel.open)return;
-   code.value=number;form();
+   if(state||$('home').hidden||panel.dataset.phase==='waiting'&&panel.open||!/^#(?:direct|room)=/i.test(location.hash))return;
+   const number=readTicket(location.hash);
+   // The fragment never goes to the web host. Remove it from the address bar too.
+   try{history.replaceState(history.state,'',location.pathname+location.search)}catch{}
+   code.value=number?.text||'';
+   form(number?'':'邀请无效或版本过旧，请房主重新复制直连链接。');
  }
  try{name.value=(localStorage.getItem('orbital.nickname')||'').trim().slice(0,12)}catch{}
  if(!name.value)name.value=randomName();
@@ -13874,8 +13983,11 @@ function createRoomUI({create,join,team,start,leave,configure}){
    }
  };
  for(const i of [0,1])$('roomTeam'+i).onclick=()=>team(i);
- $('roomInvite').onclick=()=>copy(true);
- $('roomCopyCode').onclick=()=>copy(false);
+ inviteButton.onclick=issue;
+ replyButton.onclick=approve;
+ reply.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();approve()}};
+ $('roomCopyAnswer').onclick=()=>copy(answerField.value,answerField,'配对码','配对码已复制，请发回给房主。');
+ answerField.onclick=()=>answerField.select();
  startButton.onclick=()=>{
    if(!editable()||startButton.disabled||startButton.hidden)return;
    editRules();
@@ -13891,50 +14003,96 @@ function createRoomUI({create,join,team,start,leave,configure}){
  };
  window.addEventListener('hashchange',invited);
  invited();
- return {waiting,show,error,hide,open,clear};
+ return {waiting,show,error,hide,open,clear,answer,notice,quality};
 }
 
 </script>
 <script>
 'use strict';
-// Host-and-spoke data channels. Only connecting to a room starts networking.
-// MQTT 3.1.1 over WSS handles rendezvous and a lower-rate fallback for peers
-// behind incompatible NATs. No retained messages, accounts or external JS.
+// Each invitation represents one guest. STUN only discovers mapped addresses.
+// Signaling travels in the invitation fragment and the guest's reply. No
+// match data or signaling passes through a directory or forwarding service.
 function roomToken(){
  const letters='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
- return Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>letters[v&31]).join('');
+ return Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>letters[v&31]).join('');
 }
-function createRoomNet(code,id,{ready,receive,problem,preview}){
- const host=id==='host',peers=new Map(),te=new TextEncoder(),td=new TextDecoder();
- const enc=s=>te.encode(s),field=v=>[v.length>>8,v.length&255,...v];
- const valid=v=>typeof v==='string'&&/^[A-Z2-9]{12}$/.test(v);
- let socket,key,topic,online=false,closed=false,opened=false,attempt=0,lastAck=0;
- let keepalive,timeout,retry,serial=Promise.resolve(),buffer=new Uint8Array();
- // All movement packets contain a complete pose. Loss of an earlier packet
- // never prevents decoding a newer one. Old builds still get JSON objects.
- const links=new Map();
- const now=()=>performance.now();
- function register(other,v2,fast=true,rtc=true){
-   let link=links.get(other);
-   if(!link){
-     link={v2,fast,rtc,attempts:0,retryAt:0,probeAt:0,rtt:null,ping:0};
-     links.set(other,link);
-   }
-   return link;
+const directRoom=(()=>{
+ const token=/^[A-HJ-NP-Z2-9]{16}$/;
+ const base64=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const from64=s=>atob(s.replace(/-/g,'+').replace(/_/g,'/'));
+ const ticketError='请使用房主刚刚发来的完整直连邀请。旧版房间码已停用。';
+ function parse(text,reply=false){
+   let s=String(text||'').trim();
+   if(s.includes('#'))s=s.slice(s.indexOf('#')+1).replace(/^direct=/,'');
+   s=s.replace(/\s+/g,'');
+   const [type,code,key,payload,tail]=s.split('.');
+   if(tail===undefined&&type===(reply?'R17':'D17')&&token.test(code)&&token.test(key)&&
+      payload?.length<=4096&&/^[A-Za-z0-9_-]+$/.test(payload))return {code,key,text:s,payload};
+   throw Error(reply?'请粘贴朋友返回的完整配对码。':ticketError);
  }
+ // Keep the invitation short enough for chat. Transfer only the fields
+ // of one data-only description, never arbitrary SDP, media or forwarding URLs.
+ function encode(desc,code,key){
+   const s=desc.sdp,field=k=>s.match(new RegExp('^a='+k+':(\\S+)','m'))?.[1];
+   const hex=s.match(/^a=fingerprint:sha-256 ([0-9A-F:]+)\r?$/im)?.[1].split(':');
+   const candidates=[];
+   for(const line of s.split(/\r?\n/)){
+     const m=/^a=candidate:\S+ 1 udp (\d+) (\S+) (\d+) typ (host|srflx)\b/i.exec(line);
+     if(m&&candidates.length<12)candidates.push([m[2],+m[3],+m[1],m[4]==='srflx'?1:0]);
+   }
+   if(!candidates.length)throw Error('未取得直连地址，请检查网络或浏览器的 WebRTC 设置。');
+   const fp=base64(String.fromCharCode(...hex.map(c=>parseInt(c,16))));
+   const data=[field('ice-ufrag'),field('ice-pwd'),fp,field('setup'),field('mid'),+field('sctp-port'),candidates];
+   const text=[desc.type==='offer'?'D17':'R17',code,key,base64(JSON.stringify(data))].join('.');
+   return {text,network:network(candidates)};
+ }
+ // Report observed mappings without exposing an address on the screen.
+ function network(candidates){
+   const external=candidates.filter(c=>c[3]);
+   const changing=external.some(c=>external.some(q=>q[0]===c[0]&&q[1]!==c[1]));
+   return changing?'variable':external.length?'mapped':'local';
+ }
+ function decode(ticket,reply){
+   try{
+     const [user,pwd,fp,role,mid,port,addresses]=JSON.parse(from64(ticket.payload));
+     const ice=s=>typeof s==='string'&&/^[a-zA-Z0-9+/]{4,256}$/.test(s);
+     const validPort=n=>Number.isInteger(n)&&n>=1&&n<=65535;
+     if(!ice(user)||!ice(pwd)||pwd.length<22||!validPort(port)||typeof mid!=='string'||!/^[a-zA-Z0-9_-]{1,24}$/.test(mid)||
+        (reply?!['active','passive'].includes(role):role!=='actpass')||typeof fp!=='string'||from64(fp).length!==32||
+        !Array.isArray(addresses)||!addresses.length||addresses.length>12)throw Error();
+     const lines=['v=0','o=- 1 2 IN IP4 127.0.0.1','s=-','t=0 0','a=group:BUNDLE '+mid,
+       'm=application 9 UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 0.0.0.0'];
+     for(const [i,[address,p,priority,external]] of addresses.entries()){
+       if(typeof address!=='string'||!/^([a-zA-Z0-9-]{1,63}\.local|[0-9a-fA-F:.]{2,45})$/.test(address)||
+          ![0,1].includes(external)||!validPort(p)||!Number.isInteger(priority)||priority<1||priority>4294967295)throw Error();
+       lines.push('a=candidate:'+(i+1)+' 1 udp '+priority+' '+address+' '+p+' typ '+(external?'srflx':'host'));
+     }
+     const hash=Array.from(from64(fp),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(':').toUpperCase();
+     lines.push('a=ice-ufrag:'+user,'a=ice-pwd:'+pwd,'a=fingerprint:sha-256 '+hash,'a=setup:'+role,
+       'a=mid:'+mid,'a=sctp-port:'+port,'a=max-message-size:16384','a=ice-options:trickle','');
+     return {network:network(addresses),type:reply?'answer':'offer',sdp:lines.join('\r\n')};
+   }catch{throw Error('配对信息损坏，请完整复制后重试。')}
+ }
+ return {parse,encode,decode};
+})();
+
+function createRoomNet(code,id,{ready,receive,problem,answer,notice,disconnected,invitation,quality}){
+ const host=id==='host',peers=new Map(),now=()=>performance.now();
+ const notReachable='异地直连未成功。请一方换个网络或让其他朋友开房，再发送新邀请。';
+ let closed=false;
  function compact(d){
    if(d.kind==='pose'&&!d.dir&&d.transient)
      return ['p',d.round,d.seq,d.life,d.pos,d.slot,d.lean,d.pull,d.at,d.after||0];
    if(d.kind!=='state'||d.phase!=='play')return d;
    return ['s',d.seq,d.round,d.goal,d.duration,d.maxHp,d.scores,d.remaining,
      d.players.map(b=>[b.id,b.name,b.team,b.hp,b.kills,b.deaths,b.life,b.pos,b.slot,b.lean,b.pull,
-       Math.ceil(b.spawnIn*1000),Math.ceil(b.shield*1000),b.used,b.scanLeft,b.at,b.ack]),d.fan?1:0,
+       Math.ceil(b.spawnIn*1000),Math.ceil(b.shield*1000),b.used,b.scanLeft,b.at,b.ack]),
      d.fx?.map(e=>[e.seq,e.slot,e.source,e.target,(e.head?1:0)|(e.kill?2:0),e.origin.map(v=>+v.toFixed(3)),
        e.dir.map(v=>+v.toFixed(4)),+e.dist.toFixed(3)])];
  }
  function unpack(d){
    if(!Array.isArray(d))return d;
-   if(d[0]==='p'&&d.length===10){
+   if(host&&d[0]==='p'&&d.length===10){
      const [,round,seq,life,pos,slot,lean,pull,at,after]=d;
      return {kind:'pose',round,seq,life,pos,slot,lean,pull,at,after,transient:true};
    }
@@ -13942,381 +14100,192 @@ function createRoomNet(code,id,{ready,receive,problem,preview}){
    const [,seq,round,goal,duration,maxHp,scores,remaining,rows]=d;
    const players=rows.map(([id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawn,guard,used,scanLeft,at,ack])=>
       ({id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawnIn:spawn/1000,shield:guard/1000,used,scanLeft,at,ack}));
-   const fx=Array.isArray(d[10])&&d[10].length<=6?d[10].map(([seq,slot,source,target,flags,origin,dir,dist])=>
+   const fx=Array.isArray(d[9])&&d[9].length<=6?d[9].map(([seq,slot,source,target,flags,origin,dir,dist])=>
      ({kind:'effect',round,seq,slot,source,target,head:!!(flags&1),kill:!!(flags&2),origin,dir,dist})):undefined;
-   return {kind:'state',v:2,fan:d[9]===1,phase:'play',seq,round,goal,duration,maxHp,scores,remaining,winner:null,reason:'',players,fx};
+   return {kind:'state',phase:'play',seq,round,goal,duration,maxHp,scores,remaining,winner:null,reason:'',players,fx};
  }
- let watchTimer,sendPrefix,movePrefix,subscribed=false,fan=false,fanSeq=-1;
- function packet(header,body){
-   const prefix=[header];
-   for(let n=body.length;;){
-     const digit=n%128;n=Math.floor(n/128);prefix.push(digit+(n?128:0));if(!n)break;
-   }
-   if(socket?.readyState===1){
-     const frame=new Uint8Array(prefix.length+body.length);
-     frame.set(prefix);frame.set(body,prefix.length);socket.send(frame);
-   }
+ function active(peer){return !closed&&peers.get(peer.key)===peer}
+ function make(key){
+   const peer={key,rtt:null,ping:0,probeAt:0,heard:now(),anchor:0,rx:0,tx:0,checked:0,remoteRx:0,orderedUntil:0,
+     open:false,expiry:now()+180000};
+   peers.set(key,peer);return peer;
  }
- // A busy relay only needs the most recent movement. Encryption, control
- // events and the final leave still finish in send order.
- const pending=new Map();
- function relay(to,data,transient=!!data.transient){
-   if(!online||socket.bufferedAmount>(transient?2304:65536))return;
-   if(transient)pending.set(to,data);
-   else if(data.kind==='pose'||data.kind==='state'||data[0]==='s')pending.delete(to);
-   const ws=socket;
-   serial=serial.then(async()=>{
-     if(!online||socket!==ws)return;
-     if(transient){
-       if(pending.get(to)!==data||closed)return;
-       pending.delete(to);
-       if(ws.bufferedAmount>2304)return;
-     }
-     const bytes=enc(JSON.stringify([id,to,data]));
-     if(bytes.length>16384)return;
-     const iv=crypto.getRandomValues(new Uint8Array(12));
-     const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes));
-     if(!online||socket!==ws)return;
-     // A single encrypted movement packet can reach the host and, on
-     // slow relays, the other viewers. Never fan out controls, signals,
-     // or anything affecting the score. The normal route is the fallback.
-     const prefix=!host&&fan&&transient&&data[0]==='p'?movePrefix:sendPrefix;
-     const out=new Uint8Array(prefix.length+iv.length+cipher.length);
-     out.set(prefix);out.set(iv,prefix.length);out.set(cipher,prefix.length+iv.length);
-     packet(48,out);
-   }).catch(()=>{});
+ function drop(key){
+   const peer=peers.get(key);if(!peer)return;
+   peers.delete(key);
+   peer.endGather?.();peer.ch?.close();peer.motion?.close();peer.pc?.close();
  }
- // Async decryption is serialized so a team choice can't overtake a join.
- let incoming=Promise.resolve();
- function mqtt(header,body){
-   if(header===32&&body[1]===0)packet(130,[0,1,...field(enc(topic+(host?'/in':'/out'))),0,...field(enc(topic+'/move')),0]);
-   if(header===144&&body[2]===0){
-     subscribed=body[3]===0;
-     online=true;attempt=0;lastAck=Date.now();clearTimeout(timeout);
-     keepalive=setInterval(()=>{
-       if(Date.now()-lastAck>35000){socket.close();return}
-       packet(192,[]);
-     },12000);
-     if(!opened){opened=true;watchTimer=setInterval(watch,250);ready()}
-   }
-   if(header===208)lastAck=Date.now();
-   if((header&255)!==48||!online||body.length>17000)return;
-   const offset=2+body[0]*256+body[1];
-   if(offset+28>=body.length)return;
-   incoming=incoming.then(async()=>{
-     const payload=await crypto.subtle.decrypt({name:'AES-GCM',iv:body.subarray(offset,offset+12)},key,body.subarray(offset+12));
-     const [from,to,data]=JSON.parse(td.decode(payload));
-     if(closed||!data||from===id)return;
-     if(!host&&to==='host'&&fan&&subscribed&&valid(from)&&data[0]==='p'&&!direct('host')){
-       const m=unpack(data);
-       if(m)preview?.(from,m);
-       return;
-     }
-     if(!(to===id||(!host&&to==='*'))||!(host?valid(from):from==='host'))return;
-     route(from,unpack(data));
-   }).catch(()=>{});
+ function lost(peer,reason){
+   if(!active(peer))return;
+   drop(peer.key);
+   if(!peer.open&&!reason&&peer.localNet==='variable'&&peer.remoteNet==='variable')
+     reason='双方的公网端口都在变化，未能直连。请一方换网络或让另一位朋友开房。';
+   if(!host)problem(reason||(peer.open?'与房主的直连已断开，请重新加入。':notReachable));
+   else if(peer.open)disconnected(peer.key);
+   else if(peer.confirming)notice(reason||notReachable);
  }
- function parse(chunk){
-   if(chunk.byteLength>131072)return;
-   if(!buffer.length)buffer=new Uint8Array(chunk);
-   else{
-     const next=new Uint8Array(buffer.length+chunk.byteLength);
-     next.set(buffer);next.set(new Uint8Array(chunk),buffer.length);buffer=next;
-   }
-   while(buffer.length>=2){
-     let pos=1,n=0,m=1,b;
-     do{
-       if(pos>=buffer.length)return;
-       b=buffer[pos++];n+=(b&127)*m;m*=128;
-       if(pos>5||n>65536){socket.close();return}
-     }while(b&128);
-     if(pos+n>buffer.length)return;
-     const header=buffer[0],body=buffer.subarray(pos,pos+n);
-     buffer=buffer.subarray(pos+n);mqtt(header,body);
-   }
+ function transmit(peer,body,transient){
+   if(!peer?.open||closed)return;
+   try{
+     const t=now(),fast=transient&&peer.motion?.readyState==='open'&&t>=peer.orderedUntil&&t-peer.anchor<155;
+     const ch=fast?peer.motion:peer.ch;
+     if(transient&&ch.bufferedAmount>2304)return;
+     if(ch.readyState!=='open'||ch.bufferedAmount>65536){queueMicrotask(()=>lost(peer));return}
+     ch.send(body);
+     if(fast)peer.tx++;
+     else if(transient)peer.anchor=t;
+   }catch{queueMicrotask(()=>lost(peer))}
  }
- function connect(){
-   if(closed)return;
-   buffer=new Uint8Array();
-   const ws=socket=new WebSocket('wss://broker.emqx.io:8084/mqtt','mqtt');
-   ws.binaryType='arraybuffer';
-   timeout=setTimeout(()=>ws.close(),13500);
-   ws.onopen=()=>packet(16,[0,4,77,81,84,84,4,2,0,45,...field(enc('oc8'+roomToken()))]);
-   ws.onmessage=e=>parse(e.data);
-   ws.onerror=()=>ws.close();
-   ws.onclose=()=>{
-     clearInterval(keepalive);clearTimeout(timeout);online=false;
-     if(closed)return;
-     if(++attempt>=2&&!opened){problem('房间服务连接失败，请检查网络后重试');return}
-     if(opened&&attempt>=3&&![...peers.keys()].some(direct)){problem('房间服务已断开，请重新创建或加入');return}
-     retry=setTimeout(connect,Math.min(8000,attempt*1250));
-   };
+ function send(to,data){
+   transmit(peers.get(to),JSON.stringify(compact(data)),data.transient);
  }
- function direct(other){
-   const peer=peers.get(other);
-   return peer?.ch?.readyState==='open'&&peer.pc.connectionState!=='disconnected'&&peer.pc.connectionState!=='failed';
+ function broadcast(ids,data){
+   const body=JSON.stringify(compact(data));
+   for(const other of ids)if(other!==id)transmit(peers.get(other),body,data.transient);
  }
- function dispose(other){
-   const peer=peers.get(other);if(!peer)return;
-   peers.delete(other);clearTimeout(peer.timer);clearTimeout(peer.flush);
-   peer.motion?.close();peer.ch?.close();peer.pc.close();
- }
- function drop(other){
-   links.delete(other);pending.delete(other);dispose(other);
- }
- function reset(other,peer,signal=true){
-   if(closed||peers.get(other)!==peer)return;
-   const link=links.get(other);
-   if(link?.v2&&signal)relay(other,{kind:'rtc',token:peer.token,reset:true});
-   dispose(other);
-   if(!link)return;
-   link.rtt=null;link.probeAt=link.ping=0;
-   link.retryAt=now()+Math.min(45000,1300*2**Math.min(6,link.attempts++));
- }
- function route(other,data,peer){
+ function route(peer,body){
+   if(!active(peer)||!peer.open||typeof body!=='string'||body.length>16384)return;
+   let data;try{data=unpack(JSON.parse(body))}catch{return}
    if(!data||typeof data!=='object')return;
-   if(!peer&&data.kind==='rtc'){negotiate(other,data);return}
-   const link=!host&&data.kind==='state'?register(other,data.v===2):links.get(other);
-   if(!host&&data.kind==='state'&&Number.isSafeInteger(data.seq)&&data.seq>fanSeq){
-     fan=data.fan===true;fanSeq=data.seq;
-   }
-   if(peer)peer.heard=now();
-   if(data.kind==='echo'||data.kind==='ack'){
-     if(!link?.v2||!Number.isFinite(data.t))return;
-     if(data.kind==='echo'){
-       const ack={kind:'ack',t:data.t};
-       if(peer)ack.motion=peer.rx;
-       if(peer)send(other,ack);else relay(other,ack);
-     }else if(data.t===link.ping&&!!peer===link.viaRtc){
-       const t=now()-link.ping;
-       if(t>=0&&t<8000)link.rtt=link.rtt===null?t:link.rtt*.56+t*.44;
-       if(peer&&Number.isSafeInteger(data.motion)){
-         // If only the unordered lane stalls, keep the room on WebRTC.
-         // Use ordered updates briefly, then probe the fast lane again.
-         if(data.motion===peer.remoteRx&&peer.tx-peer.checked>=5)peer.orderedUntil=now()+2800;
-         peer.remoteRx=data.motion;peer.checked=peer.tx;
-       }
-       link.ping=0;
-     }
-     return;
-   }
-   receive(other,data);
+   peer.heard=now();
+   if(data.kind==='echo'){
+     if(Number.isFinite(data.t))send(peer.key,{kind:'ack',t:data.t,motion:peer.rx});
+   }else if(data.kind==='ack'){
+     if(!peer.ping||data.t!==peer.ping)return;
+     const t=now()-peer.ping;
+     if(t>=0&&t<8000)peer.rtt=peer.rtt===null?t:peer.rtt*.56+t*.44;
+     if(data.motion===peer.remoteRx&&peer.tx-peer.checked>=5)peer.orderedUntil=now()+2800;
+     peer.remoteRx=data.motion;peer.checked=peer.tx;peer.ping=0;
+     if(peer.rtt!==null)quality?.(peer.key,Math.max(1,Math.round(peer.rtt)));
+   }else receive(peer.key,data);
  }
- function attach(other,peer,ch){
-   if(closed||peers.get(other)!==peer){ch.close();return}
+ function attach(peer,ch){
+   if(!active(peer)||!['play','motion'].includes(ch.label)){ch.close();return}
    if(ch.label==='motion')peer.motion=ch;
-   else peer.ch=ch;
-   if(ch===peer.ch){
+   else{
+     peer.ch=ch;
      ch.onopen=()=>{
-       if(peers.get(other)!==peer||peer.opened)return;
-       peer.heard=now();peer.opened=true;
-       const link=links.get(other);
-       if(link){link.attempts=0;link.probeAt=link.ping=0;link.rtt=null}
+       if(!active(peer)||peer.open)return;
+       peer.open=true;peer.heard=now();
+       if(!host)ready();
      };
-     ch.onclose=()=>reset(other,peer);
+     ch.onclose=()=>lost(peer);
      if(ch.readyState==='open')ch.onopen();
    }
    ch.onmessage=e=>{
-     if(closed||peers.get(other)!==peer||typeof e.data!=='string'||e.data.length>16384)return;
-     let data;try{data=unpack(JSON.parse(e.data))}catch{return}
      if(ch===peer.motion)peer.rx++;
-     route(other,data,peer);
+     route(peer,e.data);
    };
  }
- // Signal early. Some connections can already use a local candidate while
- // the public STUN lookup is still waiting. Buffer candidates until the
- // matching offer/answer is installed. Tokens isolate attempts.
- function addCandidates(peer,items){
-   for(const c of items)if(c&&typeof c.candidate==='string'&&c.candidate.length<2048){
-     if(peer.known.has(c.candidate)||peer.known.size>=40)continue;
-     peer.known.add(c.candidate);
-     if(peer.pc.remoteDescription)peer.pc.addIceCandidate(c).catch(()=>{});
-     else if(peer.waiting.length<40)peer.waiting.push(c);
-   }
- }
- function flushCandidates(peer){
-   for(const c of peer.waiting.splice(0))peer.pc.addIceCandidate(c).catch(()=>{});
- }
- // A dropped offer, answer or trickle packet can leave a usable direct
- // route idle. Retry the same negotiation with gathered candidates,
- // without tearing down the connection or suspending the relay.
- function repeatDescription(other,peer){
-   if(!peer.description||closed||peers.get(other)!==peer||peer.repeats>=2)return;
-   peer.resend=now()+2100;peer.repeats++;
-   relay(other,{...peer.description,ice:peer.gathered.slice()});
- }
- async function negotiate(other,msg){
-   if(closed||!window.RTCPeerConnection)return;
-   let peer=peers.get(other),link=links.get(other);
-   if(msg&&peer&&peer.token===msg.token){
-     if(msg.reset){reset(other,peer,false);return}
-     if(Array.isArray(msg.ice)&&link?.v2&&msg.ice.length<=40)addCandidates(peer,msg.ice);
-     if(!host&&link?.v2&&typeof msg.offer==='string'&&peer.sent&&!peer.opened&&
-        (!peer.repeats||now()>=peer.resend))repeatDescription(other,peer);
-     if(host&&!peer.answering&&typeof msg.answer==='string'&&peer.pc.signalingState==='have-local-offer'){
-       try{
-         peer.answering=true;
-         await peer.pc.setRemoteDescription({type:'answer',sdp:msg.answer});
-         flushCandidates(peer);
-       }catch{reset(other,peer)}
+ function connection(key){
+   const pc=new RTCPeerConnection({iceServers:[
+     {urls:'stun:stun.cloudflare.com:3478'},
+     {urls:'stun:global.stun.twilio.com:3478'}
+   ]});
+   const peer=make(key);peer.pc=pc;
+   pc.onconnectionstatechange=()=>{
+     if(!active(peer))return;
+     if(pc.connectionState==='closed'){lost(peer);return}
+     if(pc.connectionState!=='failed')return;
+     // A browser can exhaust its initial ICE checks while the friend is
+     // copying the answer. Keep the guest's endpoint for the host's first
+     // incoming check; close it normally on cancellation or ticket timeout.
+     if(!host&&!peer.open){
+       if(!peer.warned){
+         peer.warned=true;
+         notice('仍在等待房主。如果房主已确认却连不上，请换网络后用新邀请重试。');
+       }
+       return;
      }
-     return;
-   }
+     lost(peer);
+   };
    if(host){
-     if(msg||peer||!link?.rtc)return;
-   }else{
-     if(!msg||!valid(msg.token)||typeof msg.offer!=='string')return;
-     link=register(other,msg.v===2);
-     if(!link.v2&&direct(other))return;
-     dispose(other);
+     attach(peer,pc.createDataChannel('play'));
+     attach(peer,pc.createDataChannel('motion',{ordered:false,maxRetransmits:0}));
+   }else pc.ondatachannel=e=>attach(peer,e.channel);
+   return peer;
+ }
+ async function gather(peer){
+   const pc=peer.pc;
+   await pc.setLocalDescription(await (host?pc.createOffer():pc.createAnswer()));
+   if(active(peer)&&pc.iceGatheringState!=='complete'){
+     await new Promise(resolve=>{
+       const stop=peer.endGather=()=>{
+         clearTimeout(timer);pc.onicegatheringstatechange=null;peer.endGather=null;resolve();
+       };
+       const timer=setTimeout(stop,3000);
+       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')stop()};
+     });
    }
+   if(!active(peer))throw Error('邀请已失效，请重新生成。');
+   return pc.localDescription;
+ }
+ async function invite(){
+   if(closed||!host)throw Error('只有房主可以邀请好友。');
+   let replaced=false;
+   if(peers.size>=7){
+     const stale=Array.from(peers.values()).find(p=>!p.open&&!p.confirming);
+     if(stale){drop(stale.key);replaced=true}else throw Error('没有空位，请等待配对完成。');
+   }
+   const key=roomToken(),peer=connection(key);
    try{
-     const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]});
-     peer={pc,token:host?roomToken():msg.token,waiting:[],local:[],started:now(),heard:now(),
-       rx:0,tx:0,remoteRx:0,checked:0,orderedUntil:0,anchor:0,
-       gathered:[],known:new Set(),resend:0,repeats:0};
-     peers.set(other,peer);
-     pc.onconnectionstatechange=()=>{
-       if(pc.connectionState==='failed'||pc.connectionState==='closed')reset(other,peer);
-     };
-     const flush=()=>{
-       peer.flush=0;
-       if(!closed&&peers.get(other)===peer&&peer.sent&&peer.local.length)
-         relay(other,{kind:'rtc',token:peer.token,ice:peer.local.splice(0)});
-     };
-     if(link.v2)pc.onicecandidate=e=>{
-       if(!e.candidate||closed||peers.get(other)!==peer)return;
-       const c=e.candidate.toJSON();
-       peer.local.push(c);
-       if(peer.gathered.length<12)peer.gathered.push(c);
-       if(peer.sent&&!peer.flush)peer.flush=setTimeout(flush,12);
-     };
-     if(host){
-       attach(other,peer,pc.createDataChannel('play'));
-       if(link.fast)attach(other,peer,pc.createDataChannel('motion',{ordered:false,maxRetransmits:0}));
-     }else{
-       pc.ondatachannel=e=>attach(other,peer,e.channel);
-       await pc.setRemoteDescription({type:'offer',sdp:msg.offer});
-       if(link.v2&&Array.isArray(msg.ice)&&msg.ice.length<=40)addCandidates(peer,msg.ice);
-       flushCandidates(peer);
-     }
-     await pc.setLocalDescription(await (host?pc.createOffer():pc.createAnswer()));
-     if(!link.v2&&pc.iceGatheringState!=='complete'){
-       await new Promise(resolve=>{
-         pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()};
-         peer.timer=setTimeout(resolve,2200);
-       });
-       clearTimeout(peer.timer);
-     }
-     if(closed||peers.get(other)!==peer)return;
-     peer.description={kind:'rtc',v:2,token:peer.token,[host?'offer':'answer']:pc.localDescription.sdp};
-     relay(other,peer.description);
-     peer.sent=true;peer.resend=now()+(host?1150:850);flush();
-   }catch{
-     if(peer)reset(other,peer);
-     else link.retryAt=now()+30000;
+     const result=directRoom.encode(await gather(peer),code,key);
+     peer.localNet=result.network;peer.expiry=now()+180000;return {...result,replaced};
+   }
+   catch(e){drop(key);throw e}
+ }
+ async function confirm(text){
+   const reply=directRoom.parse(text,true),peer=peers.get(reply.key);
+   if(!host||!peer||reply.code!==code||peer.expiry<now())throw Error('配对码已过期或不属于此房间，请发送新邀请。');
+   if(peer.open||peer.confirming)throw Error('这份邀请已使用，请给下一位朋友发新链接。');
+   const desc=directRoom.decode(reply,true);
+   peer.remoteNet=desc.network;peer.confirming=true;peer.expiry=now()+18000;
+   try{await peer.pc.setRemoteDescription(desc)}
+   catch{drop(peer.key);throw Error('配对失败，请发新邀请并重新配对。')}
+ }
+ function cancelInvites(){for(const p of peers.values())if(!p.open)drop(p.key)}
+ async function startBrowser(){
+   if(typeof RTCPeerConnection!=='function')throw Error('浏览器不支持 WebRTC 直连，请更新 Chrome 或 Edge。');
+   if(host){ready();return}
+   const peer=connection('host');
+   const offer=directRoom.decode(invitation,false);peer.remoteNet=offer.network;
+   await peer.pc.setRemoteDescription(offer);
+   const desc=await gather(peer);
+   if(active(peer)&&!peer.open){
+     const result=directRoom.encode(desc,code,invitation.key);
+     peer.localNet=result.network;answer(result,peer.remoteNet);
    }
  }
- function dial(other,fast,v2=false,rtc=true){
-   register(other,v2,fast,rtc);
-   if(rtc)negotiate(other,null);
- }
- // Replaceable samples may be dropped. Never queue them behind gameplay
- // events. A single serialized snapshot is shared by all compatible peers.
- function transmit(to,body,transient){
-   const peer=peers.get(to);
-   if(!direct(to))return false;
-   const t=now();
-   const fast=transient&&(host||links.get(to)?.v2)&&peer.motion?.readyState==='open'&&
-      t>=peer.orderedUntil&&t-peer.anchor<155;
-   const ch=fast?peer.motion:peer.ch;
-   if(transient&&ch.bufferedAmount>2304)return true;
-   try{
-     if(ch.bufferedAmount<12288){
-       ch.send(body);
-       if(fast)peer.tx++;
-       else if(transient)peer.anchor=t;
-       return true;
-     }
-   }catch{}
-   return false;
- }
- function send(to,data){
-   if(closed)return;
-   const value=links.get(to)?.v2?compact(data):data;
-   if(direct(to)&&transmit(to,JSON.stringify(value),data.transient))return;
-   relay(to,value,!!data.transient);
- }
- function broadcast(ids,data,allowRelay=true){
-   if(closed)return;
-   let viaBroker=false,packed,shortBody,longBody,legacy=false;
-   for(const other of ids)if(other!==id){
-     const v2=links.get(other)?.v2;
-     if(direct(other)){
-       const body=v2?(shortBody??=JSON.stringify(packed??=compact(data))):(longBody??=JSON.stringify(data));
-       if(transmit(other,body,data.transient))continue;
-     }
-     viaBroker=true;if(!v2)legacy=true;
-   }
-   if(viaBroker&&allowRelay)relay('*',legacy?data:(packed??compact(data)),!!data.transient);
-   return viaBroker;
- }
- // A DataChannel can stay "open" for several seconds on a dead path.
- // Keep the relay subscribed, let only the host redial, and back off if
- // this network cannot support direct connections.
  function watch(){
-   if(closed)return;
    const t=now();
-   for(const [other,link] of links){
-     if(!link.v2)continue;
-     const peer=peers.get(other);
-     const limit=link.rtt>225||document.hidden?3150:1800;
-     if(peer&&(peer.opened?t-peer.heard>limit:t-peer.started>8600))reset(other,peer);
-     if(!peer&&host&&link.rtc&&online&&t>=link.retryAt)negotiate(other,null);
-     if(online&&peer?.sent&&!peer.opened&&t>=peer.resend)repeatDescription(other,peer);
-     if(t>=link.probeAt){
-       link.viaRtc=direct(other);link.ping=t;
-       link.probeAt=t+(link.viaRtc?690:1850);
-       send(other,{kind:'echo',t});
+   for(const p of peers.values()){
+     if(!p.open){
+       if(t>=p.expiry)lost(p,p.confirming?null:'邀请已过期，请使用新的直连链接。');
+       continue;
+     }
+     if(t-p.heard>12000){lost(p);continue}
+     if(t>=p.probeAt&&(!p.ping||t-p.ping>2500)){
+       p.ping=t;p.probeAt=t+690;
+       send(p.key,{kind:'echo',t});
      }
    }
- }
- function canBundle(){
-   if(!links.size)return false;
-   for(const link of links.values())if(!link.v2)return false;
-   return true;
- }
- function slowRelay(){
-   for(const [other,link] of links)if(link.rtt>=280&&!direct(other))return true;
-   return false;
  }
  function status(){
-   let n=0,ms=null,legacy=0,total=links.size;
-   for(const [other,link] of links){
-     if(!link.v2)legacy++;
-     if(direct(other))n++;
-     if(link.rtt!==null)ms=Math.max(ms||0,Math.round(link.rtt));
+   let total=0,ms=null;
+   for(const p of peers.values())if(p.open){
+     total++;if(p.rtt!==null)ms=Math.max(ms||0,Math.round(p.rtt));
    }
-   return {mode:!total?'waiting':n===total?'direct':!online?'retry':n?'mixed':'relay',ms,total,direct:n,legacy};
+   return {mode:total?'direct':'waiting',ms,total,direct:total};
  }
+ const timer=setInterval(watch,200);
  function close(){
    if(closed)return;
-   closed=true;clearInterval(watchTimer);clearTimeout(retry);clearTimeout(timeout);clearInterval(keepalive);
-   for(const other of peers.keys())drop(other);
-   serial.finally(()=>{online=false;socket?.close()});
+   closed=true;clearInterval(timer);
+   for(const key of peers.keys())drop(key);
  }
- async function init(){
-   if(!crypto.subtle||!valid(code))throw Error();
-   const hash=label=>crypto.subtle.digest('SHA-256',enc('core-escape/v10/'+label+'/'+code));
-   const digest=new Uint8Array(await hash('topic'));
-   topic='core-escape/10/'+Array.from(digest.slice(0,16),v=>v.toString(16).padStart(2,'0')).join('');
-   sendPrefix=new Uint8Array(field(enc(topic+(host?'/out':'/in'))));
-   movePrefix=new Uint8Array(field(enc(topic+'/move')));
-   key=await crypto.subtle.importKey('raw',await hash('private'),'AES-GCM',false,['encrypt','decrypt']);
-   connect();
- }
- init().catch(()=>{if(!closed)problem('联机需要支持加密的浏览器，请用新版 Chrome 或 Edge 打开 HTTPS 游戏链接')});
- return {send,broadcast,direct,dial,drop,close,status,canBundle,slowRelay,canFan:()=>subscribed};
+ Promise.resolve().then(()=>{if(!closed)return startBrowser()})
+ .catch(e=>{if(!closed)problem(e instanceof DOMException?notReachable:e.message)});
+ return {invite,confirm,cancelInvites,send,broadcast,drop,close,status};
 }
 
 </script>
@@ -14362,7 +14331,8 @@ function avatarHeadLevel(height){
 // spawns, apply damage, or advance the round. Remote input is never HTML.
 function createMatch(L,name,invitation,events){
  const kit=createGameLoadout();
- const isHost=!invitation,code=invitation||roomToken(),id=isHost?'host':roomToken();
+ const isHost=!invitation,code=invitation?.code||invitation||roomToken();
+ const id=isHost?'host':invitation.key||roomToken();
  const clock=()=>performance.now()/1000,roster=new Map();
  let goal=15,duration=480,maxHp=100;
  const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
@@ -14379,13 +14349,12 @@ function createMatch(L,name,invitation,events){
  let phase='lobby',round=0,deadline=0,scores=[0,0],winner=null,reason='',closed=false;
  let started=false,joined=isHost,seen=clock(),tick=0,lastSnap=-1,out=0,life=-1;
  let effectSeq=0,lastEffect=0;
- const receipts=[],delivered=new Set(),recentInputs=[];
- let backup=null,collecting=false,flushHits=false;
+ const receipts=[],delivered=new Set();
  // Movement can overtake a reliable action on the unordered channel. Track
  // the last ordered sequence, separately from the latest movement sample.
- let after=0,dirty=false,relayPending=false,keyframeAt=0;
+ let after=0,dirty=false,keyframeAt=0;
  const history=[];
- let lastInput='',lastSlot=-1,lastLean=0,lastPull=0,lastMove=0,lastPulse=0,relayAt=0,lastLobby='',frameAt=0;
+ let lastInput='',lastSlot=-1,lastLean=0,lastPull=0,lastMove=0,lastPulse=0,lastLobby='',frameAt=0;
  const spawns=[
    [[32.86,4.23,-4.2,-.17],[35.76,5.32,-4.2,-.54],[38.63,4.48,-4.2,-.96],[41.37,4.6,-4.2,-1.12]],
    [[-42.55,-42.2,-10.6,Math.PI],[-46.47,-41.53,-10.6,-2.85],[-38.13,-42.37,-10.6,Math.PI],[-44.66,-43.53,-10.6,2.73]]
@@ -14404,40 +14373,27 @@ function createMatch(L,name,invitation,events){
    b.held=null;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
  }
  // Match test hook
- const broadcast=(m,relay=true)=>net.broadcast(roster.keys(),m,relay);
+ const broadcast=m=>net.broadcast(roster.keys(),m);
  function publish(force=false){
    if(!isHost||closed||!started)return;
-   if(collecting&&phase==='play'){flushHits||=force;return}
    const now=clock(),running=phase==='play';
-   const catchUp=relayPending&&now>=relayAt;
    // Push new poses promptly, coalescing multiple guests within a frame.
    // Idle rooms only need clock updates and a periodic reliable keyframe.
-   if(!force&&!catchUp&&now-frameAt<(running?(dirty?.020:.18):1.7))return;
+   if(!force&&now-frameAt<(running?(dirty?.020:.18):1.7))return;
    frameAt=now;dirty=false;
    const players=Array.from(roster.values(),b=>({
      id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
      spawnIn:b.hp?0:Math.max(.01,b.spawn-now),shield:Math.max(0,b.shield-now),
      used:b.used,scanLeft:running?Math.max(0,Math.round((b.scanUntil-now)*1000)/1000):0
    }));
-   const m={kind:'state',v:2,fan:roster.size>2&&!!net.canFan?.(),seq:++tick,round,phase,goal,duration,maxHp,scores:scores.slice(),winner,reason,
+   const m={kind:'state',seq:++tick,round,phase,goal,duration,maxHp,scores:scores.slice(),winner,reason,
      remaining:phase==='lobby'?duration:Math.max(0,deadline-now),players};
    const reliable=force||!running||now>=keyframeAt;
-   const relay=reliable||now>=relayAt;
-   if(relay)relayAt=now+(net.slowRelay?.() ? .066:.043);
    if(reliable)keyframeAt=now+.46;
    else m.transient=true;
-   // A hit and the resulting HP travel together. Include it in a few
-   // subsequent relay updates, never in a different round or new life.
-   if(phase==='lobby')receipts.length=0;
-   while(receipts.length&&(now-receipts[0].at>.96||!receipts[0].copies))receipts.shift();
-   if(relay&&receipts.length){
-     m.fx=receipts.map(r=>r.effect);
-     for(const r of receipts)r.copies--;
-   }
-   const needsRelay=broadcast(m,relay);
-   // A reliable direct send needs no backup copies in later motion frames.
-   if(m.fx&&!needsRelay)receipts.length=0;
-   relayPending=!relay&&!!needsRelay;
+   // Confirm the event and HP together on the reliable channel.
+   if(receipts.length)m.fx=receipts.splice(0);
+   broadcast(m);
    if(running){
      // Keep only published, immutable poses. Never restore historical
      // positions to the live simulation or accept them from a client.
@@ -14490,18 +14446,14 @@ function createMatch(L,name,invitation,events){
      if(key!==lastLobby){lastLobby=key;events.lobby(state)}
    }else if(phase==='play'){
      if(life!==me.life){lastInput=null;lastMove=-Infinity;after=0}
-     if(life!==me.life||!me.hp){recentInputs.length=0;backup=null}
-     if(!isHost&&Number.isSafeInteger(me.ack)){
-       while(recentInputs.length&&recentInputs[0][0]<=me.ack)recentInputs.shift();
-       if(backup&&me.ack>=backup.seq)backup=null;
-     }
      life=me.life;lastLobby='';state.network=net.status?.();events.frame(state,me);
    }else if(phase==='end'){
-     life=-1;backup=null;recentInputs.length=0;events.finish(state);
+     life=-1;events.finish(state);
    }
  }
  function start(){
    if(closed||!isHost||phase!=='lobby'||!count(0)||!count(1))return;
+   net.cancelInvites?.();
    receipts.length=0;phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
    for(const b of roster.values()){b.kills=b.deaths=b.slot=b.scanUntil=b.used=0;b.pos=null}
    for(const b of roster.values())respawn(b);
@@ -14621,7 +14573,7 @@ function createMatch(L,name,invitation,events){
    // grant an unbounded rate or reset that deadline.
    if(now<due&&(due-now>.15||stamp===null||b.lastAction===null||stamp-b.lastAction<75||
       b.slotTimes[slot]!==null&&stamp-b.slotTimes[slot]<item.interval*1000))return;
-   // Preserve the spacing of a running stream if a relay stalls and then
+   // Preserve the spacing of a running stream if the network stalls and then
    // delivers a batch. Recover only time already paid on the host clock;
    // a fresh burst cannot claim previous idle time or reset the rate cap.
    const gap=stamp!==null&&b.lastAction!==null?(stamp-b.lastAction)/1000:0;
@@ -14674,21 +14626,19 @@ function createMatch(L,name,invitation,events){
    const event={kind:'effect',seq:++effectSeq,round,slot,source:b.id,target:victim?.id,head,kill:victim?.hp===0,
      origin:[x,eye,z],dir:m.dir,dist};
    events.effect(event);
-   if(victim&&net.canBundle?.()){
-     receipts.push({at:now,effect:event,copies:7});
-     if(receipts.length>6)receipts.shift();
-   }else broadcast(event);
+   if(victim)receipts.push(event);
+   else broadcast(event);
    if(scores[b.team]>=goal)finish('达到目标分数');
    else if(victim)publish(true);
  }
  function input(pos,dir,slot=0,lean=0,pull=0,paused=false){
    if(closed||phase!=='play'||life<0)return;
-   const now=clock(),direct=isHost||net.direct('host');
+   const now=clock();
    // Deliver the release even when pausing stops the frame loop.
    lean=Math.round(lean*1000)/1000;
    pull=Math.round(pull*1000)/1000;
    const release=paused||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
-   if(!dir&&!release&&now-lastMove<(direct?.016:net.slowRelay?.() ? .065:.047))return;
+   if(!dir&&!release&&now-lastMove<.016)return;
    if(!dir&&!release&&lastLean===lean&&lastPull===pull&&lastInput&&
       now-lastMove<.85&&pos.every((n,i)=>n===lastInput[i]))return;
    lastInput=pos;lastMove=now;lastLean=lean;lastSlot=slot;lastPull=pull;
@@ -14697,35 +14647,7 @@ function createMatch(L,name,invitation,events){
    if(!m.transient)after=m.seq;
    else if(after)m.after=after;
    if(isHost){accept(roster.get(id),m);return}
-   if(!m.transient&&!direct&&net.canBundle?.()){
-     // MQTT delivery can skip consecutive messages. Carry only recent,
-     // still-unconfirmed controls, bounded by count, age, round and life.
-     while(recentInputs.length&&m.at-recentInputs[0][1]>590)recentInputs.shift();
-     if(recentInputs.length)m.prior=recentInputs.slice();
-     if(dir){
-       recentInputs.push([m.seq,m.at,pos,dir,slot,lean,m.view]);
-       if(recentInputs.length>4)recentInputs.shift();
-     }
-     backup=dir||m.prior?m:null;
-   }
    net.send('host',m);
- }
- function acceptGroup(b,m){
-   if(m.seq<=b.latest||m.life!==b.life||m.round!==round||!Number.isSafeInteger(m.seq)||
-      !Number.isSafeInteger(m.at)||!Array.isArray(m.prior)||m.prior.length>4)return;
-   // Run every recovered action through normal movement and cadence
-   // validation. Publish the resulting state once for this batch.
-   collecting=true;flushHits=false;
-   try{
-     for(const row of m.prior){
-       if(!Array.isArray(row)||row.length!==7)continue;
-       const [seq,at,pos,dir,slot,lean,view]=row;
-       if(seq<=b.latest||seq>=m.seq||!Number.isSafeInteger(at)||at>m.at||at<m.at-590||!dir)continue;
-       accept(b,{round,life:m.life,seq,at,pos,dir,slot,lean,view});
-     }
-     accept(b,m);
-   }finally{collecting=false}
-   if(phase==='play'&&(dirty||flushHits))publish(flushHits);
  }
  function receive(other,m){
    if(closed||!started)return;
@@ -14736,17 +14658,14 @@ function createMatch(L,name,invitation,events){
          net.send(other,{kind:'reject',full:roster.size>=8});return;
        }
        b=member(other,m.name,count(0)<=count(1)?0:1);
-       net.dial(other,m.fast===true,m.v===2,m.rtc!==false);publish(true);return;
+       publish(true);return;
      }
      if(!b)return;
      b.seen=clock();
      if(m.kind==='join')publish(true);
      if(m.kind==='leave')leavePlayer(other);
      if(m.kind==='team')change(b,m.team);
-     if(m.kind==='pose'){
-       if(m.prior)acceptGroup(b,m);
-       else accept(b,m);
-     }
+     if(m.kind==='pose')accept(b,m);
      if(m.kind==='scan')activate(b,m);
    }else{
      if(m.kind==='state')apply(m);
@@ -14755,7 +14674,6 @@ function createMatch(L,name,invitation,events){
      if(m.round!==round||phase!=='play')return;
      // A living player's camera is driven by local physics. Even an older host's
      // delayed correction must not rewrite this client's position or velocity.
-     // In a mixed room a guest may receive a relay copy after the direct event.
      if(m.kind==='effect')deliver(m);
    }
  }
@@ -14772,32 +14690,20 @@ function createMatch(L,name,invitation,events){
      if(phase==='play'&&now>=deadline)finish('时间到');
      else publish(revived);
    }else{
-     if(now-seen>16){events.error(joined?'与房主的连接已中断':'找不到房间，请检查房间码或请房主重新创建');return}
-     // The final action may have no following input to carry a copy.
-     // One retry only, canceled by a host acknowledgement or respawn.
-     if(backup&&now*1000-backup.at>=145){
-       if(phase==='play'&&now*1000-backup.at<430)net.send('host',backup);
-       backup=null;
-     }
+     if(now-seen>16){events.error('房主响应超时，请用新邀请重新加入。');return}
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,fast:true,v:2,rtc:typeof RTCPeerConnection!=='undefined'});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name});
      }
    }
  }
  const timer=setInterval(pulse,25);
  const net=createRoomNet(code,id,{
    ready(){started=true;seen=clock();lastPulse=-Infinity;if(isHost)publish(true);else pulse()},
-   receive,problem:s=>events.error(s),
-   preview(other,m){
-     if(isHost||closed||phase!=='play'||m.round!==round||!Number.isSafeInteger(m.at)||
-       !Array.isArray(m.pos)||m.pos.length!==7||!m.pos.every(Number.isFinite))return;
-     const [x,y,z,angle,low,flat,move]=m.pos;
-     if(Math.abs(angle)>1e6||Math.min(low,flat,move)<0||Math.max(low,flat,move)>1.001||
-       Math.abs(x)>110||Math.abs(z)>110||Math.abs(y)>25||!validPosition(x,y,z,low))return;
-     events.preview?.(other,m);
-   }
+   receive,invitation,problem:events.error,answer:events.answer,notice:events.notice,
+   quality(other,ms){if(!closed&&phase==='lobby')events.quality?.(other,ms)},
+   disconnected(other){if(!closed&&isHost&&roster.has(other))leavePlayer(other)}
  });
  function leave(){
    if(closed)return;closed=true;clearInterval(timer);
@@ -14807,7 +14713,7 @@ function createMatch(L,name,invitation,events){
    }
    net.close();
  }
- return {configure,start,team,input,scan,leave,returnToRoom};
+ return {configure,start,team,input,scan,leave,returnToRoom,invite:net.invite,confirm:net.confirm};
 }
 
 </script>
@@ -15238,7 +15144,8 @@ function useScan(){
  match.scan(v.used);
 }
 const roomUI=createRoomUI({
- create:n=>connectRoom(n),join:connectRoom,team:t=>match?.team(t),configure:rules=>match?.configure(rules),start:()=>match?.start(),leave:leaveRoom
+ create:n=>connectRoom(n),join:connectRoom,invite:()=>match.invite(),confirm:text=>match.confirm(text),
+ team:t=>match?.team(t),configure:rules=>match?.configure(rules),start:()=>match?.start(),leave:leaveRoom
 });
 function roomLabels(active){
  $('pause').querySelector('h2').textContent=active?'对战菜单':'行动暂停';
@@ -15276,11 +15183,11 @@ function connectRoom(name,code){
      }
      roomUI.show(state);
    },
-   frame:syncRoom,finish:roomResult,effect:roomEffect,preview:previewPeer,
+   frame:syncRoom,finish:roomResult,effect:roomEffect,answer:roomUI.answer,notice:roomUI.notice,quality:roomUI.quality,
    error(s){
      const inRound=!!a.pvp;
      leaveRoom();
-     if(inRound)message(s);else roomUI.error(s,code);
+     if(inRound)message(s);else roomUI.error(s);
    },
    wait(){message('等待房主返回房间后可再次开局')}
  });
@@ -15306,7 +15213,7 @@ function spawnPlayer(me){
  tip((me.team?'蓝队  ·  浮力一楼':'橙队  ·  黑室一楼')+'  ·  开火解除保护',2);
 }
 // Time differences are measured on one clock at a time. Packet arrival
-// intervals include relay jitter, while successive sender timestamps tell
+// intervals include network jitter, while successive sender timestamps tell
 // us how long this segment of the walk actually took.
 function trackPeer(b,q,now){
  const [x,y,z,,,flat,move]=q.pos,old=b.goal;
@@ -15340,22 +15247,6 @@ function trackPeer(b,q,now){
  }
  b.dx=dx;b.dz=dz;b.travel=dist;
 }
-// A relayed viewer sees a pose one hop before the next host snapshot.
-// Keep the fast path separate from collision, scores and authoritative
-// positions, and reject old or implausibly distant samples.
-function previewPeer(other,m){
- if(!a.pvp||mode!=='playing')return;
- const b=a.bots.find(b=>b.id===other);
- if(!b?.hp||b.life!==m.life||!Number.isSafeInteger(b.sample)||m.at<=b.sample||
-    m.at<=(b.preview?.sample??-1))return;
- const elapsed=Math.min(.9,(m.at-b.sample)*.001);
- if(hypot(m.pos[0]-b.goal[0],m.pos[2]-b.goal[2])>8.3*elapsed+.10||
-    Math.abs(m.pos[1]-b.goal[1])>12*elapsed+.16)return;
- const now=performance.now()*.001;
- const v=b.preview??={...b};
- trackPeer(v,{pos:m.pos,at:m.at,pull:m.pull,hp:b.hp},now);
- v.goal=m.pos;v.move=m.pos[6];v.arrival=now;
-}
 function syncRoom(state,me){
  const first=a.pvp?.round!==state.round;
  if(first){
@@ -15388,12 +15279,6 @@ function syncRoom(state,me){
        dx:0,dz:0,travel:0,sample:q.at};
    }else{
      trackPeer(b,q,now);
-     const v=b.preview;
-     if(!q.hp)b.preview=null;
-     else if(v&&(q.at>=v.sample||now-v.arrival>1.2)){
-       trackPeer(v,q,now);v.goal=q.pos;v.move=move;
-       if(now-v.arrival>1.2&&hypot(b.x-v.x,b.y-v.y,b.z-v.z)<.018)b.preview=null;
-     }
    }
    Object.assign(b,{actor:cache[index],goal:q.pos,slot:q.slot,hp:q.hp,low,flat,move,leanGoal:q.lean||0,pullGoal:q.pull||0,shield:q.shield});
    next.push(b);
@@ -15426,7 +15311,6 @@ function animateTrack(b,dt){
 function animatePeers(dt){
  for(const b of a.bots){
    const u=animateTrack(b,dt);
-   if(b.preview)animateTrack(b.preview,dt);
    b.lean=ease(b.lean,b.hp?b.leanGoal:0,25,dt);
    // Complete the last reaching pose on release instead of replaying
    // the whole pull backwards if the final network sample was dropped.
@@ -16200,7 +16084,7 @@ function render(dt){
  const behindEastBend=v.x>=28||v.x>20&&!cameraFrustum.intersectsBox(east.door)&&!cameraFrustum.intersectsBox(east.courtyard);
  camera.layers.mask=section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
  for(let b of a.bots){
-   const model=b.preview||b,bx=model.drawX??b.x,by=model.y,bz=model.drawZ??b.z;
+   const model=b,bx=model.drawX??b.x,by=model.y,bz=model.drawZ??b.z;
    b.actor.root.position.set(bx,by,bz);b.actor.root.rotation.y=model.angle;
    const region=L.extra.section(bx,bz,by);
    b.actor.root.visible=region?expansion.shows(region,bz):bx>=19.7?visible.east:L.inLab(bx,bz)
@@ -16220,7 +16104,7 @@ function render(dt){
      const delta=Math.PI/2-model.angle;
      b.actor.root.rotation.y+=Math.atan2(sin(delta),cos(delta))*climb;
    }
-   b.actor.update(dt,{unit:b.role?b:null,time:a.t,phase:b.phase,move:model.move,alert:b.alert,hit:b.hit,headHit:b.headHit,dead:b.dead,flash:b.flash,low:b.preview?.goal[4]??b.low,flat:b.preview?.goal[5]??b.flat,lean:b.lean,shield:b.shield,slot:b.slot,swing:b.swing,
+   b.actor.update(dt,{unit:b.role?b:null,time:a.t,phase:b.phase,move:model.move,alert:b.alert,hit:b.hit,headHit:b.headHit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield,slot:b.slot,swing:b.swing,
      climb,pull:b.pull||0,rung:climb?(by-rail.bottom)/rail.rung:0});
    if(mark){
      b.actor.scanShape.visible=cameraFrustum.intersectsSphere(bounds);
