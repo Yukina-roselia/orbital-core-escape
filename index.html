@@ -473,7 +473,7 @@ body.playing{cursor:none}
       <button class="ghost home-guide" data-open="guide"><svg><use href="#keys"/></svg>操作指南</button>
     </div>
   </div>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.18.0</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel">正在下载游戏</span></span><i></i><span id="version" class="mono">VER. 0.18.1</span><div></div><span><svg><use href="#watch"/></svg>最佳用时&nbsp; <b id="best">--:--</b></span></footer>
 </main>
 <header id="head" inert>
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>航天基地<small>AEROSPACE BASE</small></div></div>
@@ -13726,6 +13726,7 @@ function createRoomUI({create,join,team,start,leave,configure}){
  function form(errorText=''){
    revision++;state=null;manual.hidden=true;autoJoin='';
    phase('form','玩家对战');
+   $('roomJoin').textContent=errorText&&code.value?'重试加入':'加入房间';
    $('roomForm').classList.toggle('has-code',!!code.value.trim());
    name.removeAttribute('aria-invalid');code.removeAttribute('aria-invalid');
    say(errorText||'房主发一次邀请，朋友点链接即可加入。',errorText?'error':'');
@@ -13767,7 +13768,12 @@ function createRoomUI({create,join,team,start,leave,configure}){
  function reach(step){
    if(!panel.open)return;
    if(panel.dataset.phase==='waiting'){
-     say(step==='found'?'找到房间了，正在直连房主…':step==='online'?'正在寻找房间…':'正在尝试其他连接…');
+     const steps={
+       online:'正在寻找房间…',found:'已找到房间，正在交换连接地址…',
+       testing:'房主已确认，正在测试直连…',again:'首次直连未成功，正在自动重试…',
+       testingAgain:'房主已确认，正在重新测试直连…'
+     };
+     say(steps[step]||'正在尝试其他连接…');
    }else if(editable()){
      network.dataset.network=step;
      network.textContent=step==='online'?'可邀请':step==='retry'?'邀请重连中':'准备邀请中';
@@ -13948,6 +13954,7 @@ function createRoomUI({create,join,team,start,leave,configure}){
  $('roomCreate').onclick=()=>connect(false);
  $('roomForm').onsubmit=e=>{e.preventDefault();connect(true)};
  for(const field of [name,code])field.oninput=()=>{
+   if(field===code)$('roomJoin').textContent='加入房间';
    field.removeAttribute('aria-invalid');
    $('roomForm').classList.toggle('has-code',!!code.value.trim());
    if(status.dataset.kind==='error')say('');
@@ -14010,7 +14017,11 @@ function openRoomSignal(code,id,{packet,online,error}){
  }
  function valid(kind,guest,body,fromHost){
    if(!validId(guest))return false;
-   if(fromHost)return kind==='offer'?validBody(body):kind==='full'&&body==='';
+   if(fromHost){
+     if(kind==='seen'||kind==='unavailable')return body==='0'||body==='1';
+     return kind==='offer'?validBody(body):kind==='full'&&body==='';
+   }
+   if(kind==='again')return body==='1';
    return kind==='answer'?validBody(body):kind==='knock'&&body==='';
  }
  async function send(route,kind,guest,body=''){
@@ -14127,7 +14138,7 @@ function openRoomSignal(code,id,{packet,online,error}){
    if(closed)return;
    // If an answer was sent but the route went quiet, retry through the
    // backup as well. This still uses the existing WebRTC connection.
-   if(!host&&!via&&kind==='answer')start(addresses[1]);
+   if(!host&&!via&&(kind==='answer'||kind==='again'))start(addresses[1]);
    const targets=routes.has(via)?[via]:routes;
    for(const route of targets)send(route,kind,guest,body).catch(()=>{});
  }
@@ -14152,48 +14163,84 @@ function roomToken(){
 const directRoom=(()=>{
  const base64=s=>btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
  const from64=s=>atob(s.replace(/-/g,'+').replace(/_/g,'/'));
- // Keep the invitation short enough for chat. Transfer only the fields
- // of one data-only description, never arbitrary SDP, media or forwarding URLs.
- function encode(desc){
+ // Only data-channel fields and direct addresses go through the encrypted
+ // invitation. The optional attempt index is ignored by 0.18.0 clients.
+ function encode(desc,attempt=0){
    const s=desc.sdp,field=k=>s.match(new RegExp('^a='+k+':(\\S+)','m'))?.[1];
    const hex=s.match(/^a=fingerprint:sha-256 ([0-9A-F:]+)\r?$/im)?.[1].split(':');
    const candidates=[];
    for(const line of s.split(/\r?\n/)){
      const m=/^a=candidate:\S+ 1 udp (\d+) (\S+) (\d+) typ (host|srflx)\b/i.exec(line);
-     if(m&&candidates.length<12)candidates.push([m[2],+m[3],+m[1],m[4]==='srflx'?1:0]);
+     if(m&&!candidates.some(c=>c[0]===m[2]&&c[1]===+m[3]))candidates.push([m[2],+m[3],+m[1],m[4].toLowerCase()==='srflx'?1:0]);
    }
-   if(!candidates.length)throw Error('未取得直连地址，请检查网络或浏览器的 WebRTC 设置。');
+   if(!candidates.length)return '';
+   // Many virtual adapters can otherwise fill every slot before STUN replies.
+   if(candidates.length>12)candidates.sort((a,b)=>b[3]-a[3]||b[2]-a[2]);
    const fp=base64(String.fromCharCode(...hex.map(c=>parseInt(c,16))));
-   const data=[field('ice-ufrag'),field('ice-pwd'),fp,field('setup'),field('mid'),+field('sctp-port'),candidates];
+   const data=[field('ice-ufrag'),field('ice-pwd'),fp,field('setup'),field('mid'),+field('sctp-port'),candidates.slice(0,12),attempt];
    return base64(JSON.stringify(data));
  }
  function decode(payload,reply){
    try{
-     const [user,pwd,fp,role,mid,port,addresses]=JSON.parse(from64(payload));
+     const [user,pwd,fp,role,mid,port,addresses,attempt]=JSON.parse(from64(payload));
      const ice=s=>typeof s==='string'&&/^[a-zA-Z0-9+/]{4,256}$/.test(s);
      const validPort=n=>Number.isInteger(n)&&n>=1&&n<=65535;
      if(!ice(user)||!ice(pwd)||pwd.length<22||!validPort(port)||typeof mid!=='string'||!/^[a-zA-Z0-9_-]{1,24}$/.test(mid)||
         (reply?!['active','passive'].includes(role):role!=='actpass')||typeof fp!=='string'||from64(fp).length!==32||
-        !Array.isArray(addresses)||!addresses.length||addresses.length>12)throw Error();
+        ![undefined,0,1].includes(attempt)||!Array.isArray(addresses)||!addresses.length||addresses.length>12)throw Error();
+     const candidates=[];
      const lines=['v=0','o=- 1 2 IN IP4 127.0.0.1','s=-','t=0 0','a=group:BUNDLE '+mid,
        'm=application 9 UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 0.0.0.0'];
      for(const [i,[address,p,priority,external]] of addresses.entries()){
        if(typeof address!=='string'||!/^([a-zA-Z0-9-]{1,63}\.local|[0-9a-fA-F:.]{2,45})$/.test(address)||
           ![0,1].includes(external)||!validPort(p)||!Number.isInteger(priority)||priority<1||priority>4294967295)throw Error();
-       lines.push('a=candidate:'+(i+1)+' 1 udp '+priority+' '+address+' '+p+' typ '+(external?'srflx':'host'));
+       const line='candidate:'+(i+1)+' 1 udp '+priority+' '+address+' '+p+' typ '+(external?'srflx':'host');
+       candidates.push({address,p,external,line});
+       lines.push('a='+line);
      }
      const hash=Array.from(from64(fp),c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join(':').toUpperCase();
      lines.push('a=ice-ufrag:'+user,'a=ice-pwd:'+pwd,'a=fingerprint:sha-256 '+hash,'a=setup:'+role,
        'a=mid:'+mid,'a=sctp-port:'+port,'a=max-message-size:16384','a=ice-options:trickle','');
-     return {type:reply?'answer':'offer',sdp:lines.join('\r\n')};
+     return {type:reply?'answer':'offer',sdp:lines.join('\r\n'),user,mid,candidates,
+       attempt:attempt||0,modern:attempt!==undefined,session:JSON.stringify([user,pwd,fp,role,mid,port])};
    }catch{throw Error('连接信息无效，请重新加入房间。')}
  }
- return {encode,decode};
+ function profile(candidates){
+   const ports=new Map();
+   let mapped=false,variable=false,publicHost=false;
+   for(const {address,p,external} of candidates){
+     if(!external){
+       // mDNS and LAN-only addresses alone do not demonstrate WAN reachability.
+       if(address.includes(':')?/^[23][0-9a-f]{3}:/i.test(address):
+          /^\d+\./.test(address)&&!/^(?:10|127|0|169\.254|192\.168|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(address))publicHost=true;
+       continue;
+     }
+     mapped=true;
+     if(ports.has(address)&&ports.get(address)!==p)variable=true;
+     ports.set(address,p);
+   }
+   return {external:mapped||publicHost,variable};
+ }
+ return {encode,decode,profile};
 })();
 
 function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,quality}){
  const host=id==='host',peers=new Map(),now=()=>performance.now();
- const notReachable='已找到房间，但双方网络无法直连。请换个网络或让其他朋友开房。';
+ function failure(p){
+   if(!host&&p.modern&&!p.seen)return '找到了房间，但没收到房主的连接确认。请确认房主仍在大厅，再用原码重试。';
+   const here=p.localInfo,there=p.remoteInfo;
+   if(here&&there){
+     if(!here.external||!there.external){
+       const side=!here.external&&!there.external?'双方':!here.external?'本机':host?'对方':'房主';
+       return side+'未查到外网地址，直连失败。可切换网络后用原码重试。';
+     }
+     if(here.variable||there.variable){
+       const side=here.variable&&there.variable?'双方都':here.variable?'本机':host?'对方':'房主';
+       return side+'测到多个外网端口，直连失败。可换用手机热点，或让第三位朋友开房。';
+     }
+   }
+   return '已找到房间，直连没有响应。可换用手机热点，或让第三位朋友开房。';
+ }
  let closed=false,signal=null,lookupEnd=0,retryAt=0,foundService=false;
  const retired=new Set();
  function stopSignal(){
@@ -14229,10 +14276,10 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      open:false,expiry:now()+21000};
    peers.set(key,peer);return peer;
  }
- function drop(key){
+ function drop(key,replacing=false){
    const peer=peers.get(key);if(!peer)return;
    peers.delete(key);
-   if(host){
+   if(host&&!replacing){
      retired.add(key);
      if(retired.size>128)retired.delete(retired.values().next().value);
    }
@@ -14241,9 +14288,9 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
  function lost(peer,reason){
    if(!active(peer))return;
    drop(peer.key);
-   if(!host){stopSignal();problem(reason||(peer.open?'与房主的直连已断开，请重新加入。':notReachable))}
+   if(!host){stopSignal();problem(reason||(peer.open?'与房主的直连已断开，请重新加入。':failure(peer)))}
    else if(peer.open)disconnected(peer.key);
-   else if(peer.confirming)notice(reason||'有位朋友未能直连，请对方换个网络后用原邀请码重试。');
+   else if(peer.confirming)notice(reason||failure(peer));
  }
  function transmit(peer,body,transient){
    if(!peer?.open||closed)return;
@@ -14287,10 +14334,11 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      peer.ch=ch;
      ch.onopen=()=>{
        if(!active(peer)||peer.open)return;
-       peer.open=true;peer.heard=now();peer.offer=peer.answer=peer.via=null;
+       peer.open=true;peer.heard=now();peer.endGather?.();
+       peer.offer=peer.answer=peer.via=peer.session=peer.lastRemote=peer.addresses=null;
        if(!host){stopSignal();ready()}
      };
-     ch.onclose=()=>lost(peer);
+     ch.onclose=()=>{if(peer.open)lost(peer);else stalled(peer)};
      if(ch.readyState==='open')ch.onopen();
    }
    ch.onmessage=e=>{
@@ -14298,17 +14346,15 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      route(peer,e.data);
    };
  }
- function connection(key){
+ function connection(key,attempt=0){
    const pc=new RTCPeerConnection({iceServers:[
      {urls:'stun:stun.cloudflare.com:3478'},
      {urls:'stun:global.stun.twilio.com:3478'}
    ]});
-   const peer=make(key);peer.pc=pc;
+   const peer=make(key);peer.pc=pc;peer.attempt=attempt;
    pc.onconnectionstatechange=()=>{
      if(!active(peer))return;
-     if(pc.connectionState==='closed'){lost(peer);return}
-     if(pc.connectionState!=='failed')return;
-     lost(peer);
+     if(pc.connectionState==='closed'||pc.connectionState==='failed')stalled(peer);
    };
    if(host){
      attach(peer,pc.createDataChannel('play'));
@@ -14316,68 +14362,175 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    }else pc.ondatachannel=e=>attach(peer,e.channel);
    return peer;
  }
- async function gather(peer){
-   const pc=peer.pc;
-   await pc.setLocalDescription(await (host?pc.createOffer():pc.createAnswer()));
-   if(active(peer)&&pc.iceGatheringState!=='complete'){
-     await new Promise(resolve=>{
-       const stop=peer.endGather=()=>{
-         clearTimeout(timer);pc.onicegatheringstatechange=null;peer.endGather=null;resolve();
-       };
-       const timer=setTimeout(stop,3000);
-       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')stop()};
-     });
+ // A fresh socket can recover from a stale mapping or transient packet loss.
+ // Keep the same guest ID and seat. Only the guest starts a single retry.
+ function stalled(p,timeout=false){
+   if(!active(p))return;
+   if(p.open){lost(p);return}
+   if(p.restarting){if(timeout)lost(p);return}
+   if(!host&&p.modern&&!p.attempt&&p.answer&&signal){
+     p.restarting=true;p.endGather?.();p.expiry=now()+7800;
+     reach?.('again');retryAt=now()+1800;
+     signal.post('again',id,'1');
+     return;
    }
-   if(!active(peer))throw Error('已取消加入。');
-   return pc.localDescription;
+   // The first host socket may fail before the guest's retry arrives.
+   if(host&&!p.attempt&&!timeout&&p.offer&&signal)return;
+   lost(p);
  }
- // The guest supplies a new random id per join. Retrying a request (even
- // over a second service) reuses the pending offer and never takes two seats.
+ async function gather(p){
+   const pc=p.pc;
+   await pc.setLocalDescription(await (host?pc.createOffer():pc.createAnswer()));
+   if(!active(p)||p.open||!signal)return;
+   let timer,stopped=false;
+   const start=now();
+   const stop=p.endGather=()=>{
+     stopped=true;clearTimeout(timer);pc.onicecandidate=pc.onicegatheringstatechange=null;p.endGather=null;
+   };
+   const unavailable=()=>{
+     stop();
+     if(host){
+       signal.post('unavailable',p.key,String(p.attempt),p.via);
+       notice('本机未能取得连接地址。请检查网络，或用新版 Chrome / Edge 重试。');
+       drop(p.key);
+     }else lost(p,'本机没有可用的直连地址。请检查网络，或用新版 Chrome / Edge 重试。');
+   };
+   function publish(){
+     clearTimeout(timer);
+     if(stopped||!active(p)||p.open||!signal||p.restarting)return;
+     const complete=pc.iceGatheringState==='complete',elapsed=now()-start;
+     try{
+       const kind=host?'offer':'answer';
+       const body=directRoom.encode(pc.localDescription,p.attempt);
+       if(!body){
+         if(complete||elapsed>=12000)unavailable();
+         else timer=setTimeout(publish,Math.max(1,12000-elapsed));
+         return;
+       }
+       if(p[kind]!==body){
+         const desc=directRoom.decode(body,!host);
+         const profile=directRoom.profile(desc.candidates);
+         // Briefly coalesce mDNS and fast STUN responses. Keep listening
+         // after the initial exchange, even if it began with LAN addresses.
+         const wait=p.modern===false?3000:450;
+         if(!p[kind]&&!complete&&elapsed<wait){
+           timer=setTimeout(publish,Math.max(1,wait-elapsed));return;
+         }
+         if(!p[kind]){
+           p.sentAt=now();p.expiry=p.sentAt+(host?24000:p.modern?12500:21000);
+           if(!host)retryAt=now()+2200;
+         }
+         if(!host&&profile.external&&!p.localInfo?.external)allowChecks(p);
+         p.localInfo=profile;p[kind]=body;
+         signal.post(kind,host?p.key:id,body,p.via);
+       }
+       if(complete)stop();
+     }catch{unavailable()}
+   }
+   pc.onicecandidate=pc.onicegatheringstatechange=publish;
+   publish();
+ }
+ function allowChecks(p){
+   // A path discovered just before a timeout still needs time for ICE /
+   // DTLS. Never extend the original attempt indefinitely on duplicates.
+   if(p.sentAt)p.expiry=Math.max(p.expiry,Math.min(p.sentAt+17500,now()+4700));
+ }
+ // Both directions retransmit the latest complete set of candidates. Only
+ // install the description once, then add new endpoints to that ICE session.
+ // A reordered packet can never replace credentials or revoke a better path.
+ async function acceptDescription(p,desc,body){
+   if(p.lastRemote===body)return;
+   if(p.session&&p.session!==desc.session)return;
+   if(!p.session){
+     p.session=desc.session;p.modern=desc.modern;p.addresses=new Map();
+     p.install=p.pc.setRemoteDescription({type:desc.type,sdp:desc.sdp});
+     for(const c of desc.candidates)p.addresses.set(c.address+'|'+c.p,c);
+   }
+   await p.install;
+   if(!active(p)||p.open||p.restarting||!signal)return;
+   p.lastRemote=body;
+   for(const c of desc.candidates){
+     if(!active(p)||p.open||p.restarting||!signal)return;
+     const key=c.address+'|'+c.p;
+     if(p.addresses.has(key)||p.addresses.size>=24)continue;
+     p.addresses.set(key,c);
+     try{await p.pc.addIceCandidate({candidate:c.line,sdpMid:desc.mid,usernameFragment:desc.user})}
+     catch{if(p.addresses){p.addresses.delete(key);p.lastRemote=null}}
+   }
+   if(active(p)&&!p.open&&p.addresses){
+     const profile=directRoom.profile(p.addresses.values());
+     if(!host&&profile.external&&!p.remoteInfo?.external)allowChecks(p);
+     p.remoteInfo=profile;
+   }
+ }
  async function signalPacket(kind,key,body,via){
    if(closed||!signal)return;
    if(host){
      let p=peers.get(key);
-     if(retired.has(key)||p?.open||p?.confirming)return;
-     if(kind==='knock'){
+     if(retired.has(key)||p?.open)return;
+     if(kind==='knock'||kind==='again'){
+       if(kind==='again'){
+         if(!p?.offer)return;
+         if(!p.attempt){drop(key,true);p=null}
+       }
        if(p){
          p.via=via;
          if(p.offer)signal.post('offer',key,p.offer,via);
          return;
        }
        if(peers.size>=7){signal.post('full',key,'',via);return}
-       p=connection(key);p.via=via;
-       try{
-         const desc=await gather(p);
+       p=connection(key,kind==='again'?1:0);p.via=via;
+       try{await gather(p)}
+       catch{
          if(!active(p)||!signal)return;
-         p.offer=directRoom.encode(desc);
-         signal.post('offer',key,p.offer,p.via);
-       }catch{if(active(p))drop(key)}
+         signal.post('unavailable',key,String(p.attempt),via);drop(key);
+       }
      }else if(kind==='answer'&&p?.offer){
-       p.confirming=true;p.expiry=now()+16000;
-       try{await p.pc.setRemoteDescription(directRoom.decode(body,true))}
-       catch{if(active(p))lost(p,'朋友连接失败，请让对方用同一邀请码重试。')}
+       let desc;
+       try{desc=directRoom.decode(body,true)}catch{return}
+       if(desc.attempt!==p.attempt||p.session&&p.session!==desc.session)return;
+       const repeated=p.confirming;
+       if(!repeated){p.confirming=true;p.expiry=now()+22000}
+       p.via=via;
+       try{
+         await acceptDescription(p,desc,body);
+         if(!active(p)||p.open||!signal)return;
+         if(p.modern){
+           signal.post('seen',key,String(p.attempt),via);
+           // 0.18.0 replies to every offer. Never echo its own retry back.
+           if(repeated)signal.post('offer',key,p.offer,via);
+         }
+       }catch{if(active(p))lost(p,'对方连接信息不完整，请双方刷新游戏后重试。')}
      }
      return;
    }
-   const pending=peers.get('host');
-   if(kind==='full'&&!pending){stopSignal();problem('房间已满，请等有人离开再加入。');return}
-   if(kind!=='offer'||key!==id)return;
-   if(pending){
-     if(pending.answer)signal.post('answer',id,pending.answer,via);
-     else pending.via=via;
+   if(key!==id)return;
+   let p=peers.get('host');
+   if(kind==='full'&&!p){stopSignal();problem('房间已满，请等有人离开再加入。');return}
+   if(kind==='unavailable'&&+body===(p?.restarting?1:p?.attempt||0)){
+     if(p)drop('host');
+     stopSignal();problem('房主未能取得直连地址。请让房主检查网络，或换人开房。');return;
+   }
+   if(kind==='seen'&&p?.answer&&+body===p.attempt&&!p.restarting){
+     if(!p.seen){p.seen=true;reach?.(p.attempt?'testingAgain':'testing')}
      return;
    }
-   const p=connection('host');p.via=via;
-   reach?.('found');
+   if(kind!=='offer'||p?.open)return;
+   let desc;
+   try{desc=directRoom.decode(body,false)}catch{return}
+   if(desc.attempt!==(p?.restarting?1:p?.attempt||0))return;
+   if(p?.restarting){drop('host',true);p=null}
+   const initial=!p;
+   if(initial){
+     p=connection('host',desc.attempt);
+     if(!desc.attempt)reach?.('found');
+   }
+   p.via=via;
    try{
-     await p.pc.setRemoteDescription(directRoom.decode(body,false));
-     if(!active(p)||!signal)return;
-     const desc=await gather(p);
-     if(!active(p)||!signal)return;
-     p.answer=directRoom.encode(desc);
-     signal.post('answer',id,p.answer,p.via);
-     retryAt=now()+2200;
-   }catch{if(active(p))lost(p)}
+     await acceptDescription(p,desc,body);
+     if(!active(p)||p.open||!signal||!initial)return;
+     await gather(p);
+   }catch{if(active(p))lost(p,'无法处理房主的连接信息，请双方刷新游戏后重试。')}
  }
  function listen(){
    if(closed||signal)return;
@@ -14424,12 +14577,13 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      if(t>=retryAt){
        retryAt=t+2400;
        if(!guest)signal.post('knock',id,'');
+       else if(guest.restarting)signal.post('again',id,'1');
        else if(guest.answer)signal.post('answer',id,guest.answer);
      }
    }
    for(const p of peers.values()){
      if(!p.open){
-       if(t>=p.expiry)lost(p);
+       if(t>=p.expiry)stalled(p,true);
        continue;
      }
      if(t-p.heard>12000){lost(p);continue}
@@ -14453,7 +14607,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    for(const key of peers.keys())drop(key);
  }
  Promise.resolve().then(()=>{if(!closed)return startBrowser()})
- .catch(e=>{if(!closed)problem(e instanceof DOMException?notReachable:e.message)});
+ .catch(e=>{if(!closed)problem(e instanceof DOMException?'浏览器无法建立直连，请使用新版 Chrome 或 Edge。':e.message)});
  return {cancelInvites,resumeInvites,send,broadcast,drop,close,status};
 }
 
