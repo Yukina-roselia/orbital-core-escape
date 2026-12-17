@@ -870,7 +870,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.23.3</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.23.4</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -6429,7 +6429,9 @@ function createSupplyCases(T,scene,L){
       const slot=kit?(state.slot??0):0;
       if(kit)suit.geometry=options[slot]||forms[key];
       const falling=smooth(dead,0,.82), drop=smooth(dead,.14,.89);
-      const live=1-falling, m=move*live, aim=alert*live;
+      const live=1-falling, aim=alert*live;
+      const slide=kit?Math.min(state.slide||0,state.low||0)*live:0;
+      const m=move*live*(1-slide);
       const step=sin(phase)*m, bounce=Math.abs(cos(phase))*m;
       const breath=sin(time*2.54+seed)*live;
       const recoil=hit*live, nod=state.headHit?recoil*recoil:0, stagger=sin(dead*PI), jolt=flash*live;
@@ -6439,10 +6441,10 @@ function createSupplyCases(T,scene,L){
       const lean=(state.lean||0)*live,shift=lean*(.072-.05*flat);
       const bendAngle=lean*(.56-.09*low-.26*flat);
       const pitch=flat*1.32;
-      const height=mix(.903+.006*breath-.039*aim-.034*m+.028*bounce-.043*recoil,.171,flat)-.381*low;
+      const height=mix(.903+.006*breath-.039*aim-.034*m+.028*bounce-.043*recoil,.171,flat)-.381*low-.14*slide;
       pelvis.position.set(.026*step-shift,mix(height,.166,drop)-.13*stagger, -.48*falling-.182*low-.34*flat);
       pelvis.rotation.set(pitch-1.54*falling,.071*step+.12*falling,-.036*step+.058*falling);
-      chest.rotation.set(mix(.035+.084*aim+.097*m+.008*breath-.26*recoil-.03*jolt-.22*stagger,-.19,flat)+.386*low,
+      chest.rotation.set(mix(.035+.084*aim+.097*m+.008*breath-.26*recoil-.03*jolt-.22*stagger,-.19,flat)+.386*low-.52*slide,
         -.128*step+.1*recoil-.084*falling,.039*step-.14*recoil+.01*falling+bendAngle);
       head.position.set(-.032*aim,.718,.022+.035*aim+.012*m);
       head.rotation.set(-pitch-chest.rotation.x*.82-.033*aim+.046*breath-.138*recoil-.30*nod-.044*falling,
@@ -6494,7 +6496,7 @@ function createSupplyCases(T,scene,L){
         tool.position.x-=.046*flat;
         tool.position.y=mix(tool.position.y+.072*low,.625,flat);
         tool.position.z=mix(tool.position.z,.182,flat);
-        tool.rotation.x-=.386*low+.998*flat;
+        tool.rotation.x-=.386*low+.998*flat-.52*slide;
       }
       // Alternate the reaching arm with the opposite knee on the pool ladder.
       const climb=kit?(state.climb||0)*live:0;
@@ -6550,13 +6552,18 @@ function createSupplyCases(T,scene,L){
           foot.position.set(foot.position.x+s*.081*flat,cos(pitch)*dy+sin(pitch)*dz,cos(pitch)*dz-sin(pitch)*dy);
         }
         bend.set(s*(.17+.34*aim+.53*falling+flat),0,1-.93*flat);
+        if(slide){
+          // Plant one heel out front and fold the other knee outwards.
+          foot.position.lerp(mid.set(s*(i?.16:.29),.09-height,i?.746:.31),slide);
+          bend.lerp(mid.set(s*(i?.12:.84),1,.3),slide);
+        }
         if(climb)foot.position.lerp(mid.set(s*.134,-.586-s*stride*.139,.303-.075*s*stride),climb);
         if(pull){
           const plant=smooth(pull,.135+i*.143,.47+i*.143)*(1-smooth(pull,.623+i*.084,.92+i*.08));
           foot.position.lerp(mid.set(s*.16,-.31-i*.065,.49-.115*i),plant);
         }
         reach(thigh,shin,foot.position,.412,.414);
-        foot.rotation.set(.24*lift-.11*s*step+.47*falling-.9*flat,s*(.131+.2*aim+.36*falling),.09*s*falling);
+        foot.rotation.set(.24*lift-.11*s*step+.47*falling-.9*flat-(i?.94:.17)*slide,s*(.131+.2*aim+.36*falling),.09*s*falling);
       }
       shade.scale.set(1.12+aim*.22,.89+falling*1.61+flat*1.72,1);
       shade.position.z=-.47*falling-.32*flat;
@@ -7657,7 +7664,7 @@ function createSound() {
 
   // Synthesize short cues between scene setup tasks. Each buffer can also
   // be created on demand when audio unlocks after the initial load.
-  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','deep','draw','swish','cycle','ward','wave','deflect','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
+  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','slide','deep','draw','swish','cycle','ward','wave','deflect','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
   function primeNext(){
     if(!pending.length||!ctx||ctx.state==='closed')return;
     const id=pending.shift();
@@ -7809,6 +7816,12 @@ function createSound() {
         room = .24;
         break;
       }
+      case 'slide':
+        noise(0,86,550,.046,.66,.008);
+        noise(.016,190,1900,.175,.51,.054);
+        noise(.043,1500,4900,.124,.19,.071);
+        noise(.164,280,1180,.105,.23,.092);
+        room=.12;break;
       case 'step': case 'step2': case 'land': {
         const heavy = id === 'land';
         gain = heavy ? .86 : .46;
@@ -7938,7 +7951,7 @@ function createControls($,panel){
   const groups=[
     ['移动与姿态',[
       ['KeyW','前进'],['KeyS','后退'],['KeyA','向左移动'],['KeyD','向右移动'],
-      ['ShiftLeft','奔跑'],['ControlLeft','蹲下'],['KeyZ','趴下 / 起身'],
+      ['ShiftLeft','疾跑'],['ControlLeft','蹲下 / 疾跑时滑铲'],['KeyZ','趴下 / 起身'],
       ['Space','跳跃 / 攀爬 / 翻栏'],['KeyQ','向左探头'],['KeyE','向右探头']
     ]],
     ['键盘视角',[
@@ -8734,8 +8747,8 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,'')){
    text(Math.ceil(hp),76,H-81,hp>=1000?37:43,life,'left',true);
    if(v)text('/ '+maxHp,228,H-77,21,soft,'right',true);
    else text('HP',146,H-76,17,soft,'left',true);
-   if(p.prone||p.low>.6){
-     const posture=p.prone?'卧倒':'蹲伏';
+   if(p.slide||p.prone||p.low>.6){
+     const posture=p.slide?'滑铲':p.prone?'卧倒':'蹲伏';
      if(v){
        const top=H-(v.shield>0?187:149);
        plate(29,top,62,28);text(posture,60,top+14,14,soft,'center');
@@ -16595,7 +16608,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
  function compact(d){
    // Extended poses use the ordinary object form so an older host can
    // still process movement. State rows retain their original field order.
-   if(d.kind==='pose'&&!d.dir&&d.transient&&d.spinPitch===undefined&&!d.fast)
+   if(d.kind==='pose'&&!d.dir&&d.transient&&d.spinPitch===undefined&&!d.fast&&!d.sliding)
      return ['p',d.round,d.seq,d.life,d.pos,d.slot,d.lean,d.pull,d.at,d.after||0];
    if(d.kind!=='state'||d.phase!=='play')return d;
    return ['s',d.seq,d.round,d.goal,d.duration,d.maxHp,d.scores,d.remaining,
@@ -16606,7 +16619,9 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
        return row;
      }),
      d.fx?.map(e=>[e.seq,e.slot,e.source,e.target,(e.head?1:0)|(e.kill?2:0),e.origin.map(v=>+v.toFixed(3)),
-       e.dir.map(v=>+v.toFixed(4)),+e.dist.toFixed(3)]),d.mapId==="duel"?2:d.mapId==="yard"?1:0];
+       e.dir.map(v=>+v.toFixed(4)),+e.dist.toFixed(3)]),d.mapId==="duel"?2:d.mapId==="yard"?1:0,
+     // One optional bit per player, so older tabs keep their row format.
+     d.players.reduce((mask,b,i)=>b.sliding?mask|(1<<i):mask,0)];
  }
  function unpack(d){
    if(!Array.isArray(d))return d;
@@ -16616,8 +16631,9 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    }
    if(host||d[0]!=='s'||!Array.isArray(d[8])||d[8].length>8)return;
    const [,seq,round,goal,duration,maxHp,scores,remaining,rows]=d;
-   const players=rows.map(([id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawn,guard,used,scanLeft,at,ack,spinPitch])=>
-      ({id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawnIn:spawn/1000,shield:guard/1000,used,scanLeft,at,ack,spinPitch}));
+   const slides=Number.isInteger(d[11])?d[11]:0;
+   const players=rows.map(([id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawn,guard,used,scanLeft,at,ack,spinPitch],i)=>
+      ({id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawnIn:spawn/1000,shield:guard/1000,used,scanLeft,at,ack,spinPitch,sliding:!!(slides&(1<<i))}));
    const fx=Array.isArray(d[9])&&d[9].length<=6?d[9].map(([seq,slot,source,target,flags,origin,dir,dist])=>
      ({kind:'effect',round,seq,slot,source,target,head:!!(flags&1),kill:!!(flags&2),origin,dir,dist})):undefined;
    return {kind:'state',phase:'play',mapId:d[10]===2?'duel':d[10]===1?'yard':'core',seq,round,goal,duration,maxHp,scores,remaining,winner:null,reason:'',players,fx};
@@ -17061,11 +17077,12 @@ function headFactor(base=2.55,bonus=1){
 }
 function createGameLoadout(){
  return [
-   {name:'M14',cap:20,duration:1.72,delay:.212,autoDelay:.112,hit:56,roomHit:34,roomHead:80,reach:82,interval:.081,sound:'fire'},
-   {name:'P9',cap:12,duration:1.27,delay:.17,autoDelay:.128,hit:33,roomHit:33,reach:82,interval:.093,sound:'side'},
-   {name:'折光',cap:0,delay:.54,hit:60,roomHit:60,reach:2.05,interval:.46,sound:'swish',melee:true},
-   {name:'AWM',cap:5,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5}
- ].map(s=>({...s,mag:s.cap,stock:s.cap*3,auto:false,readyAt:0}));
+   {name:'M14',cap:30,reserve:90,duration:1.72,delay:.212,autoDelay:.112,hit:56,roomHit:34,roomHead:80,reach:82,interval:.081,sound:'fire'},
+   {name:'P9',cap:18,reserve:54,duration:1.27,delay:.17,autoDelay:.128,hit:33,roomHit:33,reach:82,interval:.093,sound:'side'},
+   {name:'折光',cap:0,reserve:0,delay:.54,hit:60,roomHit:60,reach:2.05,interval:.46,sound:'swish',melee:true},
+   // Round the loaded half-round up, keeping 1.5 × 20 = 30 total.
+   {name:'AWM',cap:8,reserve:22,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5}
+ ].map(s=>({...s,mag:s.cap,stock:s.reserve,auto:!!s.autoDelay,readyAt:0}));
 }
 // A short, single-contact game gesture. Check sight to the same avatar
 // volume in both modes and never leave a projectile behind.
@@ -17136,7 +17153,7 @@ function createMatch(L,name,invitation,events){
  // the last ordered sequence, separately from the latest movement sample.
  let after=0,dirty=false,keyframeAt=0;
  const history=[];
- let lastInput='',lastSlot=-1,lastLean=0,lastPull=0,lastSpinPitch,lastFast=false,lastMove=0,lastPulse=0,lastLobby='',frameAt=0;
+ let lastInput='',lastSlot=-1,lastLean=0,lastPull=0,lastSpinPitch,lastFast=false,lastSlide=false,lastMove=0,lastPulse=0,lastLobby='',frameAt=0;
  const spawns=[
    [[32.86,4.23,-4.2,-.17],[35.76,5.32,-4.2,-.54],[38.63,4.48,-4.2,-.96],[41.37,4.6,-4.2,-1.12]],
    [[-42.55,-42.2,-10.6,Math.PI],[-46.47,-41.53,-10.6,-2.85],[-38.13,-42.37,-10.6,Math.PI],[-44.66,-43.53,-10.6,2.73]]
@@ -17152,7 +17169,7 @@ function createMatch(L,name,invitation,events){
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
    b.pos=[s.x,s.y,s.z,s.angle,0,0,0];b.peek=null;b.pull=0;b.spinPitch=undefined;b.slot=override?0:b.slot??0;b.readyAt=kit.map(()=>0);
    b.life++;b.hp=maxHp;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
-   b.held=null;b.fast=false;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
+   b.held=null;b.fast=b.sliding=false;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
  }
  // Match test hook
  const broadcast=m=>net.broadcast(roster.keys(),m);
@@ -17178,6 +17195,7 @@ function createMatch(L,name,invitation,events){
    const players=Array.from(roster.values(),b=>({
      id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
      spinPitch:running&&b.hp?b.spinPitch:undefined,
+     sliding:!!(running&&b.hp&&b.sliding&&now-b.last<.8),
      spawnIn:b.hp?0:Math.max(.01,b.spawn-now),shield:Math.max(0,b.shield-now),
      used:b.used,scanLeft:running?Math.max(0,Math.round((b.scanUntil-now)*1000)/1000):0
    }));
@@ -17322,6 +17340,7 @@ function createMatch(L,name,invitation,events){
    const [x,y,z,angle,low,flat,move]=v,now=clock(),lean=m.lean??0;
    if(!Number.isFinite(lean)||Math.abs(lean)>1)return;
    if(m.fast!==undefined&&typeof m.fast!=='boolean')return;
+   if(m.sliding!==undefined&&typeof m.sliding!=='boolean')return;
    if(m.spinPitch!==undefined&&(!Number.isFinite(m.spinPitch)||Math.abs(m.spinPitch)>1.571))return;
    const pull=m.pull??0;
    if(!Number.isFinite(pull)||pull<0||pull>1||pull&&m.dir)return;
@@ -17357,6 +17376,8 @@ function createMatch(L,name,invitation,events){
    }else b.sent=Number.isSafeInteger(m.at)?m.at:null;
    dirty=true;
    b.pos=v;b.seq=m.seq;b.last=now;b.slot=m.slot??b.slot;b.pull=pull;b.spinPitch=m.spinPitch;b.fast=!!m.fast;
+   // Visual only. Sliding gets the same position and speed checks as running.
+   b.sliding=!!m.sliding&&!pull&&!b.fast;
    // Keep the seven movement fields compatible with earlier rooms. Peeking
    // never consumes movement credit or changes the player's floor.
    b.peek=lean?L.leanView(x,y,z,angle,low,flat,lean):null;
@@ -17440,19 +17461,20 @@ function createMatch(L,name,invitation,events){
    if(scores[b.team]>=goal)finish('达到目标分数');
    else if(victim)publish(true);
  }
- function input(pos,dir,slot=0,lean=0,pull=0,paused=false,spinPitch,fast=false){
+ function input(pos,dir,slot=0,lean=0,pull=0,paused=false,spinPitch,fast=false,sliding=false){
    if(closed||phase!=='play'||life<0)return;
    const now=clock();
    // Deliver the release even when pausing stops the frame loop.
    lean=Math.round(lean*1000)/1000;
    pull=Math.round(pull*1000)/1000;
-   const release=paused||fast!==lastFast||(spinPitch==null)!==(lastSpinPitch==null)||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
+   const release=paused||fast!==lastFast||sliding!==lastSlide||(spinPitch==null)!==(lastSpinPitch==null)||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
    if(!dir&&!release&&now-lastMove<.016)return;
    if(!dir&&!release&&lastLean===lean&&lastPull===pull&&lastSpinPitch===spinPitch&&lastInput&&
       now-lastMove<.85&&pos.every((n,i)=>n===lastInput[i]))return;
    lastInput=pos;lastMove=now;lastLean=lean;lastSlot=slot;lastPull=pull;lastSpinPitch=spinPitch;
    const m={kind:'pose',round,seq:++out,life,pos,dir,slot,lean,pull,spinPitch,at:Math.round(now*1000),transient:!dir&&!release};
-   lastFast=fast;
+   lastFast=fast;lastSlide=sliding;
+   if(sliding)m.sliding=true;
    if(fast)m.fast=true;
    if(dir)m.view=lastSnap;
    if(!m.transient)after=m.seq;
@@ -17594,7 +17616,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      }
    }
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],
-     [k('Space'),'跳跃 / 攀爬'],team?[k('KeyR'),'换弹']:[k('KeyV'),'切换倍率']];
+     [k('Space'),'跳跃 / 攀爬'],[k('ShiftLeft')+' → '+k('ControlLeft'),'疾跑滑铲'],team?[k('KeyR'),'换弹']:[k('KeyV'),'切换倍率']];
    $('modeKeys').innerHTML=bar.map(([buttons,label])=>'<span>'+buttons+' '+label+'</span>').join('');
    for(const el of dialog.querySelectorAll('kbd'))el.textContent=key(el.dataset.control);
    accept.querySelector('strong').textContent=context==='review'?'返回指南':guest?'返回房间':team?'创建或加入房间':'开始行动';
@@ -17628,6 +17650,24 @@ function createModeGuide($,key,world,patterns,aimToggle){
 </script>
 <script>
 'use strict';
+
+// A crouch press captures the current course once. Looking and aiming can
+// change independently while friction brings the slide down to walking pace.
+const slideDuration=.7;
+function startSlide(a){
+ const p=a.p,speed=Math.hypot(p.vx,p.vz);
+ if(p.slide||a.t<p.slideReadyAt||!p.onGround||p.prone||p.low>.2||p.flat>.1||
+    p.climb||p.ride||p.mantle||p.release||a.douse||a.actions.evade||
+    a.sprint<.5||a.move<.35||speed<5||a.cooldown||a.reload>=0)return false;
+ p.slide={x:p.vx/speed,z:p.vz/speed,age:0};
+ p.slideReadyAt=a.t+1.15;
+ a.mantleHint=null;
+ return true;
+}
+function cancelSlide(p){
+ if(!p.slide)return;
+ p.slide=null;p.vx=p.vz=0;
+}
 
 // Keep the rotating suit separate from the camera, movement and lean axes.
 // Each observer integrates the same rate even between network snapshots.
@@ -17886,7 +17926,7 @@ function bindings(){
    ['移动','KeyW','KeyA','KeyS','KeyD'],['转动视角','鼠标'],['开火 / 挥刀','Mouse0'],[settings.aimMode?'点击切换开镜':'按住开镜','Mouse2'],
    ['M14','Digit1'],['P9','Digit2'],['折光刀','Digit3'],['AWM','Digit4'],
    ['变倍 3.5× / 7.25×','滚轮','KeyV'],['换弹','KeyR'],['M14 / P9 开火模式','KeyC'],['键盘视角','ArrowLeft','ArrowUp','ArrowDown','ArrowRight'],
-   ['奔跑','ShiftLeft'],['按住蹲下','ControlLeft'],['趴下 / 起身','KeyZ'],['跳跃 / 攀爬 / 翻栏','Space'],
+   ['疾跑','ShiftLeft'],['按住蹲下 / 疾跑时滑铲','ControlLeft'],['趴下 / 起身','KeyZ'],['跳跃 / 攀爬 / 翻栏','Space'],
    ['左探头 / 右探头','KeyQ','KeyE'],[v?'地图与战绩':'平面图','Tab'],[v?'对战菜单':'暂停','Esc','KeyP']
  ];
  if(!arena)rows.push([v?'爬梯 / 滑索 / 换向':'爬梯 / 滑索 / 扑火','KeyF']);
@@ -18167,7 +18207,7 @@ function roleState(i,type){
 }
 function initRound(){
  vm.reset();autoLoad=0;
- p={...L.spawn,grip:0,climb:null,mantle:null,release:null,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
+ p={...L.spawn,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const bots=L.spawns.map(([x,z,type,y,sector],i)=>({
    sector,...roleState(i,type),think:(i%9)/90,
    actor:actors[i],x,z,y:L.floorY(x,z,y),homeX:x,homeZ:z,homeY:L.floorY(x,z,y),type,angle:i?rand()*TAU:-Math.PI/2,side:.55,
@@ -18190,7 +18230,7 @@ function stopFire(){fireHeld=false;queued=0}
 function resetInput(){
  controls.clear();keys.clear();stopFire();mouseAim=false;
  actionPopups.clear();
- if(p)p.peek=null;
+ if(p){p.peek=null;cancelSlide(p);p.slidePose=0}
  if(a){a.actions.clear();a.bigMap=false;a.contact=0;a.swing=0}
 }
 // Temporary prompts can outlive a trip to the key preferences.
@@ -18351,10 +18391,10 @@ function playerPose(){
 }
 function sendPose(dir,slot=a.slot){
  const pitch=a.actions.rotating?Math.round(p.pitch*1000)/1000:undefined;
- match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch,a.actions.evade);
+ match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch,a.actions.evade,!!p.slide);
 }
 function setPosition([x,y,z]){
- Object.assign(p,{x,y,z,vaultUntil:0,ride:null,climb:null,mantle:null,release:null,grip:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
+ Object.assign(p,{x,y,z,vaultUntil:0,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
  a.zone=L.zoneAt(x,z,y);
 }
 function teamOrigin(team){
@@ -18366,7 +18406,7 @@ function spawnPlayer(me){
  Object.assign(p,{angle:me.pos[3],pitch:0,low:0,prone:false,flat:0,step:0,walk:0});
  Object.assign(a,{swap:0,swapT:0,ads:0,lens:a.zoom,swing:0,contact:0,cycle:0,move:0,phase:0,sprint:0,reload:-1,cooldown:0,shock:0,hurt:0,marker:0,headMark:0,headHurt:0,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1}});
- for(const g of a.weapons){g.mag=g.cap;g.stock=g.cap*3;g.readyAt=0}
+ for(const g of a.weapons){g.mag=g.cap;g.stock=g.reserve;g.readyAt=0}
  tip(teamOrigin(me.team)+'  ·  开火解除保护',2);
 }
 // Time differences are measured on one clock at a time. Packet arrival
@@ -18438,7 +18478,7 @@ function syncRoom(state,me){
    }else{
      trackPeer(b,q,now);
    }
-   Object.assign(b,{actor:cache[index],goal:q.pos,slot:q.slot,hp:q.hp,low,flat,move,leanGoal:q.lean||0,pullGoal:q.pull||0,shield:q.shield,spinPitch:q.spinPitch});
+   Object.assign(b,{actor:cache[index],goal:q.pos,slot:q.slot,hp:q.hp,low,flat,move,leanGoal:q.lean||0,pullGoal:q.pull||0,slideGoal:!!q.sliding,shield:q.shield,spinPitch:q.spinPitch});
    next.push(b);
  }
  for(let i=0;i<2;i++)for(let j=used[i];j<avatars[i].length;j++)avatars[i][j].root.visible=false;
@@ -18472,6 +18512,7 @@ function animatePeers(dt){
    // Keep body rotation continuous even across a 180° target switch.
    b.turn=b.hp&&b.spinPitch!=null?(b.angle-facing+dt*suitTurnRate+TAU)%TAU:0;
    b.lean=ease(b.lean,b.hp?b.leanGoal:0,25,dt);
+   b.slidePose=ease(b.slidePose||0,b.hp&&b.slideGoal?1:0,20,dt);
    // Complete the last reaching pose on release instead of replaying
    // the whole pull backwards if the final network sample was dropped.
    if(!b.hp)b.pull=0;
@@ -18600,7 +18641,7 @@ function pressCommand(raw){
  const code=controls.press(raw);if(!code)return;
  keys.add(code);
  if(code==='KeyP'){pause();return}
- if(code==='Tab'){a.actions.clear();actionPopups.clear();a.bigMap=true;a.mapFloor=0;stopFire();mouseAim=false;a.contact=a.swing=0}
+ if(code==='Tab'){cancelSlide(p);a.actions.clear();actionPopups.clear();a.bigMap=true;a.mapFloor=0;stopFire();mouseAim=false;a.contact=a.swing=0}
  if(a.bigMap){
    if(!L.arena&&/^Digit[123]$/.test(code))a.mapFloor=+code.slice(-1);
    return;
@@ -18612,7 +18653,7 @@ function pressCommand(raw){
  if(code==='KeyF'&&a.burn&&!a.complete){
    if(!a.douse){
      stopFire();mouseAim=false;autoLoad=0;a.reload=-1;a.contact=a.swing=0;
-     a.douse=2;audio.play('pat',.72);
+     cancelSlide(p);a.douse=2;audio.play('pat',.72);
    }
    return;
  }
@@ -18640,14 +18681,18 @@ function pressCommand(raw){
    if(code==='KeyF'){
      const dir=L.lab.ladder.near(p),line=L.extra.nearRope(p);
      if(dir||line){
+       cancelSlide(p);
        stopFire();mouseAim=false;a.contact=a.swing=0;
        if(dir)L.lab.ladder.mount(p,dir);else L.extra.mountRope(p,line);
        audio.play('click',.69);
      }
    }
-   if(code==='KeyZ'&&p.onGround)p.prone=!p.prone;
-   if(code==='ControlLeft'||code==='ControlRight')p.prone=false;
-   if(code==='Space'&&p.onGround&&!p.prone&&!down('ControlLeft')&&p.low<.65&&p.flat<.18){
+   if(code==='KeyZ'&&p.onGround){cancelSlide(p);p.prone=!p.prone}
+   if(code==='ControlLeft'){
+     if(!mouseAim&&down('ShiftLeft')&&down('KeyW')&&!down('KeyS')&&startSlide(a))audio.play('slide',.68);
+     p.prone=false;
+   }
+   if(code==='Space'&&p.onGround&&!p.slide&&!p.prone&&!down('ControlLeft')&&p.low<.65&&p.flat<.18){
      const plan=railAhead()||!a.swapT&&L.mantlePlan(p,a.bots);
      if(plan)beginPull(plan);
      else{p.vy=5.65;p.onGround=false;p.vaultUntil=a.t+.34;p.jumpY=p.y}
@@ -19104,9 +19149,12 @@ function movePlayer(dt){
  const lookDt=a.slot===3?dt/opticalScale():dt,turn=(down('ArrowRight')-down('ArrowLeft'))*1.9*lookDt;
  p.angle+=turn;p.pitch=clamp(p.pitch+(down('ArrowUp')-down('ArrowDown'))*1.4*lookDt,-1.46,1.46);
  const x=down('KeyD')-down('KeyA'),z=down('KeyW')-down('KeyS'),len=hypot(x,z)||1;
- const low=!p.climb&&!p.ride&&!p.mantle&&(p.prone||!a.actions.dodging&&(down('ControlLeft')||down('ControlRight')));
+ if(p.slide&&(a.complete||a.actions.evade))cancelSlide(p);
+ const slide=p.slide;
+ p.slidePose=slide?ease(p.slidePose||0,1,21,dt):p.slidePose>.001?ease(p.slidePose,0,16,dt):0;
+ const low=!p.climb&&!p.ride&&!p.mantle&&(slide||p.prone||!a.actions.dodging&&(down('ControlLeft')||down('ControlRight')));
  const run=(down('ShiftLeft')||down('ShiftRight'))&&z>0&&!mouseAim&&!low&&p.flat<.1&&!a.cooldown&&a.reload<0;
- p.low=ease(p.low,low?1:0,a.actions.dodging?21:14,dt);p.flat=ease(p.flat,p.prone?1:0,a.actions.dodging?18:10,dt);
+ p.low=ease(p.low,low?1:0,slide?25:a.actions.dodging?21:14,dt);p.flat=ease(p.flat,p.prone?1:0,a.actions.dodging?18:10,dt);
  a.sprint=ease(a.sprint,run?1:0,11,dt);
  if(p.climb||p.grip)p.grip=clamp((p.grip||0)+(p.climb?1:-1)*dt*6);
  if(p.mantle){
@@ -19157,14 +19205,20 @@ function movePlayer(dt){
    m.fade=1-u*u*(3-2*u);
    if(u===1)p.release=null;
  }
- const speed=(4.75+2.72*a.sprint)*(1-.49*p.low)*(1-.54*p.flat)*(1-.4*a.ads);
- const vx=(x*cos(p.angle)+z*sin(p.angle))*speed/len,vz=(x*sin(p.angle)-z*cos(p.angle))*speed/len;
- p.vx=ease(p.vx,vx,18,dt);p.vz=ease(p.vz,vz,18,dt);
+ if(slide){
+   // Midpoint integration keeps the 5.04 m glide consistent at low FPS.
+   const speed=10.8-7.2*(slide.age+dt*.5)/slideDuration;
+   p.vx=slide.x*speed;p.vz=slide.z*speed;slide.age+=dt;
+ }else{
+   const speed=(4.75+2.72*a.sprint)*(1-.49*p.low)*(1-.54*p.flat)*(1-.4*a.ads);
+   const vx=(x*cos(p.angle)+z*sin(p.angle))*speed/len,vz=(x*sin(p.angle)-z*cos(p.angle))*speed/len;
+   p.vx=ease(p.vx,vx,18,dt);p.vz=ease(p.vz,vz,18,dt);
+ }
  const ox=p.x,oz=p.z;
  // Scale distance after acceleration so switching off never leaves excess
  // velocity. Each contact stays within a quarter of the .36 m body radius.
  const factor=a.actions.evade?evadeSpeedFactor:1;
- const parts=factor===1?1:Math.max(1,Math.ceil(hypot(p.vx,p.vz)*dt*factor/.085));
+ const parts=Math.max(1,Math.ceil(hypot(p.vx,p.vz)*dt*factor/.085));
  const stride=dt*factor/parts;
  let floor;
  for(let i=0;i<parts;i++){
@@ -19181,19 +19235,25 @@ function movePlayer(dt){
    if(p.vy< -3.2)audio.play('land',.75);
    p.vy=0;p.y=floor;p.onGround=true;p.tuck=false;p.vaultUntil=0;
  }else p.onGround=false;
- // Keep the original step sounds, head bob and movement animation cadence.
  const moved=hypot(p.x-ox,p.z-oz)/factor;
+ if(slide){
+   // A head-on contact absorbs momentum. Glancing contact still follows
+   // the tangent resolved by travel(), without pushing through a corner.
+   if(moved<.3*dt*hypot(p.vx,p.vz))cancelSlide(p);
+   else if(!p.onGround||slide.age>=slideDuration-1e-8)p.slide=null;
+ }
  a.move=ease(a.move,p.onGround?clamp(moved/dt/4.65):0,10,dt);
- p.walk+=moved; a.phase=p.walk*2.18;
+ if(!slide)p.walk+=moved;
+ a.phase=p.walk*2.18;
  const step=Math.floor(a.phase/Math.PI);
  if(step!==p.step&&p.onGround)audio.play('step',.56+.23*a.sprint-.25*p.low);
- p.step=step;p.eye=p.y+1.65-p.low*.56-p.flat*.64+sin(a.phase*2)*a.move*.012*(1-a.ads*.72);
+ p.step=step;p.eye=p.y+1.65-p.low*.56-p.flat*.64+sin(a.phase*2)*a.move*.012*(1-a.ads*.72)*(1-p.slidePose);
  if(p.release)p.eye+=p.release.offset*p.release.fade;
  a.zone=L.zoneAt(p.x,p.z,p.y);
  for(let b of station.supplies)if(b.mesh.visible&&hypot(b.x-p.x,b.z-p.z)<1.31&&Math.abs(p.y-b.y)<1){
-   if(a.hp>=100&&a.weapons.every(g=>g.stock>=g.cap*3))continue;
+   if(a.hp>=100&&a.weapons.every(g=>g.stock>=g.reserve))continue;
    b.mesh.visible=false;audio.play('pickup');a.hp=100;
-   for(let g of a.weapons)g.stock=g.cap*3;
+   for(let g of a.weapons)g.stock=g.reserve;
    tip('生命和备用弹药已补满');
  }
 
@@ -19241,7 +19301,7 @@ function step(dt){
  movePlayer(dt);if(mode!=='playing')return;
  updateLean(dt);
  if(a.actions.spin)alignSight();
- if(!p.onGround||a.douse||p.release||p.prone||p.low>.64||p.flat>.18||a.ads>.14||a.swapT||a.complete||a.bigMap)a.mantleHint=null;
+ if(!p.onGround||a.douse||p.slide||p.release||p.prone||p.low>.64||p.flat>.18||a.ads>.14||a.swapT||a.complete||a.bigMap)a.mantleHint=null;
  else if(!(a.hintAt>a.t)){
    a.hintAt=a.t+.06;a.mantleHint=railAhead()||L.mantlePlan(p,a.bots);
  }
@@ -19279,7 +19339,8 @@ function render(dt){
  const hoist=retain*smooth(t/.17)*(1-smooth((t-.71)/.29));
  const tilt=m?Math.min(0,-.51+.17*(m.top-m.y-.94)-lookPitch()):0;
  const nod=retain*smooth(t/.287)*(1-smooth((t-.38)/.553));
- camera.rotation.set(lookPitch()+tilt*nod,-lookYaw(),-.155*lean+.025*nod*sin(t*7.1),'YXZ');
+ const skid=p.slidePose*(1-a.ads);
+ camera.rotation.set(lookPitch()+tilt*nod,-lookYaw(),-.155*lean+.025*nod*sin(t*7.1)+.036*skid,'YXZ');
  // Magnification multiplies the projected size, even on ultrawide displays.
  const hfov=horizontalFov(settings.fov*(a.slot===3?1:1-.304*a.ads),camera.aspect);
  camera.fov=360/Math.PI*Math.atan(Math.tan(hfov/2)/camera.aspect/opticalScale());camera.updateProjectionMatrix();
@@ -19311,7 +19372,7 @@ function render(dt){
      b.actor.root.rotation.y+=Math.atan2(sin(delta),cos(delta))*climb;
    }
    b.actor.update(dt,{unit:b.role?b:null,time:a.t,phase:b.phase,move:model.move,alert:b.alert,hit:b.hit,headHit:b.headHit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield,slot:b.slot,swing:b.swing,
-     climb,pull:b.pull||0,rung:climb?(by-rail.bottom)/rail.rung:0,turn:b.turn,spinPitch:b.spinPitch});
+     climb,pull:b.pull||0,slide:b.slidePose,rung:climb?(by-rail.bottom)/rail.rung:0,turn:b.turn,spinPitch:b.spinPitch});
    if(mark){
      const actor=b.actor;
      if(!actor.scanShape)addScanShape(actor);
@@ -19324,7 +19385,7 @@ function render(dt){
  }
  station.cull(camera,cameraFrustum);
  station.animate(a.t);
- vm.camera.rotation.z=.10*lean;
+ vm.camera.rotation.z=.10*lean-.13*skid;
  vm.climb(p,L.lab.ladder);vm.mantle(p);
  vm.update(dt,{douse:!p.climb&&!m?a.douse:0,time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swing:a.swing,handed:a.handed,cycle:a.cycle,zoom:a.zoom,hoist,swap:Math.max(a.swap,1.85*p.grip,1.83*hoist),skin:settings.skin});
  renderer.clear();renderer.render(scene,camera);
