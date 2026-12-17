@@ -42,6 +42,23 @@ button strong,.brand,h1,h2{font-family:Display,"Microsoft YaHei",sans-serif;font
 .mono,#best{font-family:Cond,Arial,sans-serif;font-weight:600}
 #notice{position:fixed;bottom:9%;left:50%;transform:translateX(-50%);padding:12px 20px;background:#10212af7;color:white;text-align:center;pointer-events:none;border-radius:6px}
 
+/* Sit just below the score or the multiplayer network indicator. */
+#actionPopups{
+  position:fixed;right:clamp(20px,min(2.07vw,3.67vh),58px);top:clamp(78px,min(8.2vw,14.5vh),229px);
+  display:grid;justify-items:end;gap:.4em;pointer-events:none;
+  font-size:clamp(12px,min(1.1vw,1.96vh),26px);
+}
+#actionPopups[data-team]{top:clamp(127px,min(13.15vw,23.3vh),368px)}
+#actionPopups>div{
+  display:flex;align-items:center;gap:.58em;padding:.58em .95em;
+  font-weight:600;color:#f6fafc;background:#071925eb;line-height:1.3;
+  border:1px solid #b5d9eb30;border-radius:6px;box-shadow:0 3px 12px #02132526;
+  animation:action-in .13s ease-out;
+}
+#actionPopups>div::before{content:"";width:.53em;height:.53em;border-radius:50%;background:#acbdc6}
+#actionPopups>[data-on]::before{background:#75ffcf;box-shadow:0 0 .52em #6bffd65c}
+@keyframes action-in{from{opacity:0;transform:translateX(.55em)}}
+
 /* The location fills the window. Shading keeps the landscape clear of text. */
 #home{background:radial-gradient(ellipse at 72% 37%,#376e78,#0c2631 56%,#05141c)}
 .artwork,.artwork img,.shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -795,6 +812,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
 </defs></svg>
 <canvas id="view"></canvas>
 <canvas id="hud"></canvas>
+<div id="actionPopups" role="log" aria-live="polite" aria-relevant="additions"></div>
 <main id="home" data-map="core" class="reading">
   <div class="artwork" aria-hidden="true">
     <img id="still" alt="" draggable="false">
@@ -852,7 +870,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.23.1</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.23.2</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -17628,6 +17646,7 @@ function createRoundActions(layout){
      if(state.evade)state.wasProne=p.prone;
      else p.prone=state.wasProne&&p.onGround;
    }
+   return id;
  }
  function advance(a,dt){
    const p=a.p;
@@ -17726,12 +17745,35 @@ function createRoundActions(layout){
  return Object.assign(state,{press,release:code=>held.delete(code),clear,advance,acquire});
 }
 
+// Only a completed local double tap gets feedback. A second toggle
+// replaces its own status without hiding the other keys' feedback.
+function createActionPopups(container){
+ const cards=new Map();
+ const names={spin:'旋转锁头',reveal:'全局透视',evade:'自动趴起与探头'};
+ function dismiss(id){
+   const entry=cards.get(id);
+   if(!entry)return;
+   clearTimeout(entry.timer);entry.card.remove();cards.delete(id);
+ }
+ function update(id,enabled,team){
+   dismiss(id);
+   const card=document.createElement('div');
+   card.textContent=names[id]+(enabled?'已开启':'已关闭');
+   card.toggleAttribute('data-on',enabled);
+   container.toggleAttribute('data-team',team);
+   container.append(card);
+   cards.set(id,{card,timer:setTimeout(()=>dismiss(id),1800)});
+ }
+ return {update,clear:()=>cards.forEach((_,id)=>dismiss(id))};
+}
+
 </script>
 <script>
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id),view=$('view'),panel=$('panel'),audio=createSound();
 const controls=createControls($,panel),key=controls.label;
+const actionPopups=createActionPopups($('actionPopups'));
 let L=createLayout(),hud=createHUD($('hud'),L,key);
 const worlds={
  core:{L,hud},
@@ -18139,6 +18181,7 @@ function initRound(){
 function stopFire(){fireHeld=false;queued=0}
 function resetInput(){
  controls.clear();keys.clear();stopFire();mouseAim=false;
+ actionPopups.clear();
  if(p)p.peek=null;
  if(a){a.actions.clear();a.bigMap=false;a.contact=0;a.swing=0}
 }
@@ -18530,7 +18573,10 @@ window.addEventListener('keydown',e=>{
  if(['F11','F12','PrintScreen'].includes(e.code))return;
  e.preventDefault();if(e.repeat)return;
  if(e.code==='Escape'){pause();return}
- if(a.hp>0&&!a.complete&&!a.bigMap)a.actions.press(e,p);
+ if(a.hp>0&&!a.complete&&!a.bigMap){
+   const id=a.actions.press(e,p);
+   if(id)actionPopups.update(id,a.actions[id],!!a.pvp);
+ }
  pressCommand(e.code);
 });
 function releaseCommand(raw){
@@ -18545,7 +18591,7 @@ function pressCommand(raw){
  const code=controls.press(raw);if(!code)return;
  keys.add(code);
  if(code==='KeyP'){pause();return}
- if(code==='Tab'){a.actions.clear();a.bigMap=true;a.mapFloor=0;stopFire();mouseAim=false;a.contact=a.swing=0}
+ if(code==='Tab'){a.actions.clear();actionPopups.clear();a.bigMap=true;a.mapFloor=0;stopFire();mouseAim=false;a.contact=a.swing=0}
  if(a.bigMap){
    if(!L.arena&&/^Digit[123]$/.test(code))a.mapFloor=+code.slice(-1);
    return;
