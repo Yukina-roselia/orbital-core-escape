@@ -870,7 +870,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.23.2</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.23.3</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -16595,7 +16595,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
  function compact(d){
    // Extended poses use the ordinary object form so an older host can
    // still process movement. State rows retain their original field order.
-   if(d.kind==='pose'&&!d.dir&&d.transient&&d.spinPitch===undefined)
+   if(d.kind==='pose'&&!d.dir&&d.transient&&d.spinPitch===undefined&&!d.fast)
      return ['p',d.round,d.seq,d.life,d.pos,d.slot,d.lean,d.pull,d.at,d.after||0];
    if(d.kind!=='state'||d.phase!=='play')return d;
    return ['s',d.seq,d.round,d.goal,d.duration,d.maxHp,d.scores,d.remaining,
@@ -17052,6 +17052,8 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
 </script>
 <script>
 'use strict';
+// Shared by local travel and the host's horizontal movement check.
+const evadeSpeedFactor=5;
 // Four game slots, rebuilt for each round. Solo and the room host read
 // the same virtual attributes. No client-supplied score, reach or damage.
 function headFactor(base=2.55,bonus=1){
@@ -17134,7 +17136,7 @@ function createMatch(L,name,invitation,events){
  // the last ordered sequence, separately from the latest movement sample.
  let after=0,dirty=false,keyframeAt=0;
  const history=[];
- let lastInput='',lastSlot=-1,lastLean=0,lastPull=0,lastSpinPitch,lastMove=0,lastPulse=0,lastLobby='',frameAt=0;
+ let lastInput='',lastSlot=-1,lastLean=0,lastPull=0,lastSpinPitch,lastFast=false,lastMove=0,lastPulse=0,lastLobby='',frameAt=0;
  const spawns=[
    [[32.86,4.23,-4.2,-.17],[35.76,5.32,-4.2,-.54],[38.63,4.48,-4.2,-.96],[41.37,4.6,-4.2,-1.12]],
    [[-42.55,-42.2,-10.6,Math.PI],[-46.47,-41.53,-10.6,-2.85],[-38.13,-42.37,-10.6,Math.PI],[-44.66,-43.53,-10.6,2.73]]
@@ -17150,7 +17152,7 @@ function createMatch(L,name,invitation,events){
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
    b.pos=[s.x,s.y,s.z,s.angle,0,0,0];b.peek=null;b.pull=0;b.spinPitch=undefined;b.slot=override?0:b.slot??0;b.readyAt=kit.map(()=>0);
    b.life++;b.hp=maxHp;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
-   b.held=null;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
+   b.held=null;b.fast=false;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
  }
  // Match test hook
  const broadcast=m=>net.broadcast(roster.keys(),m);
@@ -17319,6 +17321,7 @@ function createMatch(L,name,invitation,events){
    if(!Array.isArray(v)||v.length!==7||!v.every(Number.isFinite))return;
    const [x,y,z,angle,low,flat,move]=v,now=clock(),lean=m.lean??0;
    if(!Number.isFinite(lean)||Math.abs(lean)>1)return;
+   if(m.fast!==undefined&&typeof m.fast!=='boolean')return;
    if(m.spinPitch!==undefined&&(!Number.isFinite(m.spinPitch)||Math.abs(m.spinPitch)>1.571))return;
    const pull=m.pull??0;
    if(!Number.isFinite(pull)||pull<0||pull>1||pull&&m.dir)return;
@@ -17339,7 +17342,10 @@ function createMatch(L,name,invitation,events){
      // Deduct actual travel from host time, not the spacing of packets in a
      // burst. Sender deltas only trim unused time, they never grant credit.
      const budget=Math.min(16,b.credit+elapsed);
-     const cost=Math.max(Math.hypot(x-u,z-w)/8.3,Math.abs(y-h)/12);
+     // A final fast sample can be lost just before the reliable key-off
+     // update. Account for that interval, then restore the normal limit.
+     const rate=m.fast||b.fast?evadeSpeedFactor:1;
+     const cost=Math.max(Math.hypot(x-u,z-w)/(8.3*rate),Math.abs(y-h)/12);
      if(cost>budget)return;
      // Position is rounded to a millimetre on the wire. Test both sides
      // of a prop edge and allow for the floor falling away on downhill jumps.
@@ -17350,7 +17356,7 @@ function createMatch(L,name,invitation,events){
      b.sent=sent;
    }else b.sent=Number.isSafeInteger(m.at)?m.at:null;
    dirty=true;
-   b.pos=v;b.seq=m.seq;b.last=now;b.slot=m.slot??b.slot;b.pull=pull;b.spinPitch=m.spinPitch;
+   b.pos=v;b.seq=m.seq;b.last=now;b.slot=m.slot??b.slot;b.pull=pull;b.spinPitch=m.spinPitch;b.fast=!!m.fast;
    // Keep the seven movement fields compatible with earlier rooms. Peeking
    // never consumes movement credit or changes the player's floor.
    b.peek=lean?L.leanView(x,y,z,angle,low,flat,lean):null;
@@ -17434,18 +17440,20 @@ function createMatch(L,name,invitation,events){
    if(scores[b.team]>=goal)finish('达到目标分数');
    else if(victim)publish(true);
  }
- function input(pos,dir,slot=0,lean=0,pull=0,paused=false,spinPitch){
+ function input(pos,dir,slot=0,lean=0,pull=0,paused=false,spinPitch,fast=false){
    if(closed||phase!=='play'||life<0)return;
    const now=clock();
    // Deliver the release even when pausing stops the frame loop.
    lean=Math.round(lean*1000)/1000;
    pull=Math.round(pull*1000)/1000;
-   const release=paused||(spinPitch==null)!==(lastSpinPitch==null)||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
+   const release=paused||fast!==lastFast||(spinPitch==null)!==(lastSpinPitch==null)||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
    if(!dir&&!release&&now-lastMove<.016)return;
    if(!dir&&!release&&lastLean===lean&&lastPull===pull&&lastSpinPitch===spinPitch&&lastInput&&
       now-lastMove<.85&&pos.every((n,i)=>n===lastInput[i]))return;
    lastInput=pos;lastMove=now;lastLean=lean;lastSlot=slot;lastPull=pull;lastSpinPitch=spinPitch;
    const m={kind:'pose',round,seq:++out,life,pos,dir,slot,lean,pull,spinPitch,at:Math.round(now*1000),transient:!dir&&!release};
+   lastFast=fast;
+   if(fast)m.fast=true;
    if(dir)m.view=lastSnap;
    if(!m.transient)after=m.seq;
    else if(after)m.after=after;
@@ -18343,7 +18351,7 @@ function playerPose(){
 }
 function sendPose(dir,slot=a.slot){
  const pitch=a.actions.rotating?Math.round(p.pitch*1000)/1000:undefined;
- match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch);
+ match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch,a.actions.evade);
 }
 function setPosition([x,y,z]){
  Object.assign(p,{x,y,z,vaultUntil:0,ride:null,climb:null,mantle:null,release:null,grip:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
@@ -18378,14 +18386,15 @@ function trackPeer(b,q,now){
    b.interval=clamp(b.interval*.56+dt*.44,.017,.073);
    b.noise=b.noise*.68+Math.min(.105,Math.abs(gap-dt))*.32;
  }
- const catchup=hypot(x-b.x,z-b.z)/17;
+ // Give a fast peer the same smoothing time as a normal runner.
+ const speed=valid?dist/dt:0;
+ const catchup=hypot(x-b.x,z-b.z)/Math.max(17,2*speed);
  b.blend=b.span=clamp(Math.max(catchup,.92*b.interval+.42*b.noise),.019,.106);
  b.offsetX=b.drawX-b.x;b.offsetZ=b.drawZ-b.z;
  b.extra=0;b.foreX=b.foreZ=0;
  // Only extend a stable, level run, and only on the display model. The
  // collision body stays on the confirmed segment. Check the upcoming
  // floor and wall before allowing at most 32 cm of visual continuation.
- const speed=valid?dist/dt:0;
  if(speed>1.4&&speed<8.4&&q.hp&&move>.46&&b.move>.46&&!flat&&!q.pull&&
     Math.abs(y-old[1])<.01&&dx*b.dx+dz*b.dz>dist*b.travel*.93&&
     hypot(x-p.x,z-p.z)>2.1){
@@ -19152,9 +19161,18 @@ function movePlayer(dt){
  const vx=(x*cos(p.angle)+z*sin(p.angle))*speed/len,vz=(x*sin(p.angle)-z*cos(p.angle))*speed/len;
  p.vx=ease(p.vx,vx,18,dt);p.vz=ease(p.vz,vz,18,dt);
  const ox=p.x,oz=p.z;
- L.travel(p,p.vx*dt,p.vz*dt,a.bots);
- const floor=L.ground(p.x,p.z,.36,p.y);
- if(p.onGround&&L.onGrade(p.y-floor,hypot(p.x-ox,p.z-oz)))p.y=floor;
+ // Scale distance after acceleration so switching off never leaves excess
+ // velocity. Each contact stays within a quarter of the .36 m body radius.
+ const factor=a.actions.evade?evadeSpeedFactor:1;
+ const parts=factor===1?1:Math.max(1,Math.ceil(hypot(p.vx,p.vz)*dt*factor/.085));
+ const stride=dt*factor/parts;
+ let floor;
+ for(let i=0;i<parts;i++){
+   const fromX=p.x,fromZ=p.z;
+   L.travel(p,p.vx*stride,p.vz*stride,a.bots);
+   floor=L.ground(p.x,p.z,.36,p.y);
+   if(p.onGround&&L.onGrade(p.y-floor,hypot(p.x-fromX,p.z-fromZ)))p.y=floor;
+ }
  p.vy=Math.max(-11.9,p.vy-17.5*dt);p.y+=p.vy*dt;
  const maxY=L.overhead(p.x,p.z,.36,p.y)-1.82;
  if(p.tuck)p.low=Math.max(p.low,clamp((p.y-maxY+.02)/.56));
@@ -19163,7 +19181,8 @@ function movePlayer(dt){
    if(p.vy< -3.2)audio.play('land',.75);
    p.vy=0;p.y=floor;p.onGround=true;p.tuck=false;p.vaultUntil=0;
  }else p.onGround=false;
- const moved=hypot(p.x-ox,p.z-oz);
+ // Keep the original step sounds, head bob and movement animation cadence.
+ const moved=hypot(p.x-ox,p.z-oz)/factor;
  a.move=ease(a.move,p.onGround?clamp(moved/dt/4.65):0,10,dt);
  p.walk+=moved; a.phase=p.walk*2.18;
  const step=Math.floor(a.phase/Math.PI);
