@@ -1155,7 +1155,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.0</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.1</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -3462,10 +3462,10 @@ function createYardLayout(){
 'use strict';
 // Pier 07 is generated locally. Hierarchies are flattened into static batches
 // by material, with no per-container draw loop or external texture requests.
-function* yardSections(T,scene,L){
-  return yield* outdoorSections(T,scene,L,pierGeometry);
+function* yardSections(T,scene,L,mobile=false){
+  return yield* outdoorSections(T,scene,L,pierGeometry,mobile);
 }
-function* outdoorSections(T,scene,L,build){
+function* outdoorSections(T,scene,L,build,mobile=false){
   const pi=Math.PI,half=pi/2,both=[-1,1];
   let seed=71349;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -3481,13 +3481,14 @@ function* outdoorSections(T,scene,L,build){
   const sh=sun.shadow;
   Object.assign(sh.camera,{left:-27,right:27,top:28,bottom:-26,near:.5,far:85});
   if(L.duel)Object.assign(sh.camera,{left:-20,right:20,top:21,bottom:-19});
-  sh.camera.updateProjectionMatrix();sh.mapSize.set(2048,2048);
+  const shadowSize=mobile?1024:2048;
+  sh.camera.updateProjectionMatrix();sh.mapSize.set(shadowSize,shadowSize);
   sh.bias=-.00022;sh.normalBias=.022;sh.radius=1.5;sh.autoUpdate=false;sh.needsUpdate=true;
 
   function paint(w,h,draw,repeat=false){
     const c=document.createElement('canvas');c.width=w;c.height=h;
     draw(c.getContext('2d'),w,h);
-    const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
+    const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=mobile?2:4;
     if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping;
     return t;
   }
@@ -3495,6 +3496,7 @@ function* outdoorSections(T,scene,L,build){
   const unlit=(map,opt={})=>new T.MeshBasicMaterial({map,vertexColors:true,...opt});
   const plain=lit(null),glow=unlit(null),batch=new Map();
   const cube=new T.BoxGeometry(),panel=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,14);
+  const pin=mobile?new T.CylinderGeometry(1,1,1,6):tube;
   const up=new T.Vector3(0,1,0),point=new T.Vector3(),normal=new T.Vector3(),dir=new T.Vector3();
   const tint=new T.Color(),rot=new T.Quaternion(),euler=new T.Euler(0,0,0,'YXZ');
   let origin={x:0,y:0,z:0,yaw:0,c:1,s:0};
@@ -3520,7 +3522,7 @@ function* outdoorSections(T,scene,L,build){
   }
   function setRot(ry=0,rx=0,rz=0){rot.setFromEuler(euler.set(rx,origin.yaw+ry,rz,'YXZ'))}
   function box(x,y,z,w,h,d,c,m=plain,ry=0,rx=0,rz=0){setRot(ry,rx,rz);emit(cube,x,y,z,w,h,d,c,m)}
-  function cyl(x,y,z,r,h,c,m=plain,rx=0,rz=0){setRot(0,rx,rz);emit(tube,x,y,z,r,h,r,c,m)}
+  function cyl(x,y,z,r,h,c,m=plain,rx=0,rz=0){setRot(0,rx,rz);emit(r<.12?pin:tube,x,y,z,r,h,r,c,m)}
   function face(x,y,z,w,h,m,ry=0,rx=0,c=0xffffff,u=1,v=1){
     setRot(ry,rx);emit(panel,x,y,z,w,h,1,c,m,u,v);
   }
@@ -3577,7 +3579,7 @@ function* outdoorSections(T,scene,L,build){
   }
   // Split the long work into event-loop turns so the boot menu stays live.
   yield 9;
-  yield* build({T,L,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,cube,panel,tube,at,
+  yield* build({T,L,mobile,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,cube,panel,tube,at,
     emit,setRot,box,cyl,face,bar,seal,fill,line,lettering,poly,grain,fade,spot,weather});
   // A wrapped, seeded panoramic sky. Clouds are sampled once, not in the
   // frame shader. A single dome fills the horizon from every viewing angle.
@@ -3606,15 +3608,15 @@ function* outdoorSections(T,scene,L,build){
     }
     c.putImageData(data,0,0);
   });
-  const dome=new T.Mesh(new T.SphereGeometry(165,48,28),new T.MeshBasicMaterial({map:skyMap,side:T.BackSide,fog:false,depthWrite:false}));
+  const dome=new T.Mesh(new T.SphereGeometry(165,mobile?32:48,mobile?18:28),new T.MeshBasicMaterial({map:skyMap,side:T.BackSide,fog:false,depthWrite:false}));
   dome.renderOrder=-5;scene.add(dome);
   yield 73;
-  const supplies=createSupplyCases(T,scene,L);
+  const supplies=createSupplyCases(T,scene,L,mobile);
   return {supplies,cull(){},refreshLight(){sh.needsUpdate=true},animate(t){
     for(const b of supplies)if(b.mesh.visible){b.mesh.position.y=.32+.048*Math.sin(t*2.6+b.z);b.mesh.rotation.y=t*.49}
   }};
 }
-function* pierGeometry({T,L,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,cube,panel,tube,at,
+function* pierGeometry({T,L,mobile,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,cube,panel,tube,at,
   emit,setRot,box,cyl,face,bar,seal,fill,line,lettering,poly,grain,fade,spot,weather}){
   const Y=L.yard,r=Y.size/2;
   const colors={red:0xc04429,ocean:0x2268a0,lagoon:0x148380,ink:0x29405a,gold:0xf9a72b,ivory:0xd9d7c9};
@@ -3846,7 +3848,7 @@ function* pierGeometry({T,L,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,cu
             cyl(sx,1.3,.031,.023,2.33,zinc);
             for(let y of [.32,1.28,2.28]){
               box(sx,y,.021,.087,.077,.07,steel);
-              box(sx,y+.018,.061,.093,.022,.016,zinc);
+              if(!mobile)box(sx,y+.018,.061,.093,.022,.016,zinc);
             }
             box(sx-p*.114,.88,.068,.278,.041,.044,zinc);
             box(sx-p*.184,.88,.096,.095,.067,.027,black);
@@ -4123,8 +4125,10 @@ function* pierGeometry({T,L,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,cu
     }
     for(let i=-5;i<=5;i++)for(let k=0,n=Math.floor(rand()*3)+1;k<n;k++){
       const x=i*6.24,z=-25.2;
-      box(x,1.27+k*2.55,z,6.12,2.5,2.43,pick(Object.values(colors)),rust);
-      for(let j=0;j<11;j++)box(x+(j-5)*.55,1.27+k*2.55,z+1.237,.099,2.19,.065,steel);
+      const tint=pick(Object.values(colors));
+      box(x,1.27+k*2.55,z,6.12,2.5,2.43,tint,rust);
+      if(mobile)face(x,1.27+k*2.55,z+1.23,6.12,2.5,distant,0,0,tint);
+      else for(let j=0;j<11;j++)box(x+(j-5)*.55,1.27+k*2.55,z+1.237,.099,2.19,.065,steel);
     }
     for(let X of [-23,-13,14,23])at(X,0,-20.86,0,()=>{
       const h=13+rand()*4;
@@ -4238,10 +4242,10 @@ function createDuelLayout(){
 'use strict';
 // Sun Court · an open plaza. Only the two short screens and two stepped
 // plinths enter the court. All the architecture stays along its perimeter.
-function* duelSections(T,scene,L){
-  return yield* outdoorSections(T,scene,L,sunCourt);
+function* duelSections(T,scene,L,mobile=false){
+  return yield* outdoorSections(T,scene,L,sunCourt,mobile);
 }
-function* sunCourt({T,L,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,at,emit,setRot,
+function* sunCourt({T,L,mobile,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,at,emit,setRot,
   box,cyl,face,bar,seal,fill,line,lettering,poly,grain,fade,spot}){
   const sin=Math.sin,cos=Math.cos,tau=2*pi;
   const bone=0xf4dfb7,stone=0xd5ad86,clay=0xcc5e38,cream=0xfff2d1,brass=0xffb849,ink=0x263456,
@@ -4477,9 +4481,10 @@ function* sunCourt({T,L,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,at,emi
   }
   // Cypresses and cascades of flowers are low-poly silhouettes gathered
   // into the same batches as the villa. They never add invisible colliders.
-  const leaf=new T.DodecahedronGeometry(1,0);
+  const leaf=mobile?new T.IcosahedronGeometry(1,0):new T.DodecahedronGeometry(1,0);
+  const bud=mobile?new T.OctahedronGeometry(1,0):leaf;
   function crown(x,y,z,w,h,d,t){
-    setRot(rand()*pi,rand()*.44,rand()*.4-.2);emit(leaf,x,y,z,w,h,d,t);
+    setRot(rand()*pi,rand()*.44,rand()*.4-.2);emit(w<.25?bud:leaf,x,y,z,w,h,d,t);
   }
   function cypress(x,y,z,h){
     cyl(x,y+h*.23,z,.098,h*.46,wood);
@@ -4646,7 +4651,7 @@ function* sunCourt({T,L,pi,half,both,rand,pick,paint,lit,unlit,plain,glow,at,emi
     }
     disk(c,19,'#f1b954');grain(c,w,h,10);
   }),{alphaTest:.5});
-  const cap=new T.SphereGeometry(1,20,8,0,tau,0,half);
+  const cap=new T.SphereGeometry(1,mobile?14:20,mobile?5:8,0,tau,0,half);
   function dome(x,y,z,r,h,t){
     setRot();emit(cap,x,y,z,r,h,r,t);
     cyl(x,y,z,r*1.021,.154,brass);cyl(x,y+h+.34,z,.06,1.2,brass);
@@ -4846,12 +4851,12 @@ function furnishExecutive(K,props){
   const sin=Math.sin,cos=Math.cos;
   let seed=190023;
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  const stock=new Map(),cube=new T.BoxGeometry(),sheet=new T.PlaneGeometry(),pin=new T.CylinderGeometry(1,1,1,14);
+  const stock=new Map(),cube=new T.BoxGeometry(),sheet=new T.PlaneGeometry(),pin=new T.CylinderGeometry(1,1,1,K.mobile?8:14);
   // Indexed, uniformly rounded edges. Radius is expressed in scene units on every face.
   function rounded(w,h,d,r,n=2){
     // One bevel on small hard edges and two on upholstery. Extra loops
     // on the piping were smaller than a pixel, even from the seat edge.
-    n=Math.min(n,r<=.036?1:2);
+    n=Math.min(n,K.mobile||r<=.036?1:2);
     const key=[w,h,d,r,n].join('/');
     if(stock.has(key))return stock.get(key);
     const seg=n*2+1,g=new T.BoxGeometry(w,h,d,seg,seg,seg);
@@ -5158,7 +5163,7 @@ function growExecutive(K,props){
     };
   }
   function frond(x,y,z,az,len,elev,bend,color){
-    const mesh=leaves(2),X=sin(az),Z=cos(az),N=len>.9?15:11,spread=.144+rnd()*.051,tilt=rnd()*.23;
+    const mesh=leaves(2),X=sin(az),Z=cos(az),N=K.mobile?(len>.9?10:7):len>.9?15:11,spread=.144+rnd()*.051,tilt=rnd()*.23;
     const rib=t=>{
       const q=elev-bend*t,h=len/bend*(cos(q)-cos(elev)),r=len/bend*(sin(elev)-sin(q));
       return [x+X*r,y+h,z+Z*r];
@@ -5173,7 +5178,7 @@ function growExecutive(K,props){
       const t=.06+.867*(j+.36*rnd())/N;
       
       const span=len*spread*(.72+.5*rnd())*pow(sin(PI*t),.51);
-      const width=len*(.018+.01*rnd())*(1-.38*t);
+      const width=len*(.018+.01*rnd())*(1-.38*t)*(K.mobile?1.35:1);
       const lean=.056+t*.106,twist=(rnd()-.52)*.022;
       for(let k=0;k<3;k++){
         const f=k*.5,[rx,ry,rz]=rib(t+lean*f),reach=f*span*side;
@@ -5203,7 +5208,7 @@ function growExecutive(K,props){
     const phase=rnd()*tau,count=red?10:9;
     for(let j=0;j<count;j++){
       const f=j/(count-1),a=phase+2.4*j,X=sin(a),Z=cos(a),n=h*(.72+.37*rnd());
-      let stemH=n*(.48-.27*f),reach=n*(.079+.29*f),div=red?6:7;
+      let stemH=n*(.48-.27*f),reach=n*(.079+.29*f),div=K.mobile?4:red?6:7;
       const dx=reach*X,dz=reach*Z;
       stem(x,y-.04,z,dx,stemH+.04,dz,.008*n,red?'#873517':'#416622');
       const w=n*(red?.11:.181)*(.8+.36*rnd()),l=n*(.5+.18*rnd());
@@ -5525,7 +5530,7 @@ function buildStation(scene,L){
   while(!step.done)step=job.next();
   return step.value;
 }
-function* stationSections(scene,L){
+function* stationSections(scene,L,mobile=false){
   const T=THREE,PI=Math.PI,sin=Math.sin,cos=Math.cos;
   let seed=109172;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -5537,7 +5542,7 @@ function* stationSections(scene,L){
   function paint(w,h,fn){
     const cvs=document.createElement('canvas');cvs.width=w;cvs.height=h;
     fn(cvs.getContext('2d',{willReadFrequently:true}),w,h);
-    const tex=new T.CanvasTexture(cvs);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+    const tex=new T.CanvasTexture(cvs);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=mobile?2:4;
     return tex;
   }
   function grit(c,w,h,n){
@@ -5565,7 +5570,7 @@ function* stationSections(scene,L){
     c.fillStyle=g;c.fillRect(0,0,128,128);
   });
   // Batch architecture by room and material. Bake skylight, edge occlusion and key light into vertex colors.
-  const batches=new Map(),geom=new T.BoxGeometry(),planeGeom=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,40),pool=new Map();
+  const batches=new Map(),geom=new T.BoxGeometry(),planeGeom=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,mobile?18:40),pool=new Map();
   const mat4=new T.Matrix4(),v=new T.Vector3(),n=new T.Vector3(),q=new T.Quaternion(),euler=new T.Euler(),pos=new T.Vector3(),size=new T.Vector3(),col=new T.Color();
   const base='#28343d',rail='#54626a',trim='#131c24',frost='#cfdae0',orange='#ef7129',led='#fff4d7',blue='#98f1ff';
   const cuts=new Map();
@@ -5594,7 +5599,7 @@ function* stationSections(scene,L){
   function instance(g,x,y,z,w,h,d,color,ry=0,rz=0,rx=0,m=metal,lit=true){
     const lights=lit&&(g===geom||g===planeGeom||g===tube)&&w*w+h*h+d*d<=4?localLights(x,z):lamps;
     if(g===geom&&lit&&Math.max(w,h,d)>1.8){
-      const span=Math.min(w,h,d)<.055?1.48:1.04;
+      const span=(Math.min(w,h,d)<.055?1.48:1.04)*(mobile?1.38:1);
       const grid=[w,h,d].map(k=>Math.max(1,Math.ceil(k/span))),key=grid.join('_');
       if(!cuts.has(key))cuts.set(key,new T.BoxGeometry(1,1,1,...grid));
       g=cuts.get(key);
@@ -5685,7 +5690,7 @@ function* stationSections(scene,L){
     }
     grit(c,w,h,26);
   }));
-  const K={T,PI,rand,indoors(){landscape=false},box,slab,neon,cyl,face,instance,label,texMat,paint,grit,halo,white,metal,wood,stone,scene,statue:L.props.find(b=>b.kind==='statue')};
+  const K={T,mobile,PI,rand,indoors(){landscape=false},box,slab,neon,cyl,face,instance,label,texMat,paint,grit,halo,white,metal,wood,stone,scene,statue:L.props.find(b=>b.kind==='statue')};
   function floor(x,z,y,w,d,style){
     const px=67,mat=texMat(paint(Math.round(px*w),Math.round(px*d),(c,W,H)=>{
       c.scale(W/w,H/d);c.translate(w/2-x,d/2-z);
@@ -5892,7 +5897,7 @@ function* stationSections(scene,L){
   // Axis of the lobby: solid tapered black stone, with polished inlays on its exposed sides.
   {
     const b=L.props.find(b=>b.kind==='fin'),h=b.h,a=Math.atan(1.89/h),len=Math.hypot(h,1.89);
-    const g=new T.BoxGeometry(b.w,h,b.d,14,12,6);
+    const g=new T.BoxGeometry(b.w,h,b.d,mobile?9:14,mobile?7:12,mobile?4:6);
     const p=g.attributes.position;
     for(let i=0;i<p.count;i++){
       const yy=p.getY(i)/h+.5,zz=p.getZ(i)/b.d+.5;
@@ -6133,7 +6138,7 @@ function* stationSections(scene,L){
     const g=new T.BufferGeometry();
     for(const [name,data,count] of [['position',b.p,3],['normal',b.n,3],['color',b.c,3],['uv',b.uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(data,count));
     g.setIndex(b.idx);g.computeBoundingSphere();const mesh=new T.Mesh(g,b.m);
-    mesh.userData.entry=b.entry;scene.add(mesh);
+    mesh.userData.entry=b.entry;if(mobile)mesh.matrixAutoUpdate=false;scene.add(mesh);
     if(b.landscape)exterior.push(mesh);
     else if(!b.entry){
       g.computeBoundingBox();
@@ -6141,7 +6146,7 @@ function* stationSections(scene,L){
     }
   }
   batches.clear();
-  const supplies=createSupplyCases(T,scene,L);
+  const supplies=createSupplyCases(T,scene,L,mobile);
 
   // The lobby and study are separated by one solid dividing wall.
   // Project a conservative cone through the opening. Test entire bounds,
@@ -6167,7 +6172,35 @@ function* stationSections(scene,L){
   }};
 }
 
-function createSupplyCases(T,scene,L){
+function createSupplyCases(T,scene,L,mobile=false){
+  if(mobile){
+    // The two crosses and luminous bands move with the box. Bake their
+    // colours and share a single draw per case instead of seven.
+    const positions=[],colors=[],unit=new T.BoxGeometry().toNonIndexed();
+    const {position,normal}=unit.attributes;
+    function part(x,z,w,h,d,tint){
+      const color=new T.Color(tint||0x64ffe1);
+      for(let i=0;i<position.count;i++){
+        positions.push(x+position.getX(i)*w,position.getY(i)*h,z+position.getZ(i)*d);
+        const l=tint?1.02+.42*normal.getY(i)-.12*normal.getX(i):1;
+        colors.push(l*color.r,l*color.g,l*color.b);
+      }
+    }
+    part(0,0,.77,.39,.56,0x294143);
+    for(const j of [-1,1]){
+      part(0,.28*j,.23,.069,.018);
+      part(0,.28*j,.069,.23,.018);
+      part(j*.295,0,.041,.42,.59);
+    }
+    unit.dispose();
+    const shape=new T.BufferGeometry(),ink=new T.MeshBasicMaterial({vertexColors:true});
+    shape.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    shape.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    return L.supply.map(([x,z,y])=>{
+      const mesh=new T.Mesh(shape,ink);mesh.position.set(x,.28,z);scene.add(mesh);
+      return {mesh,x,z,y:L.floorY(x,z,y)};
+    });
+  }
   const packGeo=new T.BoxGeometry(.77,.39,.56),packMat=new T.MeshLambertMaterial({color:0x294143});
   const crossMat=new T.MeshBasicMaterial({color:0x64ffe1});
   const supplies=L.supply.map(([x,z,y])=>{
@@ -6188,6 +6221,7 @@ function createSupplyCases(T,scene,L){
 (function (T) {
   'use strict';
   const V = T.Vector3, PI = Math.PI, sin = Math.sin, cos = Math.cos;
+  const mobile=typeof document!=='undefined'&&document.documentElement?.dataset?.edition==='mobile';
   const mix = (a,b,k) => a+(b-a)*k, smooth = T.MathUtils.smoothstep;
   const upAxis=new V(0,1,0);
   const forms = [], skeletonNames = ['pelvis','chest','head','tool','rotor'];
@@ -6230,7 +6264,7 @@ function createSupplyCases(T,scene,L){
     // Cross sections are given bottom to top as [height,width,depth,x,z].
     function loft(c, rows, cut=.32, tr=null) {
       const u=1-cut;
-      const outline=[[-u,1],[u,1],[1,u],[1,-u],[u,-1],[-u,-1],[-1,-u],[-1,u]];
+      const outline=cut===0?[[-1,1],[1,1],[1,-1],[-1,-1]]:[[-u,1],[u,1],[1,u],[1,-u],[u,-1],[-u,-1],[-1,-u],[-1,u]];
       let prev;
       for(const [y,w,d,x=0,z=0] of rows) {
         const ring=outline.map(([i,j])=>{
@@ -6238,8 +6272,8 @@ function createSupplyCases(T,scene,L){
           return tr ? v.applyMatrix4(tr) : v;
         });
         if(!prev) face(ring.slice().reverse(),c);
-        else for (let i=0; i<8; i++) {
-          const k=(i+1)%8;
+        else for (let i=0; i<ring.length; i++) {
+          const k=(i+1)%ring.length;
           face([prev[i],prev[k],ring[k],ring[i]],c);
         }
         prev=ring;
@@ -6248,10 +6282,11 @@ function createSupplyCases(T,scene,L){
     }
     function panel(c,x,y,z,w,h,d,rx=0,ry=0,rz=0,edge=0) {
       const tr=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz)).setPosition(x,y,z);
-      const hh=h/2, e=Math.min(edge,.4*hh,.25*w,.25*d);
+      const simple=mobile&&(edge<.009||Math.min(w,h,d)<.056);
+      const hh=h/2, e=simple?0:Math.min(edge,.4*hh,.25*w,.25*d);
       const rows=e ? [[-hh,w-2*e,d-2*e],[-hh+e,w,d],[hh-e,w,d],[hh,w-2*e,d-2*e]] :
         [[-hh,w,d],[hh,w,d]];
-      loft(c,rows,Math.min(.38,.014/Math.min(w,d)),tr);
+      loft(c,rows,simple?0:Math.min(.38,.014/Math.min(w,d)),tr);
     }
     use('pelvis');
     loft(rubber,[[-.11,.24,.17],[-.04,.338,.237],[.092,.312,.216]],.44);
@@ -6671,6 +6706,12 @@ function createSupplyCases(T,scene,L){
       shader.uniforms.signalColor={value:role?new V(...variants[role].signal):team===1?new V(.011,.42,1.32):new V(1.05,.074,.006)};
       shader.vertexShader='attribute float signal; varying float vSignal;\n'+
         shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSignal = signal;');
+      // Every vertex above has exactly one joint and weight 1. Fetch one
+      // matrix per vertex instead of blending four on the phone GPU.
+      if(mobile)shader.vertexShader=shader.vertexShader
+        .replace('#include <skinbase_vertex>','mat4 rigidBone=bindMatrixInverse * getBoneMatrix(skinIndex.x) * bindMatrix;')
+        .replace('#include <skinnormal_vertex>','objectNormal=mat3(rigidBone)*objectNormal;')
+        .replace('#include <skinning_vertex>','transformed=(rigidBone*vec4(transformed,1.0)).xyz;');
       shader.fragmentShader='uniform float signalPower; uniform vec3 signalColor; varying float vSignal;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance += signalPower * vSignal * signalColor;');
     };
@@ -6883,7 +6924,7 @@ function createSupplyCases(T,scene,L){
 </script>
 <script>
 // A self-lit first-person layer. All coordinates are local artwork units.
-function createViewmodel(){
+function createViewmodel(mobile=false){
  const T=THREE,scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,8,3600);
  const rig=new T.Group(), hand=new T.Group(), cell=new T.Group(), models=Array.from({length:4},()=>new T.Group());
  scene.add(rig,new T.HemisphereLight(0xe7f5ff,0x968374,1.52)); rig.add(hand,cell,...models);
@@ -6916,6 +6957,7 @@ function createViewmodel(){
  });
  weave.wrapS=weave.wrapT=T.RepeatWrapping;
  const cloth=new T.MeshPhongMaterial({vertexColors:true,map:weave,bumpMap:weave,bumpScale:.58,specular:0x141818,shininess:15});
+ if(mobile)metal.bumpMap=cloth.bumpMap=null;
  const black=0x161c22,dark=0x272e36,graph=0x404954,steel=0x5d6a79,rim=0x83939f,amber=0xf4812b,leather=0x383e43;
  let pos,norm,col,uv,indices;
  // Merge all static pieces per animated group, preserving smooth normals.
@@ -6975,9 +7017,20 @@ function createViewmodel(){
    return {g,sides,normals};
  }
  const rounded=cornerTemplate(false),beveled=cornerTemplate(true);
+ const flat=mobile?new T.BoxGeometry():null;
+ const corners=flat?.attributes.position.array.slice();
  function box(c,x,y,z,w,h,l,k=1,rx=0,ry=0,rz=0){
    k=Math.min(k,w*.48,h*.48,l*.48);
-   const compact=k<=1.68;
+   // A bevel on every sub-pixel strip, tooth and screw costs more
+   // triangles than the main body. Preserve the large contours.
+   if(mobile&&(k<=1.4||Math.min(w,h,l)<4)){
+     const p=flat.attributes.position.array;
+     for(let i=0;i<p.length;i+=3){
+       p[i]=corners[i]*w;p[i+1]=corners[i+1]*h;p[i+2]=corners[i+2]*l;
+     }
+     add(flat,c,x,y,z,rx,ry,rz);return;
+   }
+   const compact=k<=(mobile?3.5:1.68);
    const {g,sides,normals}=compact?beveled:rounded;
    if(compact)k*=.70;
    const p=g.attributes.position.array,dx=w/2-k,dy=h/2-k,dz=l/2-k;
@@ -6988,13 +7041,21 @@ function createViewmodel(){
    }
    add(g,c,x,y,z,rx,ry,rz)
  }
- function tube(c,x,y,z,r,h,axis=0,N=24){add(new T.CylinderGeometry(r,r,h,Math.min(N,r<=2.2?9:r<5.2?12:r<9.1?16:N)),c,x,y,z,axis===0?pi/2:0,0,axis===1?pi/2:0)}
+ function tube(c,x,y,z,r,h,axis=0,N=24){
+   const slices=mobile?(r<3?6:r<6?8:r<10?12:r<19?16:24):(r<=2.2?9:r<5.2?12:r<9.1?16:N);
+   add(new T.CylinderGeometry(r,r,h,Math.min(N,slices)),c,x,y,z,axis===0?pi/2:0,0,axis===1?pi/2:0)
+ }
  function link(c,a,b,r,R=r,N=12){
+   if(mobile)N=Math.min(N,Math.max(r,R)<5?7:10);
    let A=new T.Vector3(...a),B=new T.Vector3(...b),d=B.clone().sub(A),P=A.lerp(B,.5),o=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize());
    add(new T.CylinderGeometry(R,r,d.length(),N),c,P.x,P.y,P.z,o)
  }
- function ball(c,x,y,z,w,h,l,rx=0,ry=0,rz=0){add(new T.SphereGeometry(1,Math.max(w,h,l)<9?10:14,Math.max(w,h,l)<9?7:10).scale(w,h,l),c,x,y,z,rx,ry,rz)}
+ function ball(c,x,y,z,w,h,l,rx=0,ry=0,rz=0){
+   const small=Math.max(w,h,l)<9;
+   add(new T.SphereGeometry(1,mobile?(small?7:10):small?10:14,mobile?(small?5:7):small?7:10).scale(w,h,l),c,x,y,z,rx,ry,rz)
+ }
  function ring(c,z,r,R,L,N=48){
+   if(mobile)N=Math.min(N,R>26?36:24);
    const g=new T.LatheGeometry([[r,-L/2],[R-1,-L/2],[R,-L/2+1],[R,L/2-1],[R-1,L/2],[r,L/2],[r,-L/2]].map(a=>new T.Vector2(...a)),N);
    add(g,c,0,0,z,pi/2)
  }
@@ -7015,7 +7076,7 @@ function createViewmodel(){
  function plaque(c,z,d,xy,b=.7){
    const s=new T.Shape();
    xy.forEach(([u,v],i)=>i?s.lineTo(u,v):s.moveTo(u,v));s.closePath();
-   const g=new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:2});
+   const g=new T.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:mobile?1:2});
    add(g,c,0,0,z-d/2);
  }
  const enamel=texture(ctx=>{
@@ -7032,7 +7093,7 @@ function createViewmodel(){
    // Layered petals with folded rims, turning towards the viewer.
    ball(0x59051a,x,y,z,rad*.8,rad*.74,rad*.7);
    for(let k=0;k<15;k++){
-     const g=new T.PlaneGeometry(1,1,6,4),p=g.attributes.position;
+     const g=new T.PlaneGeometry(1,1,mobile?4:6,mobile?2:4),p=g.attributes.position;
      const t=k/14,r=rad*(.32+.75*t),a=k*2.39;
      for(let j=0;j<p.count;j++){
        const u=p.getX(j)*2,v=p.getY(j)+.5,angle=a+u*(1.34-.64*t);
@@ -7116,8 +7177,8 @@ function createViewmodel(){
      }
      box(gold,0,-109,118,63,35,46,8);
      box(bronze,0,-99,118,40,19,37,6);
-     add(new T.TorusGeometry(10.5,3.6,8,36),base,0,-85,122);
-     add(new T.TorusGeometry(10.3,1.5,8,36),bronze,0,-85,125);
+     add(new T.TorusGeometry(10.5,3.6,mobile?6:8,mobile?24:36),base,0,-85,122);
+     add(new T.TorusGeometry(10.3,1.5,mobile?6:8,mobile?24:36),bronze,0,-85,125);
      // Raised platform in front of the fluted detailing.
      box(shadow,0,-95,-82,81,41,95,6);
      box(base,0,-80,-76,79,19,93,4);
@@ -8379,7 +8440,7 @@ function createSound() {
         <label><input type="checkbox" id="padHide">隐藏</label>
         <button id="padReset">重置布局</button>
       </div>
-      <label>大小<input id="padSize" type="range" min="65" max="160" step="1"><output></output></label>
+      <label>大小<input id="padSize" type="range" min="65" max="240" step="1"><output></output></label>
       <label>不透明度<input id="padAlpha" type="range" min="15" max="100"><output></output></label>
       <small id="padHelp" role="status">拖动按键改变位置，点选后调整大小。</small>
     </div>
@@ -8451,7 +8512,7 @@ function createTouchLayout($,saveStatus){
       for(const id of ids){
         const prop=data?.layouts?.[i]?.[id];
         if(!prop)continue;
-        for(const [field,lo,hi] of [['x',0,100],['y',0,100],['size',65,160],['alpha',15,100]]){
+        for(const [field,lo,hi] of [['x',0,100],['y',0,100],['size',+size.min,+size.max],['alpha',+opacity.min,+opacity.max]]){
           if(Number.isFinite(prop[field]))layout[id][field]=clamp(prop[field],lo,hi);
         }
         layout[id].hidden=prop.hidden===true;
@@ -8481,7 +8542,7 @@ function createTouchLayout($,saveStatus){
   }
   function place(id){
     const {x,y,size,alpha,hidden}=props(id),el=nodes[id],m=meta;
-    const [, , , ,w,h]=specs[id],u=m.u*size/100;
+    const [, , , ,w,h]=specs[id],u=Math.min(m.u*size/100,m.w/w,m.h/h);
     const width=Math.max(31,w*u),height=Math.max(id==='health'?23:31,h*u);
     const left=m.left+clamp(m.w*x/100-width/2,0,m.w-width);
     const top=m.top+clamp(m.h*y/100-height/2,0,m.h-height);
@@ -8781,11 +8842,15 @@ function createControls($,panel){
   }
   const updateText=(el,value)=>{const s=String(value);if(el.textContent!==s)el.textContent=s};
   const visible=(el,on)=>{if(el.hidden===!!on)el.hidden=!on};
-  const lit=(key,on)=>nodes[key].classList.toggle('lit',!!on);
+  const lights={};
+  function lit(key,on){
+    if(lights[key]!==!!on)nodes[key].classList.toggle('lit',lights[key]=!!on);
+  }
   const nav=$('padMapNav'),floors=[...nav.querySelectorAll('[data-level]')];
   const score=$('padScore'),net=$('padMeta'),feed=$('padFeed'),status=$('padStatus');
   let api,active=false,x=0,z=0,run=false,cruise=false,stick=null,fireCount=0,scoreStyle='';
   let swipe=null,lean=null;
+  const hpTitle=nodes.health.querySelector('small'),menu=$('padMenu');
   function stopStick(){
     x=z=0;run=cruise=false;stick=null;
     knob.style.transform=nodes.stick.style.transform='';
@@ -8814,14 +8879,14 @@ function createControls($,panel){
   }
   function joystick(pt){
     const dx=pt.x-stick.cx,dy=pt.y-stick.cy,dist=Math.hypot(dx,dy);
-    const radius=boxes.stick.width*.37;
-    const k=Math.min(dist,radius)/(dist||1);
-    const force=Math.max(0,Math.min(1,(dist/radius-.1)/.9));
+    // Enlarging the hit target should not lengthen a thumb stroke.
+    const rim=boxes.stick.width*.37,radius=Math.min(rim,34*m.u);
+    const k=Math.min(dist,rim)/(dist||1);
+    const force=Math.max(0,Math.min(1,(dist/radius-.05)/.95));
     x=dx/(dist||1)*force;z=-dy/(dist||1)*force;
     if(z<.35)stick.manualRun=false;
     run=!!(stick.manualRun||pref.autoRun&&z>.73&&dist>radius*(run?.97:1.17));
-    knob.style.transform='translate('+dx*k+'px,'+dy*k+'px)';
-    nodes.stick.classList.toggle('running',run);
+    stick.dx=dx*k;stick.dy=dy*k;stick.moved=true;
   }
   function beginStick(e,pt){
     if(stick)return;
@@ -8916,7 +8981,7 @@ function createControls($,panel){
     }
     if(key==='look'&&swipe!==null||key==='stick'&&stick)return;
     for(const active of fingers.values())if(active.key===key)return;
-    const f={key,x:pt.x,y:pt.y};
+    const f={key,x:pt.x,y:pt.y,time:e.timeStamp};
     fingers.set(e.pointerId,f);
     try{surface.setPointerCapture(e.pointerId)}catch{}
     if(key==='stick'){beginStick(e,pt);return}
@@ -8925,9 +8990,12 @@ function createControls($,panel){
     command(f,a);
   }
   function move(e){
-    const f=fingers.get(e.pointerId);if(!active||!f)return;
-    e.preventDefault();
+    const f=fingers.get(e.pointerId);if(!active||!f||e.timeStamp<f.time)return;
+    // Raw and frame-aligned events can describe the same sample. Use the
+    // latest absolute position exactly once, also on a quick swipe's lift.
+    f.time=e.timeStamp;
     const pt=point(e);
+    if(pt.x===f.x&&pt.y===f.y)return;
     if(stick?.id===e.pointerId)joystick(pt);
     else if(f.turn)look(pt.x-f.x,pt.y-f.y);
     f.x=pt.x;f.y=pt.y;
@@ -8935,6 +9003,7 @@ function createControls($,panel){
   function end(e){
     if(e.type==='lostpointercapture'&&e.target!==surface)return;
     const f=fingers.get(e.pointerId);if(!f)return;
+    if(e.type==='pointerup'&&f.turn)move(e);
     fingers.delete(e.pointerId);
     nodes[f.key]?.classList.remove('pressed');
     if(stick?.id===e.pointerId)stopStick();
@@ -8944,7 +9013,8 @@ function createControls($,panel){
     if(f.release)api.release(f.release);
   }
   surface.addEventListener('pointerdown',start);
-  surface.addEventListener('pointermove',move);
+  if('onpointerrawupdate' in window)surface.addEventListener('pointerrawupdate',move,{passive:true});
+  surface.addEventListener('pointermove',move,{passive:true});
   for(const kind of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(kind,end);
   // Gesture capture is scoped to gameplay. Dialog scrolling and range inputs
   // keep native behaviour, even if the user has disabled fullscreen.
@@ -8972,7 +9042,12 @@ function createControls($,panel){
   function update(a,here,floor){
     if(!active)return;
     const {p,pvp:v}=a;
-    visible(grid,!a.bigMap);visible(status,!a.bigMap);visible($('padMenu'),!a.bigMap);visible(nav,a.bigMap);
+    if(stick?.moved){
+      knob.style.transform='translate3d('+stick.dx+'px,'+stick.dy+'px,0)';
+      nodes.stick.classList.toggle('running',run);
+      stick.moved=false;
+    }
+    visible(grid,!a.bigMap);visible(status,!a.bigMap);visible(menu,!a.bigMap);visible(nav,a.bigMap);
     if(a.bigMap){
       for(const b of floors){
         visible(b,!api.level().arena);
@@ -8989,7 +9064,7 @@ function createControls($,panel){
       nodes.health.dataset.max=v?.maxHp||100;
       nodes.health.classList.toggle('low',fraction<.35);updateText(numbers.health,Math.ceil(a.hp));
     }
-    updateText(nodes.health.querySelector('small'),v?.shield>0?'保护 '+Math.ceil(v.shield)+'s':p.slide?'滑铲':p.prone?'卧倒':p.low>.6?'蹲伏':'HP');
+    updateText(hpTitle,v?.shield>0?'保护 '+Math.ceil(v.shield)+'s':p.slide?'滑铲':p.prone?'卧倒':p.low>.6?'蹲伏':'HP');
     lit('aim',api.aim());lit('run',a.sprint>.5||cruise);
     lit('left',held.has('KeyQ'));lit('right',held.has('KeyE'));
     lit('crouch',held.has('ControlLeft')||!!p.slide);lit('prone',p.prone);lit('jump',a.mantleHint);
@@ -9063,11 +9138,17 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  }
  function resize(){
    const w=touch?.width??innerWidth,h=touch?.height??innerHeight;
-   const dpr=Math.min(devicePixelRatio,2,Math.max(1,Math.sqrt((touch?1800000:3600000)/w/h)));
+   // Text and touch targets are native DOM on phones. Avoid clearing a
+   // full high-DPI overlay just for the reticle and moving markers.
+   const dpr=Math.min(devicePixelRatio,touch?1.5:2,Math.max(1,Math.sqrt((touch?1000000:3600000)/w/h)));
    canvas.width=w*dpr;canvas.height=h*dpr;
    scale=touch?Math.min(1.1,Math.max(.55,Math.min(w/1075,h/562))):Math.max(.69,Math.min(w/1400,h/790,2));
    W=w/scale;H=h/scale;cacheTint();
    g.setTransform(dpr*scale,0,0,dpr*scale,0,0);
+   if(touch){
+     canvas.style.backgroundImage='radial-gradient(circle '+Math.hypot(w,h)*.55+'px at center,transparent '+h*.29+'px,#00121f88)';
+     return;
+   }
    vignette=g.createRadialGradient(W/2,H/2,H*.29,W/2,H/2,Math.hypot(W,H)*.55);
    vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#00121f88');
  }
@@ -9147,13 +9228,13 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  plans[1].rooms.push({x:-42,z:-3,w:24,d:10});
  for(const x of [-40,-50.62])plans[2].rooms.push({x,z:3.5,w:3.16,d:3});
  }
- // Cache the local geometry rather than copying an atlas between canvases.
- // At any zoom the small map spans 37 m. Keep the exact clipping below for
- // the edge of its current 8 m cell and preserve the original draw order.
+ // The mobile radar keeps 9 m of terrain outside the visible 37 m.
+ // Moving the player shifts that tile without redrawing every wall.
+ const margin=touch&&!arena?9:0;
  for(const plan of plans.slice(1)){
    const boxes=plan.rooms.map(r=>({...r,x1:r.x-r.w/2,x2:r.x+r.w/2,z1:r.z-r.d/2,z2:r.z+r.d/2}));
-   plan.roomsAt=indexFootprints(boxes,18.5,8);
-   plan.edgesAt=indexFootprints(plan.edges,18.5,8);
+   plan.roomsAt=indexFootprints(boxes,18.5+margin,8);
+   plan.edgesAt=indexFootprints(plan.edges,18.5+margin,8);
  }
  function onFloor(b){
    const level=L.levelAt(b.x,b.z,b.y);
@@ -9180,15 +9261,23 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    // markers, counts and supplies remain live while the map is open.
    // The arena always fits the radar. Cache that fixed terrain separately
    // from the expanded plan, even on a narrow screen.
-   const liveContext=g,fixed=expanded||arena,chartKey=expanded?level*2+(w<380?1:0):-1;
+   const border=expanded?0:margin*k;
+   const liveContext=g,fixed=expanded||arena||border>0,chartKey=expanded?level*2+(w<380?1:0):-level;
    let cached=fixed&&charts.get(chartKey);
-   if(!cached||cached.w!==w||cached.h!==h){
+   if(!cached||cached.w!==w||cached.h!==h||border&&(Math.abs(mx-cached.x)>8||Math.abs(mz-cached.z)>8)){
      if(fixed){
-       const sheet=document.createElement('canvas');
-       sheet.width=Math.ceil(w*1.65);sheet.height=Math.ceil(h*1.65);
-       g=sheet.getContext('2d');g.scale(sheet.width/w,sheet.height/h);
-       cached={sheet,w,h};charts.set(chartKey,cached);
+       const sheet=cached?.sheet||document.createElement('canvas');
+       const sw=w+2*border,sh=h+2*border;
+       sheet.width=Math.ceil(sw*1.65);sheet.height=Math.ceil(sh*1.65);
+       g=sheet.getContext('2d');g.scale(sheet.width/sw,sheet.height/sh);
+       cached={sheet,w,h,x:mx,z:mz};charts.set(chartKey,cached);
      }
+     terrain(w+2*border,h+2*border);
+     g=liveContext;
+   }
+   if(fixed)g.drawImage(cached.sheet,(cached.x-mx)*k-border,(cached.z-mz)*k-border,w+2*border,h+2*border);
+   function terrain(w,h){
+   const X=x=>(x-mx)*k+w/2,Z=z=>(z-mz)*k+(h+header)/2;
    for(let r of expanded?plan.rooms:plan.roomsAt(mx,mz)){
      const x1=X(r.x-r.w/2),z1=Z(r.z-r.d/2);
      if(!expanded&&(x1>w||z1>h||x1+r.w*k<0||z1+r.d*k<0))continue;
@@ -9263,9 +9352,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const color=name==='南闸'||name==='南庭'?'#ffac68':name==='北闸'||name==='北庭'?'#79d3ff':name.endsWith('梯')||name==='滑索'?'#ffc462':name.includes('广场')||name==='中庭'||name==='北阶花园'?'#9fe2eb':white;
      text(title,posX,Z(v),font,color,'center');
    }
-   g=liveContext;
    }
-   if(fixed)g.drawImage(cached.sheet,0,0,w,h);
    if(here&&!(pvp?.spawnIn>0)){
      g.save();g.translate(X(p.x),Z(p.z));g.rotate(p.angle);
      const grad=g.createRadialGradient(0,0,1,0,0,62),cone=pvp?tone:'#ffac4d';grad.addColorStop(0,cone+'88');grad.addColorStop(1,cone+'00');
@@ -9600,7 +9687,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    if(touch)touch.update(a,zone===9?'黑室一楼':here,onFloor(p));
    if(v&&a.bigMap){matchMap(a);scanWarning(v,H-42);return}
    g.save();
-   rect(0,0,W,H,vignette);
+   if(!touch)rect(0,0,W,H,vignette);
    if(camera&&!v&&hp>0&&!a.bigMap)warnings(a,camera);
    if(camera&&(v?.reveal>0||a.actions?.reveal)&&hp>0&&!a.bigMap)scanMarks(a,camera);
    if(gun.optic&&!a.bigMap&&a.hp>0)drawScope(a);
@@ -9613,9 +9700,11 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        // The radar is an editable touch target. Draw at its cached position
        // in HUD space without measuring the document on every animation frame.
        const b=touch.mapBox;
-       g.save();g.globalAlpha=b.alpha;
-       g.translate(b.left/scale,b.top/scale);g.scale(b.width/scale/146,b.width/scale/146);
-       outline(0,0,146,146,9);g.clip();map(a,0,0,146,146,false);g.restore();
+       if(b.alpha>0){
+         g.save();g.globalAlpha=b.alpha;
+         g.translate(b.left/scale,b.top/scale);g.scale(b.width/scale/146,b.width/scale/146);
+         outline(0,0,146,146,9);g.clip();map(a,0,0,146,146,false);g.restore();
+       }
        if(v)scanWarning(v,touch.top/scale+61);
      }
    }else{
@@ -9896,9 +9985,11 @@ function pavingAtlas(T){
  return tex;
 }
 function campusBuilder(T,scene,interior=null){
- const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,10);
+ const mobile=typeof document!=='undefined'&&document.documentElement?.dataset?.edition==='mobile';
+ const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,mobile?7:10);
  const mat=(color,opts={})=>new T.MeshLambertMaterial({color,...opts});
  const basic=mat(0xffffff,{vertexColors:true}),tiles=new Map(),groups={},batches=new Map();
+ const flat=mobile?new T.MeshBasicMaterial({vertexColors:true}):null;
  const paving=mat(0xffffff,{vertexColors:true,map:pavingAtlas(T)});
  const v=new T.Vector3(),n=new T.Vector3(),color=new T.Color(),q=new T.Quaternion(),eu=new T.Euler();
  const model=new T.Matrix4(),normal=new T.Matrix3(),unit=new T.Vector3(1,1,1);
@@ -9914,6 +10005,11 @@ function campusBuilder(T,scene,interior=null){
    const grid=solid?null:m.userData.grid;
    if(solid){color.set(m);m=basic}
    else if(grid&&!m.emissive.r&&!m.emissive.g&&!m.emissive.b){color.copy(m.color);m=paving}
+   else if(mobile&&!m.map&&!m.transparent&&!m.vertexColors&&m.side===T.FrontSide&&m.depthTest&&m.depthWrite&&m.opacity===1&&m.fog&&!m.alphaMap&&!m.polygonOffset){
+     // A differently coloured strip of light need not cost another draw.
+     if(m.isMeshBasicMaterial){color.copy(m.color);m=flat}
+     else if(m.isMeshLambertMaterial&&!m.emissive.r&&!m.emissive.g&&!m.emissive.b){color.copy(m.color);m=basic}
+   }
    // Only large architectural faces need intermediate samples. Their
    // shaded vertices are included in the existing static material batches.
    let shade=false;
@@ -9921,7 +10017,7 @@ function campusBuilder(T,scene,interior=null){
      const {x,y,z}=scale;
      if(Math.max(x*y,y*z,z*x)>2.5&&Math.min(x,y,z)>0){
        shade=true;
-       const segments=m===paving?.809:.583;
+       const segments=(m===paving?.809:.583)*(mobile?.8:1);
        const u=Math.max(1,Math.round(x*segments)),v=Math.max(1,Math.round(y*segments)),w=Math.max(1,Math.round(z*segments)),key=(u*128+v)*128+w;
        if(!panels.has(key))panels.set(key,new T.BoxGeometry(1,1,1,u,v,w));
        g=panels.get(key);
@@ -9975,7 +10071,7 @@ function campusBuilder(T,scene,interior=null){
  function rod(a,b,r,m){beam(a,b,r,m,r,tube)}
  function stamp(f,w=1024,h=256){
    let canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;f(canvas.getContext('2d'),w,h);
-   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=mobile?2:4;
    // Flat signs and floor decals have no back layer to composite.
    return new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true});
  }
@@ -9986,7 +10082,7 @@ function campusBuilder(T,scene,interior=null){
    }
    return tiles.get(id);
  }
- return {T,mat,layer,groups,flush,box,sign,beam,rod,mesh,stamp,tile};
+ return {T,mobile,mat,layer,groups,flush,box,sign,beam,rod,mesh,stamp,tile};
 }
 
 // Printed ceramic dot band on the inner face of observation glass.
@@ -10409,8 +10505,9 @@ function createGardens(K){
         t<.43?pick([0x778324,0x7d8116,0x59711c,0x697c17]):
         pick([0x869a1f,0xa8af1d,0x8eac1b,0x7e9617]));
       const width=h*(dead?.04:.058+.025*rnd()),curl=(rnd()-.5)*.11;
-      for(let k=0;k<=9;k++){
-        const f=k/9,dist=f*spread;
+      const segments=K.mobile?5:9;
+      for(let k=0;k<=segments;k++){
+        const f=k/segments,dist=f*spread;
         const yy=h*(.66+.08*t+rise*f-bend*f*f);
         for(let q=-1;q<=1;q++){
           const waist=(.55+.45*sin(f*PI))*width;
@@ -10432,9 +10529,10 @@ function createGardens(K){
       const base=new T.Color(red?pick([0x9f2c0b,0xc03d0e,0xc95519,0x9c5b16]):
         pick([0x959b18,0x677e18,0x789219,0x819127,0x9ca622]));
       const radius=(.06+.045*rnd())*h;
-      for(let k=0;k<=6;k++){
-        const f=k/6,dist=h*d*f,high=h*(rise*f+4*arc*f*(1-f));
-        const wid=radius*(k===6?.016:.42+.58*sin(f*PI));
+      const segments=K.mobile?3:6;
+      for(let k=0;k<=segments;k++){
+        const f=k/segments,dist=h*d*f,high=h*(rise*f+4*arc*f*(1-f));
+        const wid=radius*(k===segments?.016:.42+.58*sin(f*PI));
         for(let q=-1;q<=1;q++){
           const id=clump.v(cos(a)*dist-sin(a)*wid*q,high+Math.abs(q)*wid*.42+q*wid*sin(a)*.25,
             sin(a)*dist+cos(a)*wid*q,(q+1)*.5,f,base,(.19+1.1*f+.33*t)*(q===1?.78:1.04));
@@ -13448,11 +13546,25 @@ function createEastLink(T,renderer,plan){
  const door=new T.Box3(new T.Vector3(19.25,-.3,-9.32),new T.Vector3(20.24,4.54,-3.77));
  const courtyard=new T.Box3(new T.Vector3(19.65,-.3,-4.45),new T.Vector3(20.35,4.5,14.45));
  const galleryDoor=new T.Box3(new T.Vector3(27.55,-.3,8.15),new T.Vector3(28.45,4.1,11.85));
+ // When viewing from the executive corridor, the jambs at x=19.7
+ // hide most of the long side hall. Cull only complete batches whose
+ // bounds miss the whole opening, leaving extra space at both edges.
+ const behindDoor=K.mobile?K.groups.approach.children.filter(m=>{
+   m.geometry.computeBoundingBox();return m.geometry.boundingBox.min.x>19.9;
+ }):[];
  const windows=new T.Box3(new T.Vector3(28.5,-4.6,7.62),new T.Vector3(46.5,4.5,8.38));
  function render(camera,p,frustum,throughApron=false){
    if(!throughApron&&p.x<19.34&&(p.x< -23||!frustum.intersectsBox(door)))return;
    const threshold=frustum.intersectsBox(galleryDoor);
    K.groups.approach.visible=!throughApron&&(p.x<28||threshold);
+   if(behindDoor.length&&K.groups.approach.visible){
+     const test=p.x<18.8&&p.z>=-9&&p.z<=-4;
+     const a=(-8.07-p.z)/(19.7-p.x),b=(-5.01-p.z)/(19.7-p.x);
+     for(const m of behindDoor){
+       const {min,max}=m.geometry.boundingBox;
+       m.visible=!test||max.z>=p.z+a*((a<0?max.x:min.x)-p.x)&&min.z<=p.z+b*((b>0?max.x:min.x)-p.x);
+     }
+   }
    // The lower hall's south wall and main staircase belong to the gallery.
    K.groups.gallery.visible=throughApron||p.x>=28||p.x>19.3&&p.z> -5&&threshold;
    K.groups.hall.visible=K.groups.gallery.visible&&(p.z<8||p.x>=46||frustum.intersectsBox(windows));
@@ -16636,7 +16748,8 @@ function createExpansionScene(T,renderer,plan){
    renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
    sun.castShadow=true;
    const s=sun.shadow;
-   s.autoUpdate=false;s.needsUpdate=true;s.mapSize.set(2048,2048);
+   const size=K.mobile?1024:2048;
+   s.autoUpdate=false;s.needsUpdate=true;s.mapSize.set(size,size);
    Object.assign(s.camera,{left:-75,right:75,top:73,bottom:-72,near:2,far:194});
    s.camera.updateProjectionMatrix();s.bias=-.00022;s.normalBias=.036;
  }
@@ -16788,6 +16901,7 @@ function createExpansionScene(T,renderer,plan){
  }
  return {scene,render,prepare,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>groups[k==='court'?courtyard(z):k].visible};
 }
+
 </script>
 <script>
 'use strict';
@@ -18905,7 +19019,7 @@ const UP=new T.Vector3(0,1,0);
 const paneEdge=new T.Plane(new T.Vector3(-1,0,0),-14.76);
 const portal=new T.Plane(new T.Vector3(0,0,1),500);
 const officeClip=[paneEdge,portal],facadeClip=portal.clone().negate();
-// Keep the HUD at native resolution. Reduce only the 3D buffer when
+// Keep the HUD independent of the 3D buffer. Reduce only that buffer when
 // several frames in a row miss budget, then restore it gradually.
 let renderScale=1,frameSeconds=0,frameCount=0,fastSeconds=0,slowFrames=0;
 function sizeWorld(){
@@ -18917,15 +19031,16 @@ function sizeWorld(){
 }
 function adaptScale(seconds){
  if(seconds<=0)return;
+ if(touch&&seconds>.15){frameSeconds=frameCount=slowFrames=fastSeconds=0;return}
  // React quickly to sustained overload on a turn, but ignore a single
  // late frame. Never let a stalled tab inflate the running average.
  slowFrames=seconds>.033?slowFrames+1:0;
  frameSeconds+=Math.min(seconds,.1);frameCount++;
  const networked=!!a?.pvp;
- if(slowFrames<(networked?4:5)&&(frameSeconds<(networked?.46:.8)||frameCount<7))return;
+ if(slowFrames<(touch||networked?4:5)&&(frameSeconds<(touch?.34:networked?.46:.8)||frameCount<7))return;
  const mean=frameSeconds/frameCount,previous=renderScale;
- if(mean>(networked?.022:.024)){
-   renderScale=Math.max(.56,renderScale*(mean>.04?.74:.86));fastSeconds=0;
+ if(mean>(touch?.020:networked?.022:.024)){
+   renderScale=Math.max(.56,renderScale*(mean>.04?.74:touch&&mean<.026?.92:.86));fastSeconds=0;
  }else{
    fastSeconds=mean<.0178?fastSeconds+frameSeconds:0;
    if(fastSeconds>5){renderScale=Math.min(1,renderScale+.08);fastSeconds=0}
@@ -18955,8 +19070,14 @@ function bootProgress(value){
 // the joint transforms and the warm-up draw (layer 3 is warm-up only).
 const overlayScene=new T.Scene(),overlays=[];
 overlayScene.matrixWorldAutoUpdate=false;
+// Hidden rigs and inactive particles are children of the active scene.
+// Still honor explicit updates such as scans through a wall.
+function updateVisibleWorld(force){
+ if(this.visible||force)T.Object3D.prototype.updateMatrixWorld.call(this,force);
+}
 function addActor(actor,parent=scene){
  const root=actor.root;
+ if(touch)root.updateMatrixWorld=updateVisibleWorld;
  parent.add(root);
  root.traverse(node=>{
    if(!node.material?.transparent)return;
@@ -18999,7 +19120,7 @@ function activateMap(id){
 lobbyScreen.bindMaps(chooseMap);
 
 async function buildArena(w){
- const job=w.build(T,w.scene,w.L);
+ const job=w.build(T,w.scene,w.L,!!touch);
  for(let result=job.next();;result=job.next()){
    if(result.done){w.station=result.value;break}
    await bootProgress(result.value);
@@ -19011,7 +19132,7 @@ async function buildArena(w){
 async function buildCore(w){
    const {scene,L}=w;
    let station;
-   const job=stationSections(scene,L);
+   const job=stationSections(scene,L,!!touch);
    for(let result=job.next();;result=job.next()){
      if(result.done){station=result.value;break}
      await bootProgress(result.value);
@@ -19033,6 +19154,15 @@ async function buildCore(w){
    east=createEastLink(T,renderer,L.east);
    await bootProgress(57);
    expansion=createExpansionScene(T,renderer,L.extra);
+   if(touch)for(const {scene:wing} of [west,east,expansion]){
+     // Static groups have their final local transforms after construction.
+     // The sky, lights and climbing hands continue to follow the player.
+     wing.matrixAutoUpdate=false;
+     for(const group of wing.children)if(group.isGroup&&group!==vm.grips){
+       group.updateMatrix();group.matrixAutoUpdate=false;
+     }
+     wing.updateMatrixWorld(true);
+   }
    await bootProgress(65);
    Object.assign(w,await createNavigation(L,t=>bootProgress(65+Math.floor(t*6))));
    w.actors=L.spawns.map((s,i)=>addActor(createGuard(s[2],undefined,posts[i]),scene));
@@ -19044,11 +19174,12 @@ async function initGraphics(){
    renderer=new T.WebGLRenderer({canvas:view,context:ctx});renderer.autoClear=false;
    camera=new T.PerspectiveCamera(71,1,.045,360);
    await bootProgress(4);
-   audio.prepare();vm=createViewmodel();
+   audio.prepare();vm=createViewmodel(!!touch);
    renderer.localClippingEnabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
    const particle=new T.BoxGeometry(1,1,1),glow=new T.MeshBasicMaterial({color:0xffc377}),ice=new T.MeshBasicMaterial({color:0xfff8d2});
    for(let i=0;i<72;i++){
      let m=new T.Mesh(particle,i%3===0?ice:glow);m.visible=false;flashPool.push(m);
+     if(touch)m.updateMatrixWorld=updateVisibleWorld;
    }
 }
 function levelsForMap(){
@@ -19096,6 +19227,7 @@ async function makeScene(){
      const id=selected,w=worlds[id];
      if(!w.loaded){
        w.scene=new T.Scene();
+       if(touch)w.scene.matrixAutoUpdate=false;
        if(w.L.arena)await buildArena(w);else await buildCore(w);
        activateMap(id);await warmCurrent();w.loaded=true;
      }else activateMap(id);
@@ -20181,7 +20313,10 @@ function movePlayer(dt){
  }else{
    const speed=(4.75+2.72*a.sprint)*(1-.49*p.low)*(1-.54*p.flat)*(1-.4*a.ads);
    const vx=(x*cos(p.angle)+z*sin(p.angle))*speed/len,vz=(x*sin(p.angle)-z*cos(p.angle))*speed/len;
-   p.vx=ease(p.vx,vx,18,dt);p.vz=ease(p.vz,vz,18,dt);
+   // Touch is already proportional. A long second ramp makes small
+   // corrections (especially letting go at a doorway) feel delayed.
+   const response=touch?(x||z?48:60):18;
+   p.vx=ease(p.vx,vx,response,dt);p.vz=ease(p.vz,vz,response,dt);
  }
  const ox=p.x,oz=p.z;
  // Scale distance after acceleration so switching off never leaves excess
@@ -20312,7 +20447,8 @@ function render(dt){
  camera.rotation.set(lookPitch()+tilt*nod,-lookYaw(),-.155*lean+.025*nod*sin(t*7.1)+.036*skid,'YXZ');
  // Magnification multiplies the projected size, even on ultrawide displays.
  const hfov=horizontalFov(settings.fov*(a.slot===3?1:1-.304*a.ads),camera.aspect);
- camera.fov=360/Math.PI*Math.atan(Math.tan(hfov/2)/camera.aspect/opticalScale());camera.updateProjectionMatrix();
+ const fov=360/Math.PI*Math.atan(Math.tan(hfov/2)/camera.aspect/opticalScale());
+ if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
  const section=L.extra.section(v.x,v.z,v.y);
  camera.updateMatrixWorld();
  cameraFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -20321,7 +20457,6 @@ function render(dt){
  camera.layers.mask=L.arena||section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
  for(let b of a.bots){
    const model=b,bx=model.drawX??b.x,by=model.y,bz=model.drawZ??b.z;
-   b.actor.root.position.set(bx,by,bz);b.actor.root.rotation.y=model.angle-(b.turn||0);
    const region=L.extra.section(bx,bz,by);
    b.actor.root.visible=L.arena?true:region?expansion.shows(region,bz):bx>=19.7?visible.east:L.inLab(bx,bz)
      ? visible.west&&(v.x< -14&&v.z< -12||v.x<=-23||section==='road')
@@ -20331,6 +20466,7 @@ function render(dt){
    bounds.radius=b.jet>0?b.jet+1:2.1*(b.size||1);
    bounds.center.set(bx,by+.85*(b.size||1),bz);
    if(!cameraFrustum.intersectsSphere(bounds)){b.actor.root.visible=false;if(!mark)continue}
+   b.actor.root.position.set(bx,by,bz);b.actor.root.rotation.y=model.angle-(b.turn||0);
    // Derive the remote climbing pose from the interpolated position. Keep
    // the existing seven-field room protocol and leave local aim independent.
    const rail=L.lab.ladder;
