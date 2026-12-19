@@ -803,7 +803,7 @@ button,label{touch-action:manipulation}
 #padBackdrop{object-fit:cover;object-position:center 55%;pointer-events:none}
 .editor-shade{background:linear-gradient(110deg,#07141dc2,#0b1b2687 67%,#031422bc)}
 #padGrid{pointer-events:none;z-index:1}
-.pad-button,#padMenu,#padMapNav button{
+.pad-button,#padMapNav button{
   position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
   font-weight:700;color:#fff;line-height:1.1;letter-spacing:0;white-space:nowrap;
   background:linear-gradient(160deg,#0b1c28aa,#020b128f);border:1px solid #f1faff77;
@@ -811,9 +811,9 @@ button,label{touch-action:manipulation}
   border-radius:50%;text-shadow:0 1px 3px #000a;touch-action:none;
   opacity:var(--opacity,1);pointer-events:auto;transition:none;
 }
-.pad-button svg,#padMenu svg,#padMapNav svg{height:65%;width:65%;pointer-events:none;filter:drop-shadow(0 1px 1px #0006)}
+.pad-button svg,#padMapNav svg{height:65%;width:65%;pointer-events:none;filter:drop-shadow(0 1px 1px #0006)}
 .pad-button>*{pointer-events:none}
-.pad-button:active,#padMenu:active,#padMapNav button:active{transform:none}
+.pad-button:active,#padMapNav button:active{transform:none}
 [data-pad="right"] svg{transform:scaleX(-1)}
 [data-pad="fire"],[data-pad="leftFire"]{border:1.7px solid #ffffffae;background:radial-gradient(circle,#15253599 58%,#101923bb 60% 66%,#fff7 67% 68%,#0a0f1599 69%)}
 [data-pad="fire"] svg,[data-pad="leftFire"] svg{width:58%;height:58%}
@@ -821,7 +821,9 @@ button,label{touch-action:manipulation}
 .pad-button:is([data-pad="use"],[data-pad="scan"]){flex-direction:column;gap:0}
 .pad-button:is([data-pad="use"],[data-pad="scan"]) svg{width:55%;height:55%}
 .pad-button:is([data-pad="use"],[data-pad="scan"]) span{font-size:.86em}
-#touchSurface .pad-hidden,#touchSurface .dead .pad-button:not([data-pad="map"]){display:none}
+#touchSurface .pad-hidden,#touchSurface .dead .pad-button:not([data-pad="map"],#padMenu){display:none}
+#touchSurface.half-move [data-pad="stick"]{pointer-events:none}
+#touchSurface.half-move [data-pad="stick"]:not(.pressed){visibility:hidden}
 #touchSurface .pad-button.lit,#padMapNav button.lit{
  color:#ffd2ac;border-color:#ffab6d;background:#48291dd9;box-shadow:inset 0 0 10px #ff823952;
 }
@@ -863,15 +865,19 @@ button,label{touch-action:manipulation}
 [data-pad="slot3"] b{display:none}
 #touchSurface .pad-slot.lit{background:linear-gradient(#38271ad9,#50402dcb);color:white;box-shadow:inset 0 -2px var(--orange)}
 #touchSurface .pad-slot.lit b{color:#ffd4b1}
-#padMenu,#padMapNav{position:absolute;right:calc(var(--pad-right) + 6px);top:calc(var(--pad-top) + 5px);z-index:4}
-#padMenu,#padMapNav button{width:clamp(37px,calc(var(--pad-unit)*39),54px);height:clamp(37px,calc(var(--pad-unit)*39),54px);border:1px solid #ffffff45;background:#041723af}
+#touchSurface #padMenu{z-index:4}
+#padMapNav{position:absolute;right:calc(var(--pad-right) + 6px);top:calc(var(--pad-top) + 5px);z-index:4}
+#padMenu,#padMapNav button{border:1px solid #ffffff45;background:#041723af}
 #padMenu svg,#padMapNav svg{width:57%;height:57%}
 #padMapNav{display:grid;gap:6px}
-#padMapNav button{position:static;font:600 18px Cond,sans-serif;border-radius:6px}
+#padMapNav button{position:static;width:clamp(37px,calc(var(--pad-unit)*39),54px);height:clamp(37px,calc(var(--pad-unit)*39),54px);font:600 18px Cond,sans-serif;border-radius:6px}
 #padMapNav button:first-child{margin-bottom:6px}
 #padStatus{position:absolute;z-index:0;top:calc(var(--pad-top) + 5px);left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:3px;
  font-size:clamp(11px,calc(var(--pad-unit)*12),17px);pointer-events:none;color:white}
 #padScore,#padMeta,#padFeed{display:flex;align-items:center;background:#071724ce;white-space:nowrap;line-height:1;border-radius:5px;overflow:hidden}
+#padScoreRow{position:relative}
+#padFPS{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%);white-space:nowrap;
+ padding:.32em .46em;border-radius:4px;font:600 1.04em Cond,sans-serif;letter-spacing:.03em;color:#a1f6d4;background:#061924c9}
 #padScore{font-weight:700;height:2.36em}
 #padScore.solo{gap:.84em;padding:0 .9em;border-left:3px solid var(--orange)}
 #padScore.solo b{font:600 1.5em Cond,sans-serif;color:#ffae68}
@@ -886,6 +892,7 @@ button,label{touch-action:manipulation}
 /* The editor reuses the live widgets. The toolbox folds away while dragging. */
 #padEditor .pad-button{opacity:max(.58,var(--opacity));pointer-events:auto;cursor:grab}
 #padEditor .pad-button:focus:not(.pad-picked){outline:none}
+#padEditor [data-pad="menu"]{z-index:1}
 #padEditor [data-pad="map"]{background:repeating-linear-gradient(#ffffff16 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,#ffffff16 0 1px,transparent 1px 14px),#183345bd;flex-direction:column;align-items:center;justify-content:end}
 #padEditor [data-pad="map"] svg{width:48%;margin-bottom:3px}
 #padEditor .pad-button.pad-hidden{opacity:.36;border:1px dashed white}
@@ -905,6 +912,7 @@ button,label{touch-action:manipulation}
 .editor-pick{padding:.4em 0;gap:.45em}
 #padChoice{min-width:0;width:40%;font-size:1em;background:#142e3e;padding:.2em;height:32px}
 .editor-pick label{font-size:.92em;gap:3px;white-space:nowrap}
+.editor-pick label:has(:disabled){opacity:.42}
 .editor-pick input{accent-color:var(--orange);width:1.14em;height:1.14em;margin:0}
 #padReset{color:var(--honey);white-space:nowrap}
 #padDetails>label{gap:.62em;height:2.58em;font-size:.94em}
@@ -918,6 +926,8 @@ button,label{touch-action:manipulation}
 #padTools.folded #padFold svg{transform:rotate(180deg)}
 #padTools.dragging{opacity:.14;pointer-events:none}
 #padTools.folded{padding-bottom:4px}
+#padTools.aside{left:calc(var(--pad-left) + 4px);transform:none}
+#padTools.aside.end{left:auto;right:calc(var(--pad-right) + 4px)}
 @media(max-width:735px) and (orientation:landscape),(max-height:735px) and (orientation:portrait){
  #padTools{font-size:12px;width:max(245px,41%)}
  #padProfiles button{padding:0 .36em}
@@ -951,12 +961,17 @@ button,label{touch-action:manipulation}
 #keysTab svg{width:21px;height:21px;stroke-width:2}
 #touchModes,.sens-blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 30px}
 #touchModes{margin-top:8px}
-#touchModes label,#panel #generalPrefs label{
+#touchModes>label,#panel #generalPrefs label{
   display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:57px;
   font-size:14px;color:#edf6fa;border-bottom:1px solid var(--line);
 }
 #touchModes select{font-size:14px;width:44%;min-width:96px;max-width:158px;padding:7px;border-color:#bad9e233}
+#touchModes #touch-floating{min-width:114px}
+#sprintPrefs{grid-column:1/-1;padding:5px 0 10px;border-bottom:1px solid var(--line)}
+#sprintPrefs .sens-line{grid-template-columns:100px minmax(0,1fr) 52px;min-height:39px;gap:12px;font-size:14px}
+#sprintHint{display:block;color:#adc4d0;font-size:12px;line-height:1.4}
 #panel #generalPrefs{padding-top:0}
+#frameNote{display:block;margin:8px 0 4px;color:#b5cbd7;font-size:12px;line-height:1.45}
 #generalPrefs input[type=range]{margin-left:auto;flex:0 1 calc(60% - 67px)}
 #generalPrefs #reset,#resetSens{height:38px;margin:8px 0;color:#ffba87;padding:0 12px;border:1px solid #ffb17273;border-radius:5px;font-size:13px}
 #panel input[type=range],#padDetails input[type=range]{
@@ -1050,8 +1065,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  #gyroPreview{min-height:clamp(81px,23dvh,108px)}
  .gyro-help{margin-top:6px;padding-top:5px}
  #touchModes{margin-top:0;gap:0 24px}
- #touchModes label,#panel #generalPrefs label{min-height:clamp(41px,13.5dvh,54px);font-size:13px}
+ #touchModes>label,#panel #generalPrefs label{min-height:clamp(41px,13.5dvh,54px);font-size:13px}
  #touchModes select{font-size:13px;padding:5px 6px}
+ #sprintPrefs{padding:3px 0 6px}
+ #sprintPrefs .sens-line{font-size:13px;min-height:34px;grid-template-columns:84px minmax(0,1fr) 48px}
  #keysTab{height:clamp(36px,11.5dvh,48px);font-size:15px}
  .sens-line{min-height:clamp(33px,10dvh,44px);grid-template-columns:68px minmax(0,1fr) 46px;gap:5px;font-size:12.5px}
  .sens-blocks h3{font-size:13px;line-height:23px}
@@ -1069,7 +1086,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 }
 @media(max-width:670px) and (orientation:landscape){
  #touchModes{gap:0 15px}
- #touchModes label{gap:4px;font-size:12px}
+ #touchModes>label{gap:4px;font-size:12px}
  #panel #saveState{display:none}
  #head nav span{display:none}
  #head nav button{padding:0}
@@ -1081,7 +1098,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
  #touchGyro{grid-template-rows:1fr auto auto}
  #panel:has(#options:not([hidden])){height:min(740px,92dvh)}
  #panel #options{padding:12px 16px 0}
- #touchModes label,#panel #generalPrefs label{min-height:56px}
+ #touchModes>label,#panel #generalPrefs label{min-height:56px}
+ #sprintPrefs .sens-line{grid-template-columns:78px minmax(0,1fr) 48px;gap:7px}
  #panel #saveState{top:21px}
  .sens-line{min-height:43px}
  .sens-blocks section+section{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
@@ -1170,7 +1188,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
         </div>
         <div>
           <dt><svg><use href="#gear"/></svg>调整设置</dt>
-          <dd>在「设置」里改键位、调灵敏度或开启陀螺仪。<span>对局中点右上角菜单也能修改。</span></dd>
+          <dd>在「设置」里改键位、调灵敏度或开启陀螺仪。<span>对局中点齿轮也能修改。</span></dd>
         </div>
       </dl>
       <div class="entry">
@@ -1199,7 +1217,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.25.2</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.25.3</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -8799,10 +8817,10 @@ function createSound() {
 <section id="touchSurface" class="pad-screen" aria-label="对局触控" hidden>
   <div id="padGrid"></div>
   <div id="padStatus" aria-live="off">
-    <div id="padScore"></div><div id="padMeta" hidden></div><div id="padFeed" hidden></div>
+    <div id="padScoreRow"><div id="padScore"></div><span id="padFPS" hidden></span></div>
+    <div id="padMeta" hidden></div><div id="padFeed" hidden></div>
     <div id="gyroNotice" hidden>陀螺仪无信号，请在「设置 → 陀螺仪」重新检测</div>
   </div>
-  <button id="padMenu" aria-label="对局菜单"><svg><use href="#gear"/></svg></button>
   <div id="padMapNav" hidden>
     <button id="padCloseMap" aria-label="关闭地图"><svg><use href="#close"/></svg></button>
     <button data-level="3">3F</button><button data-level="2">2F</button><button data-level="1">1F</button>
@@ -8847,6 +8865,7 @@ function createTouchLayout($,saveStatus){
   // stays independent from the right-thumb aim gesture.
   const specs={
     map:['小地图','mapIcon',6.9,14.2,82,95,97],
+    menu:['设置','gear',97,6.9,39,39,100],
     health:['生命值','',10,93.8,139,31,94],
     stick:['移动摇杆','',15.6,68.2,107,107,75],
     run:['疾跑','padRun',15.6,43,42,42,78],
@@ -8900,7 +8919,7 @@ function createTouchLayout($,saveStatus){
         for(const [field,lo,hi] of [['x',0,100],['y',0,100],['size',+size.min,+size.max],['alpha',+opacity.min,+opacity.max]]){
           if(Number.isFinite(prop[field]))layout[id][field]=clamp(prop[field],lo,hi);
         }
-        layout[id].hidden=prop.hidden===true;
+        layout[id].hidden=id!=='menu'&&prop.hidden===true;
       }
       return layout;
     });
@@ -8913,6 +8932,7 @@ function createTouchLayout($,saveStatus){
   for(const id of ids){
     const [title,symbol]=specs[id],el=nodes[id]=document.createElement('button');
     el.className='pad-button';el.type='button';el.dataset.pad=id;
+    if(id==='menu')el.id='padMenu';
     el.setAttribute('aria-label',title);
     el.innerHTML=symbol?icon(symbol):'';
     if(id==='stick')el.innerHTML='<i></i><b></b>';
@@ -8927,7 +8947,8 @@ function createTouchLayout($,saveStatus){
   }
   function place(id){
     const {x,y,size,alpha,hidden}=props(id),el=nodes[id],m=meta;
-    const [, , , ,w,h]=specs[id],u=Math.min(m.u*size/100,m.w/w,m.h/h);
+    const [, , , ,w,h]=specs[id],scale=id==='menu'?clamp(m.u,37/39,54/39):m.u;
+    const u=Math.min(scale*size/100,m.w/w,m.h/h);
     const width=Math.max(31,w*u),height=Math.max(id==='health'?23:31,h*u);
     const left=m.left+clamp(m.w*x/100-width/2,0,m.w-width);
     const top=m.top+clamp(m.h*y/100-height/2,0,m.h-height);
@@ -8964,25 +8985,34 @@ function createTouchLayout($,saveStatus){
     resetQuestion();
     selected=id;choice.value=id;
     for(const code of ids)nodes[code].classList.toggle('pad-picked',id===code);
-    const p=props(id);hide.checked=p.hidden;
+    const p=props(id);hide.checked=p.hidden;hide.disabled=id==='menu';
     for(const slider of [size,opacity]){
       slider.value=slider===size?p.size:p.alpha;
       slider.nextElementSibling.value=slider.value+'%';
       slider.style.setProperty('--fill',100*(slider.value-slider.min)/(slider.max-slider.min)+'%');
     }
-    help.textContent=p.hidden?'已隐藏，取消勾选即可恢复。':'拖动按键调整位置，收起面板可编辑中央区域。';
+    help.textContent=id==='menu'?'拖动齿轮调整位置。设置键不能隐藏。':
+      p.hidden?'已隐藏，取消勾选即可恢复。':'拖动按键调整位置，收起面板可编辑中央区域。';
+  }
+  // Make a control dropped under the top bar reachable on the next edit.
+  // Use landscape coordinates here even when the editor is rotated.
+  function uncover(id){
+    const b=boxes[id],x=b.left+b.width/2;
+    const overlap=Math.abs(x-meta.width/2)<(tools.offsetWidth+b.width)/2+4&&b.top<meta.top+tools.offsetHeight+36;
+    tools.classList.toggle('aside',overlap);
+    tools.classList.toggle('end',overlap&&x<meta.width/2);
   }
   function profile(i){
     draft.active=i;
     profiles.forEach((el,j)=>el.setAttribute('aria-pressed',i===j));
-    placeAll();mark(selected);
+    placeAll();mark(selected);uncover('menu');
   }
   function change(){
-    Object.assign(props(selected),{size:+size.value,alpha:+opacity.value,hidden:hide.checked});
+    Object.assign(props(selected),{size:+size.value,alpha:+opacity.value,hidden:selected!=='menu'&&hide.checked});
     place(selected);mark(selected);
   }
   size.oninput=opacity.oninput=hide.onchange=change;
-  choice.onchange=()=>mark(choice.value);
+  choice.onchange=()=>{mark(choice.value);uncover(selected)};
   for(const el of profiles)el.onclick=()=>profile(+el.dataset.profile);
   $('padReset').onclick=()=>{
     if(!resetTimer){
@@ -9017,6 +9047,7 @@ function createTouchLayout($,saveStatus){
   function drop(e){
     if(!drag||(e&&e.pointerId!==drag.id))return;
     drag=null;tools.classList.remove('dragging');
+    if(selected==='menu')uncover(selected);
   }
   const preview=$('padPreview');
   // A fast drag is entirely ours. Suppress the browser's inertial scroll
@@ -9285,19 +9316,76 @@ function createTouchGyro($,panel,pref,meta,save){
 </script>
 <script>
 'use strict';
+// Gate only real animation callbacks. A skipped callback must not advance
+// the game clock or contribute to the count of completed world draws.
+function createTouchFrames(meter){
+  let target=120,enabled=false,next=0,lastTick=null,peak=60;
+  let spanStart=0,intervals=0,seen90=0,seen120=0;
+  let sampleStart=null,count=0;
+  function reset(){
+    next=intervals=count=0;
+    lastTick=sampleStart=null;
+    meter.hidden=true;
+  }
+  function configure(hz,show){
+    if(target===hz&&enabled===!!show)return;
+    target=hz;enabled=!!show;reset();
+  }
+  function due(now){
+    if(lastTick!==null&&now<=lastTick)return false;
+    // Average four *browser* intervals before limiting. A 60 Hz browser
+    // should not lose detail chasing a 120 Hz tick it cannot deliver.
+    if(lastTick===null)spanStart=now;
+    else if(++intervals===4){
+      const ms=(now-spanStart)/intervals;
+      if(ms<12.5)seen90=now;
+      if(ms<9.6)seen120=now;
+      peak=seen120&&now-seen120<4000?120:seen90&&now-seen90<4000?90:60;
+      spanStart=now;intervals=0;
+    }
+    lastTick=now;
+    // Carry the fractional deadline across frames (e.g. 90 on 120 Hz).
+    // Absorb one late callback without changing phase on every other
+    // frame. Rebase after a stall instead of bursting on resume.
+    const period=1000/target;
+    if(now+1<next)return false;
+    next=!next||now-next>2*period?now+period:Math.max(now,next+period);
+    return true;
+  }
+  function drawn(now){
+    if(!enabled)return;
+    if(sampleStart===null){sampleStart=now;return}
+    const elapsed=now-sampleStart;
+    count++;
+    if(elapsed<950)return;
+    const text=Math.round(1000*count/elapsed)+' FPS';
+    if(text!==meter.textContent)meter.textContent=text;
+    meter.hidden=false;sampleStart=now;count=0;
+  }
+  return {configure,reset,due,drawn,
+    get budget(){return 1/Math.min(peak,target)},
+    get pixels(){return target===120?900000:target===90?1125000:1350000},
+    get overlayDpr(){return target===120?1.25:target===90?1.375:1.5}
+  };
+}
+
+</script>
+<script>
+'use strict';
 function createTouchSettings($,panel){
   const key='orbital.mobile.input.v1';
   const basics={floating:0,autoRun:1,lean:1,dragFire:1,dragAim:1};
   const sensitivity={hip:100,dot:63,scope125:80,scope35:28,scope725:14,vertical:88,
     fireHip:100,fireDot:63,fireScope125:80,fireScope35:28,fireScope725:14,fireVertical:105};
   const gyroSensitivity={gyroHip:150,gyroDot:120,gyroScope125:120,gyroScope35:42,gyroScope725:20,gyroVertical:100};
-  const values={...basics,...sensitivity,...gyroSensitivity,gyroMode:0,gyroFlipX:0,gyroFlipY:0};
-  const limit=k=>Object.hasOwn(gyroSensitivity,k)&&k!=='gyroVertical'?400:240;
+  const values={...basics,sprint:50,...sensitivity,...gyroSensitivity,gyroMode:0,gyroFlipX:0,gyroFlipY:0};
+  const minimum=k=>k==='sprint'?0:5;
+  const limit=k=>k==='sprint'?100:Object.hasOwn(gyroSensitivity,k)&&k!=='gyroVertical'?400:240;
   const rows=[
     ['hip','不开镜'],['dot','红点 / 机瞄'],['scope125','1.25 倍据枪'],['scope35','3.5 倍镜'],['scope725','7.25 倍镜'],['vertical','垂直系数']
   ];
   const toggles=[
-    ['floating','移动摇杆','固定','跟手'],['autoRun','摇杆前推到底','保持走路','自动疾跑'],
+    ['floating','移动方式','固定摇杆','跟手摇杆','左半屏移动'],['autoRun','前推摇杆','保持走路','自动疾跑'],
     ['lean','探头方式','按住探头','点击探头'],['dragFire','右开火键转向','关闭','开启'],
     ['dragAim','开镜与探头键转向','关闭','开启']
   ];
@@ -9306,8 +9394,9 @@ function createTouchSettings($,panel){
     const data=JSON.parse(localStorage.getItem(key)||'{}');
     for(const k of Object.keys(values)){
       const n=data?.[k];if(!Number.isInteger(n))continue;
-      const toggle=Object.hasOwn(basics,k)||k.startsWith('gyroFlip');
-      if(k==='gyroMode'?n>=0&&n<=2:toggle?n===0||n===1:n>=5&&n<=limit(k))values[k]=n;
+      const toggle=Object.hasOwn(basics,k)||k.startsWith('gyroFlip')||k==='gyroMode';
+      const max=k==='gyroMode'||k==='floating'?2:1;
+      if(toggle?n>=0&&n<=max:n>=minimum(k)&&n<=limit(k))values[k]=n;
     }
     stored=true;
   }catch{}
@@ -9315,6 +9404,11 @@ function createTouchSettings($,panel){
   $('keyPrefs').remove();
   $('sens').closest('label').hidden=true;
   $('settingsTitle').textContent='设置';
+  $('generalPrefs').insertAdjacentHTML('afterbegin',
+    '<label>目标帧率<select id="frameRate" aria-describedby="frameNote">'+
+    '<option value="60">60 帧</option><option value="90">90 帧</option><option value="120">120 帧</option></select></label>'+
+    '<label>显示实时帧率<select id="showFps"><option value="0">关闭</option><option value="1">开启</option></select></label>'+
+    '<small id="frameNote">实际帧率取决于屏幕、浏览器和设备性能。帧率不稳时，可把渲染精度调为「流畅」。</small>');
   nav.innerHTML='<button id="touchTab" aria-controls="touchPrefs">操作</button>'+
     '<button id="sensTab" aria-controls="touchSens">灵敏度</button>'+
     '<button id="gyroTab" aria-controls="touchGyro">陀螺仪</button>'+
@@ -9350,49 +9444,61 @@ function createTouchSettings($,panel){
     try{localStorage.setItem(key,JSON.stringify(values));stored=true;status('已自动保存')}
     catch{stored=false;status('仅本次有效')}
   }
-  const modes=$('touchModes');
-  modes.append($('aimMode').closest('label'));
-  for(const [id,title,off,on] of toggles){
+  const modes=$('touchModes'),sprintPrefs=document.createElement('div');
+  sprintPrefs.id='sprintPrefs';
+  sprintPrefs.innerHTML='<small id="sprintHint"></small>';
+  function hint(){
+    $('sprintHint').textContent=values.autoRun?'数值越高，触发冲刺所需的前推距离越短。':'选择「自动疾跑」后生效，手动疾跑键不受影响。';
+  }
+  for(const [id,title,...options] of toggles){
     const el=document.createElement('label');
-    el.innerHTML=title+'<select id="touch-'+id+'"><option value="0">'+off+'</option><option value="1">'+on+'</option></select>';
-    const pick=el.querySelector('select');
-    pick.value=values[id];pick.onchange=()=>{values[id]=+pick.value;save()};
+    const pick=document.createElement('select');
+    pick.id='touch-'+id;el.append(title,pick);
+    options.forEach((text,i)=>pick.add(new Option(text,i)));
+    pick.value=values[id];pick.onchange=()=>{values[id]=+pick.value;hint();save()};
     modes.append(el);
+    if(id==='autoRun')modes.append(sprintPrefs,$('aimMode').closest('label'));
   }
   const gyro=createTouchGyro($,panel,values,layout.meta,save);
   function syncRange(k,input,typing=false){
     input.value=values[k];
     const field=input.nextElementSibling.firstElementChild;
     if(!typing)field.value=values[k];
-    input.style.setProperty('--fill',(values[k]-5)*100/(limit(k)-5)+'%');
+    input.style.setProperty('--fill',(values[k]-input.min)*100/(input.max-input.min)+'%');
   }
+  function range(id,label,title){
+    const row=document.createElement('div'),min=minimum(id),max=limit(id);
+    row.className='sens-line';
+    row.innerHTML='<label for="padSens-'+id+'">'+label+'</label><input type="range" id="padSens-'+id+'" min="'+min+'" max="'+max+'" step="1" aria-label="'+title+'">'+
+      '<span class="sens-value"><input id="padNum-'+id+'" type="text" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="'+title+'百分比">%</span>';
+    const input=row.querySelector('input'),field=row.querySelector('[inputmode]');
+    syncRange(id,input);
+    input.oninput=()=>{values[id]=+input.value;syncRange(id,input);save()};
+    field.onfocus=()=>field.select();
+    field.oninput=()=>{
+      field.value=field.value.normalize('NFKC').replace(/\D/g,'');
+      const n=+field.value;
+      if(field.value!==''&&n>=min&&n<=max){values[id]=n;syncRange(id,input,true);save()}
+    };
+    field.onblur=()=>{
+      if(field.value!=='')values[id]=Math.max(min,Math.min(max,+field.value));
+      field.value=values[id];syncRange(id,input);save();
+    };
+    field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();field.blur()}};
+    return row;
+  }
+  sprintPrefs.prepend(range('sprint','冲刺灵敏度','冲刺灵敏度'));hint();
+  $('padSens-sprint').setAttribute('aria-describedby','sprintHint');
   for(const kind of ['','fire','gyro']){
     const motion=kind==='gyro',fire=kind==='fire';
     const section=motion?$('gyroRanges'):document.createElement('section');
     if(!motion)section.innerHTML='<h3><svg><use href="#'+(fire?'padFire':'padSight')+'"/></svg>'+(fire?'开火灵敏度':'镜头灵敏度')+'</h3>';
     for(const [key,label] of rows){
       const id=kind?kind+key[0].toUpperCase()+key.slice(1):key;
-      const row=document.createElement('div'),title=(motion?'陀螺仪':fire?'开火':'镜头')+label;
-      row.className='sens-line';
-      row.innerHTML='<label for="padSens-'+id+'">'+label+'</label><input type="range" id="padSens-'+id+'" min="5" max="'+limit(id)+'" step="1" aria-label="'+title+'">'+
-        '<span class="sens-value"><input id="padNum-'+id+'" type="text" inputmode="numeric" maxlength="3" autocomplete="off" enterkeyhint="done" aria-label="'+title+'百分比">%</span>';
-      const input=row.querySelector('input'),field=row.querySelector('[inputmode]');
+      const row=range(id,label,(motion?'陀螺仪':fire?'开火':'镜头')+label);
       if(motion&&key!=='vertical'){
         row.onpointerdown=row.onfocusin=row.oninput=()=>gyro.scope(id,label);
       }
-      syncRange(id,input);
-      input.oninput=()=>{values[id]=+input.value;syncRange(id,input);save()};
-      field.onfocus=()=>field.select();
-      field.oninput=()=>{
-        field.value=field.value.normalize('NFKC').replace(/\D/g,'');
-        const n=+field.value;
-        if(n>=5&&n<=limit(id)){values[id]=n;syncRange(id,input,true);save()}
-      };
-      field.onblur=()=>{
-        if(field.value!=='')values[id]=Math.max(5,Math.min(limit(id),+field.value));
-        field.value=values[id];syncRange(id,input);save();
-      };
-      field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();field.blur()}};
       section.append(row);
     }
     if(!motion)$('touchSens').firstElementChild.append(section);
@@ -9427,7 +9533,8 @@ function createTouchSettings($,panel){
   }
   function guide(room,map){
     const list=[
-      ['移动与疾跑',values.floating?'左侧空白处滑动摇杆':'拖动左侧摇杆'],
+      ['移动与疾跑',['拖动移动摇杆','在摇杆附近滑动','在左半屏空白处滑动'][values.floating]],
+      ['对局设置','点齿轮打开菜单，可在自定义键位中移动齿轮'],
       ['瞄准与压枪','在右侧空白处滑动'],
       ['陀螺仪瞄准','在设置中开启，转动手机微调准星'],
       ['开火 / 挥刀','点按或按住子弹键'],
@@ -9442,8 +9549,8 @@ function createTouchSettings($,panel){
     ];
     if(!map.arena)list.push(['黄梯 / 滑索 / 扑火','用出现的手掌键，途中再点换向']);
     if(room)list.push(['扫描','点雷达键显示其他玩家 4 秒']);
-    $('guide').querySelector('p').textContent='横放手机操作，'+(values.autoRun?'摇杆前推到底自动疾跑。':'移动时点跑步键疾跑。')+
-      '在设置中可分别调整二指、三指、四指布局，以及转向和开火灵敏度。';
+    $('guide').querySelector('p').textContent='横放手机操作，'+(values.autoRun?'前推摇杆自动疾跑，冲刺灵敏度越高，所需距离越短。':'移动时点跑步键疾跑。')+
+      '设置中的「操作」可切换左半屏移动、调整冲刺灵敏度和按键布局。';
     $('guide').querySelector('.tip').textContent=room?'打开菜单时对局继续。轻点“联机说明”查看规则。':'绿色补给箱能恢复生命和备用弹药。轻点“人机说明”查看目标和兵种。';
     $('bindings').replaceChildren();
     for(const [name,desc] of list){
@@ -9460,6 +9567,7 @@ function createTouchSettings($,panel){
 'use strict';
 function createControls($,panel){
   const {layout,values:pref,guide,show,gyro}=createTouchSettings($,panel);
+  const frames=createTouchFrames($('padFPS'));
   const {nodes,boxes,meta:m,point}=layout,surface=$('touchSurface'),grid=$('padGrid');
   const fingers=new Map(),held=new Set();
   const titles={KeyF:'交互',KeyG:'扫描',Space:'跳跃',Tab:'小地图',KeyR:'换弹键',KeyV:'倍率键',KeyC:'模式键',KeyQ:'左探头',KeyE:'右探头'};
@@ -9487,7 +9595,7 @@ function createControls($,panel){
   const score=$('padScore'),net=$('padMeta'),feed=$('padFeed'),status=$('padStatus');
   let api,active=false,x=0,z=0,run=false,cruise=false,stick=null,fireCount=0,scoreStyle='';
   let swipe=null,lean=null;
-  const hpTitle=nodes.health.querySelector('small'),menu=$('padMenu');
+  const hpTitle=nodes.health.querySelector('small');
   function stopStick(){
     x=z=0;run=cruise=false;stick=null;
     knob.style.transform=nodes.stick.style.transform='';
@@ -9512,6 +9620,8 @@ function createControls($,panel){
   }
   function setActive(value){
     active=value;surface.hidden=!value;
+    frames.reset();
+    surface.classList.toggle('half-move',pref.floating===2);
     if(value){resize();grid.classList.remove('dead')}
     gyro.play(value?api:null);
   }
@@ -9519,11 +9629,16 @@ function createControls($,panel){
     const dx=pt.x-stick.cx,dy=pt.y-stick.cy,dist=Math.hypot(dx,dy);
     // Enlarging the hit target should not lengthen a thumb stroke.
     const rim=boxes.stick.width*.37,radius=Math.min(rim,34*m.u);
-    const k=Math.min(dist,rim)/(dist||1);
+    const k=Math.min(dist,rim)/(dist||1),forward=-dy/(dist||1);
     const force=Math.max(0,Math.min(1,(dist/radius-.05)/.95));
-    x=dx/(dist||1)*force;z=-dy/(dist||1)*force;
-    if(z<.35)stick.manualRun=false;
-    run=!!(stick.manualRun||pref.autoRun&&z>.73&&dist>radius*(run?.97:1.17));
+    // At 50% keep the original start/release distances. Move both
+    // thresholds together, with a gap to avoid flicker when holding still.
+    const threshold=radius*(1.17+(50-pref.sprint)*.0114);
+    const auto=pref.autoRun&&forward>.73&&dist>threshold*(run ? .97/1.17 : 1);
+    if(forward*force<.35)stick.manualRun=false;
+    run=!!(stick.manualRun||auto);
+    const strength=auto&&threshold<radius?1:force;
+    x=dx/(dist||1)*strength;z=forward*strength;
     stick.dx=dx*k;stick.dy=dy*k;stick.moved=true;
   }
   function beginStick(e,pt){
@@ -9532,8 +9647,9 @@ function createControls($,panel){
     const b=boxes.stick,cx=b.left+b.width/2,cy=b.top+b.height/2;
     stick={id:e.pointerId,cx,cy};
     if(pref.floating){
-      stick.cx=Math.max(m.left+b.width*.34,Math.min(m.width-m.right-b.width*.34,pt.x));
-      stick.cy=Math.max(m.top+b.height*.34,Math.min(m.height-m.bottom-b.height*.34,pt.y));
+      // The initial contact is neutral even if the thumb starts at an edge.
+      stick.cx=pref.floating===2?pt.x:Math.max(m.left+b.width*.34,Math.min(m.width-m.right-b.width*.34,pt.x));
+      stick.cy=pref.floating===2?pt.y:Math.max(m.top+b.height*.34,Math.min(m.height-m.bottom-b.height*.34,pt.y));
       nodes.stick.style.transform='translate('+(stick.cx-cx)+'px,'+(stick.cy-cy)+'px)';
     }
     nodes.stick.classList.add('pressed');joystick(pt);
@@ -9602,7 +9718,7 @@ function createControls($,panel){
     if(!active||e.button!==0||fingers.has(e.pointerId))return;
     e.preventDefault();
     const a=api.state(),target=e.target.closest('button');
-    if(target===$('padMenu')){api.pause();return}
+    if(target===nodes.menu){api.pause();return}
     if(a.bigMap){
       if(target?.dataset.level)tap('Digit'+target.dataset.level);
       else if(target===$('padCloseMap'))api.release('Tab');
@@ -9612,7 +9728,11 @@ function createControls($,panel){
     if(key==='map'){api.reset();api.press('Tab');return}
     if(a.hp<=0||a.complete)return;
     const pt=point(e);
-    if(!key||key==='health'){
+    // Only choose a role on contact. Crossing the centre with either thumb
+    // must not switch roles, and action buttons always win over free space.
+    if(pref.floating===2&&(!key||key==='health'||key==='stick')){
+      key=pt.x<m.width/2?'stick':'look';
+    }else if(!key||key==='health'){
       const home=boxes.stick;
       const side=home.left+home.width/2<m.width/2?pt.x<m.width*.41:pt.x>m.width*.59;
       key=pref.floating&&side&&pt.y>m.height*.28&&!stick&&!nodes.stick.classList.contains('pad-hidden')?'stick':'look';
@@ -9685,7 +9805,7 @@ function createControls($,panel){
       nodes.stick.classList.toggle('running',run);
       stick.moved=false;
     }
-    visible(grid,!a.bigMap);visible(status,!a.bigMap);visible(menu,!a.bigMap);visible(nav,a.bigMap);
+    visible(grid,!a.bigMap);visible(status,!a.bigMap);visible(nav,a.bigMap);
     if(a.bigMap){
       for(const b of floors){
         visible(b,!api.level().arena);
@@ -9736,7 +9856,7 @@ function createControls($,panel){
     attach(game){api=game;resize();if(!document.documentElement.requestFullscreen)$('full').hidden=true},
     get width(){return m.width},get height(){return m.height},get mapBox(){return boxes.map},
     get mapEdge(){return Math.max(m.left,m.right)+56},get top(){return m.top},
-    guide,resize,setActive,axis,update
+    guide,resize,setActive,axis,update,frames
   };
   resize();
   return {touch,show,label,slots:n=>buttons.slice(0,n).join(' / '),press,release,clear};
@@ -9779,7 +9899,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    const w=touch?.width??innerWidth,h=touch?.height??innerHeight;
    // Text and touch targets are native DOM on phones. Avoid clearing a
    // full high-DPI overlay just for the reticle and moving markers.
-   const dpr=Math.min(devicePixelRatio,touch?1.5:2,Math.max(1,Math.sqrt((touch?1000000:3600000)/w/h)));
+   const dpr=Math.min(devicePixelRatio,touch?touch.frames.overlayDpr:2,Math.max(1,Math.sqrt((touch?1000000:3600000)/w/h)));
    canvas.width=w*dpr;canvas.height=h*dpr;
    scale=touch?Math.min(1.1,Math.max(.55,Math.min(w/1075,h/562))):Math.max(.69,Math.min(w/1400,h/790,2));
    W=w/scale;H=h/scale;cacheTint();
@@ -19370,7 +19490,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
    }
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],
      [k('Space'),'跳跃 / 攀爬'],[k('ShiftLeft')+' → '+k('ControlLeft'),'疾跑滑铲'],team?[k('KeyR'),'换弹']:[k('KeyV'),'切换倍率']];
-   $('modeKeys').innerHTML=touch?'<span>左侧摇杆移动</span><span>右侧滑屏瞄准</span><span>按住开火键可拖动压枪</span><span>右上角菜单调整键位</span>':bar.map(([buttons,label])=>'<span>'+buttons+' '+label+'</span>').join('');
+   $('modeKeys').innerHTML=touch?'<span>左手控制移动</span><span>右侧滑屏瞄准</span><span>按住开火键可拖动压枪</span><span>点齿轮调整键位</span>':bar.map(([buttons,label])=>'<span>'+buttons+' '+label+'</span>').join('');
    for(const el of dialog.querySelectorAll('kbd'))el.textContent=key(el.dataset.control);
    accept.querySelector('strong').textContent=context==='review'?'返回指南':guest?'返回房间':team?'创建或加入房间':'开始行动';
  }
@@ -19588,7 +19708,9 @@ const records={core:0,yard:0,duel:0};
 let selected=lobbyScreen.selected;
 const T=THREE,TAU=Math.PI*2,sin=Math.sin,cos=Math.cos,hypot=Math.hypot,rand=Math.random;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(n,b)),ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-dt*k));
-const defaults={volume:68,sens:95,fov:touch?62:71,quality:1,aimMode:touch?1:0,skin:1},ids=Object.keys(defaults);
+const defaults={volume:68,sens:95,fov:touch?62:71,quality:1,aimMode:touch?1:0,skin:1};
+if(touch)Object.assign(defaults,{frameRate:120,showFps:1});
+const ids=Object.keys(defaults);
 let settings={...defaults},best=0,coreBest=0,officeBest=0,unmute=68,notifyTimer;
 try{
  const data=JSON.parse(localStorage.getItem(prefsKey)||'{}');
@@ -19619,6 +19741,7 @@ function syncFov(){
  $('fov').setAttribute('aria-valuetext',value);
 }
 function sync(){
+ touch?.frames.configure(settings.frameRate,settings.showFps);
  for(let id of ids){
    const input=$(id);input.value=settings[id];
    if(input.type==='range')input.style.setProperty('--fill',((settings[id]-input.min)/(input.max-input.min))*100+'%');
@@ -19637,7 +19760,7 @@ function previewMap(id,update=true){
  sync();
 }
 previewMap(selected,false);
-for(let id of ids)$(id).oninput=()=>{settings[id]=+$(id).value;sync();persist();if(id==='quality')resize()};
+for(let id of ids)$(id).oninput=()=>{settings[id]=+$(id).value;sync();persist();if(id==='quality'||id==='frameRate')resize()};
 $('mute').onclick=()=>{if(settings.volume){unmute=settings.volume;settings.volume=0}else settings.volume=unmute;sync();persist()};
 $('reset').onclick=()=>{const aimMode=touch?settings.aimMode:defaults.aimMode;settings={...defaults,aimMode};sync();persist();resize()};
 $('full').onclick=async()=>{
@@ -19710,7 +19833,7 @@ const officeClip=[paneEdge,portal],facadeClip=portal.clone().negate();
 let renderScale=1,frameSeconds=0,frameCount=0,fastSeconds=0,slowFrames=0;
 function sizeWorld(){
  const w=width(),h=height();
- const maximum=Math.min(settings.quality,Math.sqrt((touch?1350000:3800000)/w/h));
+ const maximum=Math.min(settings.quality,Math.sqrt((touch?touch.frames.pixels:3800000)/w/h));
  const scale=Math.min(maximum,Math.max(.55,maximum*renderScale));
  if(view.width!==Math.floor(w*scale)||view.height!==Math.floor(h*scale)||renderer.getPixelRatio()!==scale)
    renderer.setDrawingBufferSize(w,h,scale);
@@ -19720,15 +19843,17 @@ function adaptScale(seconds){
  if(touch&&seconds>.15){frameSeconds=frameCount=slowFrames=fastSeconds=0;return}
  // React quickly to sustained overload on a turn, but ignore a single
  // late frame. Never let a stalled tab inflate the running average.
- slowFrames=seconds>.033?slowFrames+1:0;
+ const budget=touch?touch.frames.budget:1/60;
+ slowFrames=seconds>1.98*budget?slowFrames+1:0;
  frameSeconds+=Math.min(seconds,.1);frameCount++;
  const networked=!!a?.pvp;
  if(slowFrames<(touch||networked?4:5)&&(frameSeconds<(touch?.34:networked?.46:.8)||frameCount<7))return;
  const mean=frameSeconds/frameCount,previous=renderScale;
- if(mean>(touch?.020:networked?.022:.024)){
-   renderScale=Math.max(.56,renderScale*(mean>.04?.74:touch&&mean<.026?.92:.86));fastSeconds=0;
+ if(mean>(touch ? 1.2*budget : networked ? .022 : .024)){
+   const factor=mean>2.4*budget ? .74 : touch&&mean<1.56*budget ? .92 : .86;
+   renderScale=Math.max(.56,renderScale*factor);fastSeconds=0;
  }else{
-   fastSeconds=mean<.0178?fastSeconds+frameSeconds:0;
+   fastSeconds=mean<1.068*budget?fastSeconds+frameSeconds:0;
    if(fastSeconds>5){renderScale=Math.min(1,renderScale+.08);fastSeconds=0}
  }
  frameSeconds=frameCount=slowFrames=0;
@@ -21262,6 +21387,7 @@ function render(dt){
 function schedule(){if(!framePending){framePending=true;requestAnimationFrame(frame)}}
 function frame(now){
  framePending=false;if(mode!=='playing')return;
+ if(touch&&!touch.frames.due(now)){schedule();return}
  // Keep real walking speed down to 10 fps. Integrate in short steps so
  // collision never sees a long jump, and discard tab switches/long freezes.
  const elapsed=Math.max(0,(now-last)/1000);last=Math.max(now,last);
@@ -21273,7 +21399,8 @@ function frame(now){
  }
  if(mode!=='playing')return;
  if(a.pvp&&a.hp>0)sendPose();
- render(dt);if(mode==='playing')schedule();
+ render(dt);touch?.frames.drawn(now);
+ if(mode==='playing')schedule();
 }
 // The bundled edition can start before the trailing artwork finishes.
 // In the unbundled development page, wait for the separate resources.
