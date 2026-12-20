@@ -1300,7 +1300,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.5</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.6</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -11366,7 +11366,7 @@ function createSound() {
 
   // Synthesize short cues between scene setup tasks. Each buffer can also
   // be created on demand when audio unlocks after the initial load.
-  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','slide','deep',...strikes,'iceRing','icePass','iceRelease','iceLock','arcFire','scatter','pump','arcBolt','arcAim','arcDraw','arcCharge','arcKill','arcLift','iceKill','breath','shatter','medal','rupture','insert','cloth','whirl','draw','swish','cycle','ward','wave','deflect','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
+  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','slide','deep',...strikes,'iceRing','icePass','iceRelease','iceLock','arcFire','scatter','pump','arcBolt','arcAim','arcDraw','arcCharge','arcKill','arcLift','iceKill','breath','shatter','medal','rupture','insert','cloth','whirl','draw','swish','cycle','ward','wave','deflect','visor','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
   function primeNext(){
     if(!pending.length||!ctx||ctx.state==='closed')return;
     const id=pending.shift();
@@ -11701,7 +11701,15 @@ function createSound() {
         tone(0,288,765,.208,.35,.067);tone(.116,441,1176,.116,.21,.025);
         chime(.286,884,.12,.071);room=.28;break;
       case 'deflect':
-        tick(0,1098,.28);tone(.006,2950,480,.083,.24);chime(.018,1257,.16,.072);room=.37;break;
+        // Short, low steel plate with two inharmonic resonances.
+        noise(0,520,5300,.011,.54);
+        tone(.001,380,172,.045,.36);tone(.003,618,493,.052,.22);
+        tone(.006,1056,941,.034,.13);room=.17;break;
+      case 'visor':
+        // One bright glass ping, separate from the three-note headshot cue.
+        noise(0,2800,9300,.007,.39);
+        tone(.001,2380,2340,.065,.21,.00055);tone(.001,3760,3640,.032,.10,.0005);
+        tone(.009,1260,1170,.046,.14);room=.23;break;
       case 'crack':
         noise(0,1200,8700,.087,.65);tone(.012,1656,104,.119,.48);
         for(let i=0;i<6;i++)chime(.013+i*.025,2469-i*275,.09,.082);
@@ -13713,6 +13721,34 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      if(++count===2)break;
    }
  }
+ function drawShieldHit(a){
+   const pane=a.visor,broken=a.brokeGuard,c=pane?'#ff9a42':'#64e0ff';
+   const span=broken?.48:pane?.38:.30;
+   const pulse=Math.max(0,1-(span-a.deflect)/.09);
+   const r=13+4*pulse;
+   g.save();g.globalAlpha=Math.min(1,a.deflect*10);
+   g.lineCap='round';g.lineJoin='round';g.shadowBlur=0;
+   // Keep the centre clear and reserve the X for a kill or a real head hit.
+   if(!a.fatal&&a.headMark<=0){
+     const edge=pane?[[-8,8-r-5],[0,-r-5],[8,8-r-5]]:[[r-8,-r],[r,-r],[r,8-r]];
+     for(let i=0;i<4;i++){
+       path(edge,'#06101be6',5);path(edge,c,2.65);
+       g.rotate(PI/2);
+     }
+   }
+   const label=(pane?'观察窗 ×'+(a.hard?mission.hardPatterns:mission.patterns).shield.visor:'盾面')+(broken?' · 破盾':'');
+   const w=(pane?(a.hard?65:60):36)+(broken?24:0);
+   g.translate(0,(a.headMark>0?-1:1)*(41+2*pulse));
+   path([[-w+4,-12],[w+4,-12],[w-4,12],[-w-4,12]],'#07131dec');
+   path([[-w+4,-12],[-w+7,-12],[-w-1,12],[-w-4,12]],c);
+   g.save();g.translate(13-w,0);
+   if(broken)path([[-6,-5],[0,-7],[-2,-1],[2,-1],[-1,6],[-5,3],[-6,-5],[0,-7],[6,-5],[5,3],[2,5]],c,1.65);
+   else if(pane)path([[0,-6],[6,0],[0,6],[-6,0],[0,-6]],c,2);
+   else path([[-6,-5],[0,-7],[6,-5],[5,3],[0,7],[-5,3],[-6,-5]],c,1.8);
+   g.restore();
+   text(label,10,0,15,pane?'#ffbe75':'#91edff','center',false,2*w-32);
+   g.restore();
+ }
  function burnEdges(t,remaining){
    const heat=1-(remaining>0?.83*(1-remaining/2):0);
    const y=H*(.79+.013*Math.sin(t*8));
@@ -14100,10 +14136,10 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      if(!gun.optic||a.beam)circle(0,0,1.5,white);
      g.globalAlpha=1;
    }
-   if(a.marker>0){
+   if(a.marker>0&&(!a.deflect||a.fatal||a.headMark>0)){
      g.save();g.rotate(PI/4);g.globalAlpha=Math.min(1,a.marker*9);
      const critical=a.headMark>0,expand=critical?Math.max(0,(a.marker-.15)*58):0;
-     const tone=a.fatal?(a.skinMark?.age<.27?'#91ffff':a.award?.age<.27?'#ffdf77':red):critical?'#ffce62':a.deflect>0?'#79efff':white;
+     const tone=a.fatal?(a.skinMark?.age<.27?'#91ffff':a.award?.age<.27?'#ffdf77':red):critical?'#ffce62':white;
      for(let i=0;i<4;i++){
        g.rotate(PI/2);
        if(critical){
@@ -14128,13 +14164,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      rect(-42,-68,84,23,'#471709df');rect(-42,-68,84,2,red);
      text('头部受击',0,-55,14,'#ffcec0','center');g.restore();
    }
-   if(a.deflect>0&&!a.fatal){
-     g.save();g.globalAlpha=Math.min(1,a.deflect*10);
-     path([[-6,26],[0,24],[6,26],[5,32],[0,36],[-5,32],[-6,26]],'#79efff',1.7);
-     if(a.visor)text('观察窗 ×'+(a.hard?mission.hardPatterns:mission.patterns).shield.visor,0,51,14,'#a4f7ff','center');
-     if(a.brokeGuard)path([[2,23],[-1,29],[2,29],[-2,36]],'#ffbd73',1.8);
-     g.restore();
-   }
+   if(a.deflect>0)drawShieldHit(a);
    if(reload>=0){rect(-58,64,116,4,shade);rect(-58,64,116*reload,4,accent);text(gun.pump?'装填中  '+gun.mag+' / '+gun.cap:'装填中',0,86,14,white,'center')}
    else if(!a.douse&&!gun.melee&&gun.mag===0)text(touch?(gun.stock?'请换弹':'请切换武器'):gun.stock?key('KeyR')+'   换弹':slots(a.weapons.length)+'   切换装备',0,74,15,accent,'center');
    if(a.hurt>0){
@@ -22441,7 +22471,8 @@ function guerrillaShells(count,roll=Math.random){
  return n;
 }
 // Scale the pellet fan and the moving hip-fire aim offset together.
-const shotgunSpreadScale=.9;
+const shotgunSpreadScale=.765; // .9 × .85, for ADS, hip fire and movement
+const pelletUnit=1.584; // 1.32 × 1.20 per original damage step
 // Fresh game slots for each round. Solo and the room host read
 // the same virtual attributes. No client-supplied score, reach or damage.
 function headFactor(base=2.55,bonus=1){
@@ -22454,7 +22485,7 @@ function createGameLoadout(){
    {name:'折光',cap:0,reserve:0,delay:.54,hit:60,roomHit:60,reach:2.05,interval:.46,sound:'swish',melee:true},
    // Round the loaded half-round up, keeping 1.5 × 20 = 30 total.
    {name:'AWM',cap:8,reserve:22,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5},
-   {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:23.76,roomHit:19.8,roomHead:27.72,reach:30,interval:.80,
+   {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:28.512,roomHit:23.76,roomHead:33.264,reach:30,interval:.80,
     sound:'scatter',pump:true,pellets:14,cone:.0876*shotgunSpreadScale,tightCone:.0564*shotgunSpreadScale}
  ].map(s=>({...s,mag:s.cap,stock:s.reserve,auto:!!s.autoDelay,readyAt:0}));
 }
@@ -22477,11 +22508,10 @@ function scatterRays(gun,axis,tight){
 function pelletDamage(base,distance){
  // A close hit can drop a full-health opponent. A few distant pellets cannot.
  const fade=Math.max(0,Math.min(1,(distance-6)/20));
- // Keep the existing distance bands, reducing the loss in each band
- // by 20%. Work in thousandths of HP so a 1.32 loss becomes exactly 1.056.
- const full=Math.round(base*1000),unit=1320,steps=Math.round(full/unit);
+ // Keep the same distance bands and 80% falloff. One lost step is now 1.2672 HP.
+ const steps=Math.round(base/pelletUnit);
  const lost=steps-Math.max(1,Math.round(steps*(1-.85*fade)));
- return (full-lost*unit*4/5)/1000;
+ return Math.round((base-lost*pelletUnit*.8)*1e4)/1e4;
 }
 // A short, single-contact game gesture. Check sight to the same avatar
 // volume in both modes and never leave a projectile behind.
@@ -22950,7 +22980,7 @@ function createMatch(L,name,invitation,events,operation=null){
    if(b.themed)event.themed=true;
    for(const [victim,{damage,head}] of hits){
      const fresh=victim.hp===maxHp;
-     victim.hp=Math.max(0,Math.round((victim.hp-damage)*1000)/1000);
+     victim.hp=Math.max(0,Math.round((victim.hp-damage)*1e4)/1e4);
      const kill=!victim.hp;
      if(kill){
        // A client can receive a newer health snapshot before the hit receipt.
@@ -23110,7 +23140,7 @@ const mission=(()=>{
  const normalHits={rifle:[8,10,12].map(normalDamage),heavy:normalDamage(6),jet:normalDamage(5),sniper:normalDamage(44)};
  const burnDamage=hard=>hard?3:normalDamage(3);
  const patterns={
-   shield:{name:'盾兵',damage:normalDamage(8),size:1,bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,period:3,spacing:.074,spread:.46,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
+   shield:{name:'盾兵',damage:normalDamage(8),size:1,bodyScale:2,capacity:1000,visor:4.8,color:'#73ebff',range:23,wind:.39,period:3,spacing:.074,spread:.46,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
    heavy:{name:'机枪兵',hp:1600,size:1.5,head:6,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
    flame:{name:'喷火兵',hp:1200,size:infantrySize,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
    sniper:{name:'狙击兵',hp:150,color:'#ffba73',range:72,wind:1.38,live:.14,rest:3.3,ready:'警戒',cue:'锁定',act:'射击',recover:'拉栓'},
@@ -23118,7 +23148,7 @@ const mission=(()=>{
  };
  // Scale both shot and burst clocks, keeping seven rounds in each burst.
  const shieldRate=.85;
- const hardShield={...patterns.shield,damage:7.2,visor:4.6,wind:.23,period:patterns.shield.period/shieldRate,spacing:.064/shieldRate,spread:.25,accuracy:.85};
+ const hardShield={...patterns.shield,damage:7.2,visor:5.52,wind:.23,period:patterns.shield.period/shieldRate,spacing:.064/shieldRate,spread:.25,accuracy:.85};
  const hardHeavy={...patterns.heavy,wind:1.5,live:patterns.heavy.live+2};
  const ninjaInterval=1.15;
  const hardNinja={...patterns.ninja,intervalScale:ninjaInterval,rest:patterns.ninja.rest*ninjaInterval};
@@ -24017,7 +24047,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      }
      if(base){
        $('modeRules').innerHTML=
-         row('shieldIcon',shield.name,(hard?'约每 '+shield.period.toFixed(2):'每 '+shield.period)+' 秒连射 7 发，每发 '+shield.damage+' 伤害。打观察窗对盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
+         row('shieldIcon',shield.name,(hard?'约每 '+shield.period.toFixed(2):'每 '+shield.period)+' 秒连射 7 发，每发 '+shield.damage+' 伤害。蓝框表示命中盾面，橙色菱形表示命中观察窗，对盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
          row('helmetIcon',heavy.name,(hard?'预热 '+heavy.wind+' 秒后持续扫射约 '+heavy.live.toFixed(1)+' 秒。':'预热后持续连射。')+'命中头部造成 '+heavy.head+' 倍伤害，AWM 爆头可造成 '+headFactor(heavy.head,bonus)+' 倍伤害。',heavy.hp+' HP')+
          row('flameIcon',flame.name,'爆头伤害 '+flame.head+' 倍。近身会持续喷火。着火后每秒失去 '+mission.burnDamage(hard)+' 点生命，按 '+k('KeyF')+'，2 秒后扑灭。',flame.hp+' HP')+
          row('target','屋顶狙击兵','南北两侧屋顶都有哨位。看见镜片闪光就躲进掩体，等枪响后再还击。','3 名');
@@ -25312,14 +25342,23 @@ function animatePeers(dt,peers=a.bots){
 }
 // Both modes confirm hits through one cue. In a room only the host can
 // award a head hit. The shooter hears one chime, even for a finishing hit.
-function confirmedHit(head,kill,heavy=false,factor=1,pump=false){
+function confirmedHit(head,kill,heavy=false,factor=1,pump=false,shield=null){
+ // Confirm once per trigger pull. A mixed pellet group keeps the window cue.
+ a.visor=!!shield?.pane;a.brokeGuard=!!shield?.broke;
+ a.deflect=shield?(shield.broke?.48:shield.pane?.38:.30):0;
+ if(shield){
+   audio.play(shield.pane?'visor':'deflect',.86);
+   if(shield.broke)audio.play('crack',.58,0,.055);
+ }
  a.hits++;a.fatal=kill;a.marker=head?.255:.19;a.heavyHead=head&&heavy;a.headFactor=factor;
  if(head){
    a.headMark=.39;
    audio.play('head');
  }else{
    // A finish has a dedicated cue. Keep its impact, skip the generic bell.
-   a.headMark=0;audio.play(kill&&!pump?'kill':'hit');
+   a.headMark=0;
+   if(kill&&!pump)audio.play('kill');
+   else if(!shield)audio.play('hit');
  }
 }
 function selection(slot){
@@ -25460,9 +25499,7 @@ function raidShot(e,own){
    }
  }
  if(!own)return;
- a.deflect=shield?(broke?.36:.205):0;a.brokeGuard=broke;a.visor=pane;
- if(shield)audio.play(broke?'crack':'deflect',.74);
- confirmedHit(!!critical,!!wins,critical?.role==='heavy',critical?headFactor(critical.pattern?.head,gun.headBonus):1,gun.pump||!!kind);
+ confirmedHit(!!critical,!!wins,critical?.role==='heavy',critical?headFactor(critical.pattern?.head,gun.headBonus):1,gun.pump||!!kind,shield?{pane,broke}:null);
  if(wins&&gun.pump)turbineAward(wins,!!critical,fresh,refills);
  else if(wins&&kind)finishMedal(kind,!!critical);
  else if(wins){
@@ -26004,11 +26041,13 @@ function scatterShot(gun,x,y,z,axis){
  }
  if(dusted)audio.play('impact',.25);
  if(!groups.size)return;
- let critical=false,heavy=false,factor=1,kills=0,headKill=false,fresh=false;
+ let critical=false,heavy=false,factor=1,kills=0,headKill=false,fresh=false,shield=null;
  for(const [b,row] of groups){
    const untouched=b.hp===b.maxHp;
    if(row.shield){
      hitGuard(b,row.shield,false,row.pane?'pane':true,1,true);
+     shield??={pane:false,broke:false};
+     shield.pane||=row.pane;shield.broke||=!b.field;
    }
    if(row.body){
      const k=row.head?headFactor(b.pattern?.head):1;
@@ -26020,7 +26059,7 @@ function scatterShot(gun,x,y,z,axis){
    }
  }
  // Accuracy is counted per trigger pull, including multi-target hits.
- confirmedHit(critical,kills>0,heavy,factor,true);
+ confirmedHit(critical,kills>0,heavy,factor,true,shield);
  if(kills)turbineAward(kills,headKill,fresh,guerrillaShells(kills));
 }
 function bladeHit(gun){
@@ -26034,24 +26073,19 @@ function bladeHit(gun){
    (source.x-victim.x)*sin(victim.angle)+(source.z-victim.z)*cos(victim.angle)>.1);
 }
 function hitGuard(b,damage,critical,absorbed=false,headBonus=1,grouped=false,kind=null){
- a.deflect=0;a.brokeGuard=false;a.visor=false;
- if(b.role==='shield'&&b.field>0&&b.screen>.5&&absorbed){
+ const blocked=b.role==='shield'&&b.field>0&&b.screen>.5&&absorbed;
+ if(blocked){
    // The pane belongs to the shield. A stopped hit cannot also
    // damage its carrier or carry a head bonus through the shield.
-   a.visor=absorbed==='pane';
    // A grouped shell already includes the bonus of each individual pellet.
-   b.field=Math.max(0,Math.round((b.field-damage*(a.visor&&!grouped?b.pattern.visor:1))*1e6)/1e6);
+   b.field=Math.max(0,Math.round((b.field-damage*(absorbed==='pane'&&!grouped?b.pattern.visor:1))*1e6)/1e6);
    damage=0;b.glint=1;critical=false;
-   a.deflect=.205;
-   if(!b.field){
-     b.reset=5.45;endAction(b,1.29);
-     a.deflect=.36;a.brokeGuard=true;audio.play('crack',.74);
-   }else audio.play('deflect',.74);
+   if(!b.field){b.reset=5.45;endAction(b,1.29)}
  }
  const factor=critical?headFactor(b.pattern?.head,headBonus):1;
  b.hp=Math.max(0,Math.round((b.hp-damage*(grouped?1:factor))*1e6)/1e6);b.hit=1;b.next=0;b.seen=b.patrol?.memory??4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
  b.headHit=critical;
- if(!grouped)confirmedHit(critical,b.hp<=0,b.role==='heavy',factor,!!kind);
+ if(!grouped)confirmedHit(critical,b.hp<=0,b.role==='heavy',factor,!!kind,blocked?{pane:absorbed==='pane',broke:!b.field}:null);
  if(b.hp>0)return;
  if(b.role){endAction(b,0);b.showRole=false;b.field=b.pulse=b.glint=b.screen=0}
  a.kills++;b.dead=.001;b.flash=0;
