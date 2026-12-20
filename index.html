@@ -953,7 +953,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.4</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.5</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -21139,6 +21139,8 @@ function guerrillaShells(count,roll=Math.random){
  for(let i=0;i<count;i++)if(roll()<guerrilla.chance)n++;
  return n;
 }
+// Scale the pellet fan and the moving hip-fire aim offset together.
+const shotgunSpreadScale=.9;
 // Fresh game slots for each round. Solo and the room host read
 // the same virtual attributes. No client-supplied score, reach or damage.
 function headFactor(base=2.55,bonus=1){
@@ -21152,7 +21154,7 @@ function createGameLoadout(){
    // Round the loaded half-round up, keeping 1.5 × 20 = 30 total.
    {name:'AWM',cap:8,reserve:22,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5},
    {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:23.76,roomHit:19.8,roomHead:27.72,reach:30,interval:.80,
-    sound:'scatter',pump:true,pellets:14,cone:.0876,tightCone:.0564}
+    sound:'scatter',pump:true,pellets:14,cone:.0876*shotgunSpreadScale,tightCone:.0564*shotgunSpreadScale}
  ].map(s=>({...s,mag:s.cap,stock:s.reserve,auto:!!s.autoDelay,readyAt:0}));
 }
 // The host derives the entire fan from a single shot axis. The orthogonal
@@ -21174,9 +21176,11 @@ function scatterRays(gun,axis,tight){
 function pelletDamage(base,distance){
  // A close hit can drop a full-health opponent. A few distant pellets cannot.
  const fade=Math.max(0,Math.min(1,(distance-6)/20));
- // Preserve the falloff bands. Each step went from 1.20 to 1.32 HP.
- const unit=132,steps=Math.round(base*100/unit);
- return Math.max(1,Math.round(steps*(1-.85*fade)))*unit/100;
+ // Keep the existing distance bands, reducing the loss in each band
+ // by 20%. Work in thousandths of HP so a 1.32 loss becomes exactly 1.056.
+ const full=Math.round(base*1000),unit=1320,steps=Math.round(full/unit);
+ const lost=steps-Math.max(1,Math.round(steps*(1-.85*fade)));
+ return (full-lost*unit*4/5)/1000;
 }
 // A short, single-contact game gesture. Check sight to the same avatar
 // volume in both modes and never leave a projectile behind.
@@ -21645,7 +21649,7 @@ function createMatch(L,name,invitation,events,operation=null){
    if(b.themed)event.themed=true;
    for(const [victim,{damage,head}] of hits){
      const fresh=victim.hp===maxHp;
-     victim.hp=Math.max(0,Math.round((victim.hp-damage)*100)/100);
+     victim.hp=Math.max(0,Math.round((victim.hp-damage)*1000)/1000);
      const kill=!victim.hp;
      if(kill){
        // A client can receive a newer health snapshot before the hit receipt.
@@ -22685,7 +22689,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
    const tactical=touch?'点倍率键选 1.25×，开镜后用镭射据枪。':k('KeyC')+' 切换 1.25× 镭射据枪，再按返回原倍率。';
    const wheel='滚轮切枪，AWM 开镜时滚轮变倍。';
    const pump=touch?'点 KRM 换霰弹枪，再点当前武器可检视。':k('Digit5')+' KRM-262 霰弹枪，'+k('KeyY')+' 检视武器。'+wheel;
-   const perk='<br>拉栓、换弹时可疾跑。霰弹枪可装 '+slots[4].cap+' 发，每发 '+slots[4].pellets+' 颗弹丸。换弹时可开火打断。游击技能在击杀后加速 '+rushPercent+'，持续 '+guerrilla.duration+' 秒，有 '+Math.round(guerrilla.chance*100)+'% 概率回填 1 发。';
+   const perk='<br>拉栓、换弹时可疾跑，拉栓时也能滑铲。霰弹枪可装 '+slots[4].cap+' 发，每发 '+slots[4].pellets+' 颗弹丸。换弹时可开火打断。游击技能在击杀后加速 '+rushPercent+'，持续 '+guerrilla.duration+' 秒，有 '+Math.round(guerrilla.chance*100)+'% 概率回填 1 发。';
    const gear=touch?row('target','切换装备','AWM 支持 3.5× 和 7.25×。'+tactical+'<br>'+pump+perk):row('keys','切换装备',
      k('Digit1')+' M14，'+k('Digit2')+' P9，'+k('Digit3')+' 切刀，'+k('Digit4')+' AWM。<br>'+tactical+'<br>'+pump+perk);
    const climb=row('climbIcon','攀爬与探头',touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。');
@@ -22792,11 +22796,17 @@ function createModeGuide($,key,world,patterns,aimToggle){
 // A crouch press captures the current course once. Looking and aiming can
 // change independently while friction brings the slide down to walking pace.
 const slideDuration=.7;
+// Sprint and slide use the same post-shot movement rule. Neither changes
+// the weapon's firing timer or the bolt / pump animation.
+function canRunAfterShot(a){
+ const gun=a.weapons[a.slot];
+ return !a.cooldown||gun.optic||gun.pump;
+}
 function startSlide(a){
  const p=a.p,speed=Math.hypot(p.vx,p.vz);
  if(p.slide||a.t<p.slideReadyAt||!p.onGround||p.prone||p.low>.2||p.flat>.1||
     p.climb||p.ride||p.mantle||p.release||a.douse||a.actions.evade||
-    a.sprint<.5||a.move<.35||speed<5||a.cooldown||a.reload>=0)return false;
+    a.sprint<.5||a.move<.35||speed<5||!canRunAfterShot(a)||a.reload>=0)return false;
  p.slide={x:p.vx/speed,z:p.vz/speed,age:0};
  p.slideReadyAt=a.t+1.15;
  a.mantleHint=null;
@@ -25117,9 +25127,9 @@ function movePlayer(dt){
  const low=!p.climb&&!p.ride&&!p.mantle&&(slide||p.prone||!a.actions.dodging&&(down('ControlLeft')||down('ControlRight')));
  // The bolt/pump can finish slightly before the next shot is ready. Do not
  // introduce a one-frame walk between either action and a queued reload.
- const weapon=a.weapons[a.slot],loading=a.reload>=0;
+ const loading=a.reload>=0;
  const run=(down('ShiftLeft')||down('ShiftRight'))&&z>0&&!low&&p.flat<.1&&
-   (loading||!mouseAim&&(!a.cooldown||weapon.optic||weapon.pump));
+   (loading||!mouseAim&&canRunAfterShot(a));
  p.low=ease(p.low,low?1:0,slide?25:a.actions.dodging?21:14,dt);p.flat=ease(p.flat,p.prone?1:0,a.actions.dodging?18:10,dt);
  a.running=!!run;
  a.sprint=ease(a.sprint,run?1:0,11,dt);
@@ -25322,7 +25332,8 @@ function step(dt){
  if(a.ads>.997)a.ads=1;if(a.ads<.003)a.ads=0;
  updateRecoil(dt);a.shock*=Math.exp(-dt*9);
  a.swayX*=Math.exp(-dt*9);a.swayY*=Math.exp(-dt*9);
- a.spread=gun.melee?0:gun.pump?(.006+.012*a.move+.014*a.sprint+a.shock)*(1-a.ads)*(.99-p.low*.37):(.009+.012*a.move+.012*a.sprint+.004*a.slot+a.shock)*(1-a.ads)*(.99-p.low*.37);
+ const spread=gun.pump?shotgunSpreadScale*(.006+.012*a.move+.014*a.sprint+a.shock):.009+.012*a.move+.012*a.sprint+.004*a.slot+a.shock;
+ a.spread=gun.melee?0:spread*(1-a.ads)*(.99-p.low*.37);
  if(p.vaultUntil>a.t&&!a.douse&&!p.mantle&&!a.bigMap&&!p.ride&&!p.climb){
    const m=railAhead(true);
    if(m&&m.top-p.jumpY<=1.91)beginPull(m);
