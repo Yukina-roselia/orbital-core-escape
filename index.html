@@ -785,11 +785,19 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
 @media(max-aspect-ratio:11/10){.actions{margin-top:max(44px,3.1em)}}
 @media(pointer:coarse){#home #difficulty button{min-height:36px}}
 #modeBrief[data-kind=hard] .mode-footer{justify-content:flex-end}
-#opConfig{display:flex;align-items:center;gap:18px;margin-right:auto}
+#opConfig{display:flex;align-items:center;gap:16px;margin-right:auto}
+.entry-choice select{font-family:inherit;font-size:15px;font-weight:600;color:#ffd19d;background:#0a1a26;border:1px solid #89aec270;border-radius:5px;padding:0 10px;min-width:114px;min-height:40px}
+.entry-choice select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.entry-choice select:disabled{opacity:1;color:var(--white);appearance:none;cursor:default}
+#opConfig .entry-choice,#coopSetup .entry-choice{display:flex;gap:10px;align-items:center}
+#opStart{height:45px}
+#coopSetup .entry-choice{font-size:14px;color:#dbedf4;margin-bottom:6px}
+#roomEntry{min-height:32px;font-size:14px}
+#coopSetup{min-width:0}
 #opConfig label{display:block;line-height:1.42;color:var(--white);font-weight:600;white-space:nowrap}
 #opConfig small{display:block;font-weight:400;color:#a5bccb;font-size:12px}
 #opConfig>div{display:flex;border:1px solid #89aec270;border-radius:5px;background:#071622;align-items:center}
-#opConfig:has(input[aria-invalid=true]) small{color:#ff9469}
+#opConfig:has(input[aria-invalid=true]) #opLimit{color:#ff9469}
 #opConfig:has(input[aria-invalid=true])>div{border-color:#ff9469}
 #opConfig>div:focus-within{border-color:var(--orange)}
 #opConfig button{width:38px;height:43px;font:22px Arial,sans-serif;color:var(--honey)}
@@ -806,6 +814,10 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
 #roomPanel.cooperative #coopGoal{margin:0}
 #roomPanel.cooperative .room-teams section{--team:#70dfdf;background:linear-gradient(175deg,#13c9c41a,transparent 70%),#0b161fcc}
 #roomPanel.cooperative .room-teams ol{margin-bottom:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+@media(max-width:935px){
+ #opConfig .entry-choice{flex-direction:column;align-items:flex-start;gap:3px;font-size:12px}
+ #opStart{min-height:32px;height:32px;min-width:98px;padding-inline:6px;font-size:14px}
+}
 @media(max-width:800px){
  #opConfig{gap:10px}
  #opConfig button{width:32px;height:38px}
@@ -815,14 +827,26 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
 @media(max-width:660px){
  #modeBrief[data-kind=hard][data-context=entry] .mode-footer{flex-wrap:wrap;gap:8px}
  #modeBrief[data-kind=hard][data-context=entry] .mode-footer>button{flex:1;justify-content:center}
- #opConfig{flex:0 0 100%;justify-content:space-between}
+ #opConfig{flex:0 0 100%;justify-content:flex-start;gap:8px}
  #opConfig label{font-size:14px}
- #opConfig button{width:40px;height:36px}
- #opConfig small{display:inline;margin-left:7px}
+ #opConfig button{width:32px;height:36px}
+ #opConfig .entry-choice{margin-right:auto}
+ #opHp{width:55px}
  #roomPanel.cooperative #roomOptions{grid-template-columns:1fr}
  #roomPanel.cooperative .room-teams ol{grid-template-columns:1fr}
 }
-@media(max-width:410px){#opConfig small{display:block;margin:0}}
+@media(max-width:590px){
+ #opConfig label{font-size:12px}
+ #opHp{width:49px;font-size:20px}
+ #opConfig button{width:29px}
+ #opConfig{gap:6px}
+ #opConfig .entry-choice select{min-width:86px;max-width:96px}
+}
+@media(max-width:375px),(min-width:520px) and (max-width:640px) and (max-height:460px){
+ #opConfig label[for=opHp] span{display:none}
+ #opConfig label[for=opHp]{font-size:11px}
+ #opConfig #opLimit{font-size:11px;white-space:normal;max-width:58px}
+}
 @media(max-height:460px) and (min-width:520px){
  #modeBrief[data-kind=hard][data-context=entry] .mode-footer{flex-wrap:nowrap}
  #opConfig{flex:0 1 auto}#opConfig small{display:block;margin:0}
@@ -929,7 +953,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.1</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.2</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -1096,7 +1120,10 @@ const lobbyScreen=(()=>{
   <div class="mode-footer">
     <label><input type="checkbox" id="skipMode"><span>下次跳过本模式说明</span></label>
     <div id="opConfig" hidden>
-      <label for="opHp">玩家血量上限<small id="opLimit">1–9999 HP</small></label>
+      <label for="opStart" class="entry-choice"><span>出发位置</span>
+        <select id="opStart"><option value="fixed">总裁室</option><option value="random">随机出生</option></select>
+      </label>
+      <label for="opHp"><span>玩家</span>血量上限<small id="opLimit">1–9999 HP</small></label>
       <div>
         <button id="opLess" type="button" aria-label="减少玩家血量上限">−</button>
         <input id="opHp" type="number" min="1" max="9999" step="1" value="150" inputmode="numeric" autocomplete="off" aria-describedby="opLimit">
@@ -1167,7 +1194,12 @@ const lobbyScreen=(()=>{
           </div>
         </div>
       </div>
-      <p id="coopGoal" hidden></p>
+      <div id="coopSetup" hidden>
+        <label for="roomEntry" class="entry-choice">出发位置
+          <select id="roomEntry"><option value="fixed">总裁室</option><option value="random">随机出生</option></select>
+        </label>
+        <p id="coopGoal"></p>
+      </div>
       <div class="rule-info"><kbd id="ruleScanKey">G</kbd><span>每 30 秒获得 1 次扫描，可隔墙标红其他玩家 4 秒。被扫描时会收到提示。</span></div>
     </section>
     <div class="room-teams" id="roomTeams">
@@ -19863,7 +19895,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
  const network=$('roomNetwork'),note=$('roomNote'),share=$('roomShare');
  const privacy='优先 P2P 直连，失败时使用加密中继。仅邀请信任的好友。';
  const meters=new Map();
- let coopHp=0,state=null,message='',copyTimer,revision=0,autoJoin='',explainInvite=false;
+ let coopHp=0,randomStart=false,state=null,message='',copyTimer,revision=0,autoJoin='',explainInvite=false;
  function randomName(){
    const tags=['猎户','流星','星环','云雀','天鹰','星尘','极光','彗星','远航','天琴'];
    return tags[Math.floor(Math.random()*tags.length)]+Math.floor(100+Math.random()*900);
@@ -19892,7 +19924,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    panel.classList.toggle('cooperative',coop);
    $('roomRules').hidden=!form||coop;
    $('coopRules').hidden=!form||!coop;
-   $('coopGoal').hidden=!coop||next!=='lobby';
+   $('coopSetup').hidden=!coop||next!=='lobby';
    if(form){
      $('roomCreate').querySelector('strong').textContent=coop?'创建合作房间':'创建房间';
      if(coop)$('coopRules').textContent='1–4 人组队　·　玩家血量上限 '+coopHp+' HP　·　每人一条命';
@@ -19925,8 +19957,8 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    say(errorText,errorText?'error':'');
    display(code.value?code:name);
  }
- function open(hp=0){
-   coopHp=hp;
+ function open(hp=0,random=false){
+   coopHp=hp;randomStart=random;
    if(state){display($('roomTitle'));return}
    if(!panel.open)form();
  }
@@ -20044,10 +20076,13 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    $('roomRoster0').setAttribute('aria-label',state.coop?'小队成员':'橙队成员');
    $('roomMaxHp').closest('.rule').querySelector('label').firstChild.textContent=state.coop?'玩家血量上限':'血量上限';
    if(state.coop){
-     const count=mission.count({arena:id!=='core',yard:id==='yard'});
+     const entry=$('roomEntry');
+     entry.options[0].textContent=mission.startLabel(id);
+     entry.value=state.randomStart?'random':'fixed';entry.disabled=!host;
+     const count=mission.totals[id];
      $('coopGoal').textContent='全队清除 '+count+' 名守卫。每人一条命，阵亡后可观战，全员阵亡则失败。';
    }
-   $('pad0').textContent=state.coop&&id==='core'?'总裁室西廊':bases[0];$('pad1').textContent=bases[1];
+   $('pad0').textContent=state.coop?(state.randomStart?'随机出生':mission.startLabel(id)):bases[0];$('pad1').textContent=bases[1];
    $('ruleOwner').textContent=host?'房主可修改 · 自动同步':'由房主设置';
    fields.forEach((field,i)=>{
      field.readOnly=!host;field.tabIndex=host?0:-1;
@@ -20061,11 +20096,11 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    const error=ruleError();
    if(error){startButton.disabled=true;say(error,'error');copyTimer=0;return}
    const [goal,minutes,maxHp]=fields.map(f=>f.valueAsNumber);
-   if(configure({goal,duration:minutes*60,maxHp,mapId:$('roomMap').value})===false){$('roomMap').value=state.mapId;return}
+   if(configure({goal,duration:minutes*60,maxHp,mapId:$('roomMap').value,randomStart:$('roomEntry').value==='random'})===false){$('roomMap').value=state.mapId;return}
    startButton.disabled=!!state.preparing||!state.coop&&!state.players.some(q=>q.team!==state.team);
    if(!copyTimer)say(message,'ready');
  }
- $('roomMap').onchange=editRules;
+ $('roomMap').onchange=$('roomEntry').onchange=editRules;
  for(const field of fields){
    field.addEventListener('input',editRules);
    field.addEventListener('focus',()=>{if(editable())field.select()});
@@ -20131,7 +20166,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    code.value=autoJoin='';
    waiting(isJoin?'正在连接邀请服务…':'正在本机创建房间…');
    if(isJoin)$('roomTitle').textContent='正在加入 '+pretty(number);
-   try{if(isJoin)join(nick,number);else create(nick,coopHp)}catch(e){error(e.message,isJoin?number:'')}
+   try{if(isJoin)join(nick,number);else create(nick,coopHp,randomStart)}catch(e){error(e.message,isJoin?number:'')}
  }
  async function copy(link){
    if(!editable()||share.hidden)return;
@@ -21180,7 +21215,7 @@ function createMatch(L,name,invitation,events,operation=null){
  let goal=15,duration=480,maxHp=100,armory=kit.length;
  let coop=!!(isHost&&operation),raid=null,clockAt=0,swarmAt=0;
  if(coop)maxHp=Number.isInteger(operation.maxHp)&&operation.maxHp>0&&operation.maxHp<=9999?operation.maxHp:mission.defaultHp;
- let mapId=L.id||'core';
+ let mapId=L.id||'core',randomStart=coop&&operation?.randomStart===true;
  // Both the host validator and the local renderer swap layout together. The
  // invitation URL is a preview only. A full/compact snapshot always wins.
  function selectMap(next){
@@ -21200,7 +21235,9 @@ function createMatch(L,name,invitation,events,operation=null){
    }
    if(!selectMap(next))return false;
    if(changed)for(const b of roster.values())b.loaded='';
-   if(!changed&&goal===m.goal&&duration===m.duration&&maxHp===m.maxHp)return true;
+   const nextStart=coop&&(m.randomStart??randomStart)===true;
+   if(!changed&&goal===m.goal&&duration===m.duration&&maxHp===m.maxHp&&nextStart===randomStart)return true;
+   randomStart=nextStart;
    ({goal,duration,maxHp}=m);
    for(const b of roster.values())b.hp=maxHp;
    publish(true);return true;
@@ -21268,6 +21305,7 @@ function createMatch(L,name,invitation,events,operation=null){
      remaining:phase==='lobby'||coop?duration:Math.max(0,deadline-now),players};
    if(coop){
      m.coop=true;
+     if(phase==='lobby')m.randomStart=randomStart;
      if(raid){
        // Keep the pose lane independent of AI updates.
        const full=force||now>=swarmAt||now>=keyframeAt;
@@ -21356,7 +21394,7 @@ function createMatch(L,name,invitation,events,operation=null){
    const state={...m,armory,scans:earned-me.used,nextScan:30*(earned+1)-elapsed,used:me.used,scanLeft:me.scanLeft,tagged,id,host:'host',code,team:me.team,running:phase==='play',kills:me.kills,deaths:me.deaths,shield:me.shield,spawnIn:me.spawnIn};
    if(phase==='lobby'){
      if(!isHost&&m.preparing)prepared();
-     const key=JSON.stringify([mapId,m.preparing,goal,duration,maxHp,m.players]);
+     const key=JSON.stringify([mapId,m.preparing,goal,duration,maxHp,m.randomStart,m.players]);
      if(key!==lastLobby){lastLobby=key;events.lobby(state)}
    }else if(phase==='play'){
      // Respawning resets the host's visible kit. Always send a reliable
@@ -21373,12 +21411,12 @@ function createMatch(L,name,invitation,events,operation=null){
    receipts.length=0;phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
    for(const b of roster.values()){b.kills=b.deaths=b.slot=b.scanUntil=b.used=0;b.pos=null}
    if(coop){
-     const pads=mission.pads(L);let i=0;
+     const seed=mission.newSeed(L,randomStart),pads=mission.pads(L,seed,randomStart);let i=0;
      for(const b of roster.values()){
        const [x,z,y,angle]=pads[i++];
        respawn(b,{x,y,z,angle});b.shield=b.burning=b.wet=b.hurtAt=b.healAt=0;
      }
-     raid=events.createRaid(L,roster,maxHp,mission.newSeed(L));
+     raid=events.createRaid(L,roster,maxHp,seed,pads);
      clockAt=clock();swarmAt=0;
    }else for(const b of roster.values())respawn(b);
    publish(true);
@@ -21762,14 +21800,38 @@ const mission=(()=>{
  // Physical dimensions shared by the rendered helmet, shield and shot test.
  const shieldFit={center:.909,front:.48,back:.177,top:.882,half:.409,headY:1.563,headZ:.143,duck:.147,radius:.148};
  const patterns={
-   shield:{name:'盾兵',damage:8,size:1,bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
+   shield:{name:'盾兵',damage:8,size:1,bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,period:3,spacing:.074,spread:.46,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
    heavy:{name:'机枪兵',hp:1600,size:1.5,head:6,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
    flame:{name:'喷火兵',hp:1200,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
    sniper:{name:'狙击兵',hp:150,color:'#ffba73',range:72,wind:1.38,live:.14,rest:3.3,ready:'警戒',cue:'锁定',act:'射击',recover:'拉栓'},
    ninja:{name:'忍者',hp:165,damage:43,color:'#dfb4ff',range:4.35,wind:.135,live:.34,rest:.4,slash:.36,ready:'潜伏',cue:'蓄力',act:'突刺',recover:'收刀'}
  };
- const hardHeavy={...patterns.heavy,wind:2,live:patterns.heavy.live+2};
+ // Scale both shot and burst clocks, keeping seven rounds in each burst.
+ const shieldRate=.85;
+ const hardShield={...patterns.shield,wind:.23,period:patterns.shield.period/shieldRate,spacing:.064/shieldRate,spread:.25,accuracy:.85};
+ const hardHeavy={...patterns.heavy,wind:1.5,live:patterns.heavy.live+2};
+ const hardPatterns={...patterns,shield:hardShield,heavy:hardHeavy};
  const defaultHp=150;
+ // Riflemen cover a post. Measure each new leg from the original spawn so
+ // repeated patrols (or players rounding multiple corners) cannot drag a squad away.
+ const normalPatrol={radius:4,limit:7,memory:1.5};
+ const hardPatrol={radius:6,limit:9,memory:1.8};
+ const outdoorPatrol={radius:8,limit:11,memory:1.8};
+ function nearPost(b,x,z,r=b.patrol.limit){
+   return (x-b.homeX)**2+(z-b.homeZ)**2<=r*r;
+ }
+ function canFollow(b,x,y,z){
+   return !b.patrol||Math.abs(y-b.homeY)<1.25&&nearPost(b,x,z);
+ }
+ // Ease off the outward part of a strafe near the edge. A hard reversal
+ // here would make a guard alternate between advancing and retreating.
+ function defend(b,dx,dz){
+   const x=b.x-b.homeX,z=b.z-b.homeZ,d=Math.hypot(x,z);
+   if(d<=b.patrol.limit-2.5)return [dx,dz];
+   const edge=Math.min(1,(d-b.patrol.limit+2.5)/2.5);
+   const pull=edge*edge*(Math.max(0,(dx*x+dz*z)/d)+.85)/d;
+   return [dx-x*pull,dz-z*pull];
+ }
  const exterior=[
    n=>n.z< -45&&n.x< -17, n=>n.z< -45&&n.x>17,
    n=>n.z>=-41.4&&n.z< -18&&Math.abs(n.x)<16,
@@ -21780,16 +21842,34 @@ const mission=(()=>{
  const totals={core:23+3+4+exterior.length+6,yard:15,duel:8};
  const count=L=>totals[L.id];
  const ninjaCount=L=>L.arena?(L.yard?3:2):6;
- const pads=L=>L.teamPads?.[0]||[0,-1.33,1.33,-2.66].map(d=>[L.spawn.x+d,L.spawn.z,0,L.spawn.angle]);
+ // Each vetted entry has room for four operators on the same floor. Facing
+ // is in eighth-turns clockwise from north. The default keeps the old pads.
+ const entries={
+   core:[[-47.25,-39.45,-10.6,3],[41.85,3.75,-4.2,-3],[-44.55,10.05,-7.34,2],
+         [51.75,-36.75,-5.4,-2],[-.45,-39.45,-6.6,4],[24.75,23.55,-5,-2]],
+   yard:[[-11.55,9.15,0,0],[15.45,-5.25,0,-2],null],
+   duel:[[-9.15,-.35,0,2],[7.05,6.85,0,-1],null]
+ };
+ function startLabel(id){return id==='core'?'总裁室':id==='yard'?'南闸':'南庭'}
+ function pads(L,seed,randomStart=false){
+   if(!randomStart)return L.teamPads?.[0]||[0,-1.33,1.33,-2.66].map(d=>[L.spawn.x+d,L.spawn.z,0,L.spawn.angle]);
+   const options=entries[L.id],entry=options[seed%options.length];
+   if(!entry)return L.teamPads[1];
+   const [x,z,y,turn]=entry,angle=turn*Math.PI/4,u=Math.sin(angle),v=-Math.cos(angle);
+   return [[0,0],[1.5,0],[-1.5,0],[0,1.5]].map(([side,back])=>[x-v*side-u*back,z+u*side-v*back,y,angle]);
+ }
  // Avoid consecutive repeats, especially on the one-case arena maps.
- const lastCases=new Map();
- function newSeed(L){
+ const lastCases=new Map(),lastEntry=new Map();
+ function newSeed(L,randomStart=false){
    const prior=lastCases.get(L.id);
    let seed=Math.floor(Math.random()*0x7ffffffe)+1,points=drops(L,seed);
-   for(let i=0;i<32&&prior&&points.some(p=>prior.includes(p));i++){
-     seed=(seed+104729)%0x7ffffffe+1;
+   const options=entries[L.id].length;
+   for(let i=0;i<64;i++){
+     if((!randomStart||lastEntry.get(L.id)!==seed%options)&&!points.some(p=>prior?.includes(p)))break;
+     seed=(seed+104728)%0x7ffffffe+1;
      points=drops(L,seed);
    }
+   if(randomStart)lastEntry.set(L.id,seed%options);
    lastCases.set(L.id,points);
    return seed;
  }
@@ -21841,18 +21921,22 @@ const mission=(()=>{
    }
    return rows;
  }
- function body(role,type,hard=false){
-   const pattern=hard&&role==='heavy'?hardHeavy:patterns[role];
+ function body(role,type,hard=false,sector=0){
+   const pattern=(hard?hardPatterns:patterns)[role];
    const hp=pattern?.hp??[88,100,129][type]*(pattern?.bodyScale||1);
-   const core={hp,maxHp:hp,size:pattern?.size??.85,low:0};
-   if(!role)return core;
+   const size=(!role||role==='flame') ? .85*1.05 : (pattern?.size??.85);
+   const core={hp,maxHp:hp,size,low:0};
+   if(!role)return {...core,patrol:!hard?normalPatrol:sector===5?outdoorPatrol:hardPatrol};
    return {...core,role,pattern,stage:'ready',progress:0,pulse:0,charge:0,action:0,
      field:pattern.capacity||0,screen:role==='shield'?1:0,glint:0,reset:0,hot:0,
      barrel:0,jet:0,jetPitch:0,jetTime:0,showRole:false};
  }
- function spawn(L,nav,seed,cases=drops(L,seed)){
-   const rand=rng(seed),points=nav.patrolMap(),roster=lineup(L,true),out=[],starts=pads(L);
-   const danger=L.duel?9:L.yard?8.8:8;
+ function spawn(L,nav,seed,cases=drops(L,seed),starts=pads(L)){
+   const rand=rng(seed),points=nav.patrolMap(),roster=lineup(L,true),out=[];
+   // Reserve the full squad footprint, even for a solo entry. Ignore height:
+   // an NPC directly upstairs or underneath is still too close to a start.
+   const danger=L.arena?10:12;
+   const unsafe=(x,z)=>starts.some(([u,w])=>(u-x)**2+(w-z)**2<danger**2);
    // Ignore disconnected loading platforms in the eastern freight yard.
    const outdoorIsland=L.arena?null:points[5].find(n=>n.z< -45)?.island;
    for(const [idx,row] of roster.entries()){
@@ -21868,7 +21952,7 @@ const mission=(()=>{
        const offset=Math.floor(rand()*list.length);
        for(let i=0;i<list.length;i++){
          const n=list[(offset+i)%list.length],{x,z,y}=n;
-         if(sector===5&&n.island!==outdoorIsland||large&&!n.large||starts.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<danger**2))continue;
+         if(sector===5&&n.island!==outdoorIsland||large&&!n.large||unsafe(x,z))continue;
          if(cases.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<2.56))continue;
          let d=1000;
          for(const b of out)d=Math.min(d,(b.x-x)**2+(b.z-z)**2+1.6*(b.y-y)**2);
@@ -21880,9 +21964,9 @@ const mission=(()=>{
          if(score>top){top=score;chosen=n}
        }
      }
-     if(!chosen)throw new Error('无法生成可达巡逻点 '+L.id+' / '+sector+' / '+idx);
+     if(!chosen||unsafe(chosen.x,chosen.z))throw new Error('无法生成可达巡逻点 '+L.id+' / '+sector+' / '+idx);
      const {x,y,z,local,corner}=chosen;
-     out.push({...row,...body(role,row.type,true),idx,x,y,z,local,corner,lane:chosen.large,homeX:x,homeY:y,homeZ:z,
+     out.push({...row,...body(role,row.type,true,sector),idx,x,y,z,local,corner,lane:chosen.large,homeX:x,homeY:y,homeZ:z,
        angle:roof?(roof.side>0?0:Math.PI):rand()*Math.PI*2,wait:role==='ninja'?.45+rand()*1.05:rand()*.76,
        think:rand()*.093,phase:rand()*6,move:0,seen:0,flash:0,hit:0,alert:0,dead:0,cool:0,blocked:0,
        side:rand()<.5?1:-1,next:0,rollAt:0,hold:0});
@@ -21892,8 +21976,8 @@ const mission=(()=>{
  // Shared fire clock for both difficulties. A launched burst plays out
  // against its last bearing. No second burst starts without line of sight.
  function ranged(b,time,dt,contact,dir,hard,shoot,cue){
-   const shield=b.role==='shield',spec=b.pattern,lead=shield?(hard?.23:spec.wind):(hard?.84:spec.wind);
-   const period=shield?3:hard?2.95:4.25,spacing=hard?.064:.074;
+   const shield=b.role==='shield',spec=b.pattern,lead=shield?spec.wind:(hard?.84:spec.wind);
+   const period=shield?spec.period:hard?2.95:4.25,spacing=shield?spec.spacing:0;
    const live=shield?spacing*6+.052:.14;
    if(shield){
      b.glint=Math.max(0,b.glint-4.6*dt);b.pulse=Math.max(0,b.pulse-3.5*dt);
@@ -21926,12 +22010,12 @@ const mission=(()=>{
      b.fired++;
      const aim=b.aim;
      b.aimPitch=Math.atan2(aim.dy,aim.d);
-     shoot(b,aim,shield?(hard?.25:.46):hard?.056:.108,shield?spec.damage:44,shield?30:78,shield?'rapid':'deep');
+     shoot(b,aim,shield?spec.spread:hard?.056:.108,shield?spec.damage:44,shield?30:78,shield?'rapid':'deep');
      b.flash=1;b.pulse=.68;
    }
    if(time>=b.fireTime+live){b.charge=b.progress=0;b.stage='rest';b.aim=null}
  }
- return {walkSpeed:4.75,shieldFit,defaultHp,hardHeavy,supplyHp:100,drops,supplyCount,totals,count,ninjaCount,posts,patterns,pads,newSeed,rng,body,lineup,spawn,ranged};
+ return {walkSpeed:4.75,nearPost,canFollow,defend,shieldFit,defaultHp,hardHeavy,hardPatterns,supplyHp:100,drops,supplyCount,totals,count,ninjaCount,posts,patterns,pads,startLabel,newSeed,rng,body,lineup,spawn,ranged};
 })();
 
 </script>
@@ -22008,15 +22092,41 @@ function ballisticContact(f,old,end,bots,players,L){
 // One simulation for offline and hosted hard missions. Only the host owns
 // guard decisions, damage, equipment pickups, flames and the victory clock.
 const raidStages=['ready','wind','act','rest','roll'];
-function createRaid(L,nav,roster,maxHp,seed){
+function createRaid(L,nav,roster,maxHp,seed,starts){
  const {sin,cos,hypot,atan2,abs,min,max,round}=Math;
- const cases=mission.drops(L,seed);
- const rand=mission.rng(seed^0x4e9813),bots=mission.spawn(L,nav,seed,cases),sites=nav.patrolMap();
+ const cases=mission.drops(L,seed),shieldAim=mission.rng(seed^0xe2a5172);
+ const rand=mission.rng(seed^0x4e9813),bots=mission.spawn(L,nav,seed,cases,starts),sites=nav.patrolMap();
  const ninjas=bots.filter(b=>b.role==='ninja');
  const routes=new Map();
  for(const area of sites)for(const n of area){
    if(!routes.has(n.local))routes.set(n.local,[]);
    routes.get(n.local).push(n);
+ }
+ for(const b of bots)if(b.patrol){
+   b.stops=routes.get(b.local).filter(p=>abs(p.y-b.homeY)<.85&&mission.nearPost(b,p.x,p.z,b.patrol.radius));
+ }
+ // Pick two distinct indoor sectors with a real corner and a clear approach.
+ // The seed fixes both the posts and the direction each sentry faces.
+ if(!L.arena){
+   const choose=mission.rng(seed^0x87ba91);
+   const posts=ninjas.filter(b=>b.corner&&b.sector<5).map(b=>{
+     const start=choose()*2*Math.PI;
+     let angle=start,reach=0;
+     for(let i=0;i<12;i++){
+       const yaw=start+i*Math.PI/6;
+       for(const d of [5,3,1.5]){
+         if(d<=reach)break;
+         const x=b.x+d*sin(yaw),z=b.z+d*cos(yaw);
+         if(L.sectorAt(x,z,b.y)===b.sector&&abs(L.floorY(x,z,b.y)-b.y)<.15&&
+            L.can(x,z,b.y,.39)&&nav.clearPath(b,x,z,b.y)){angle=yaw;reach=d;break}
+       }
+       if(reach===5)break;
+     }
+     return {b,angle,reach,score:reach+choose()*3};
+   }).filter(p=>p.reach>0);
+   for(const {b,angle} of posts.sort((a,b)=>b.score-a.score).slice(0,2)){
+     b.ambush={x:b.x,y:b.y,z:b.z,angle};b.hiding=true;b.angle=angle;b.low=1;
+   }
  }
  const projectiles=[],events=[],players=[],kit=createGameLoadout();
  let time=0,kills=0,supplies=0,serial=0,done='',finishAt=0;
@@ -22087,7 +22197,12 @@ function createRaid(L,nav,roster,maxHp,seed){
      const b=victim,h=hits.get(b)||{body:0,shield:0,pane:false,head:false};
      const base=gun.pump?pelletDamage(gun.hit,end):(absorbed?gun.shieldHit:head?gun.headHit:null)??gun.hit;
      if(absorbed){h.pane||=absorbed==='pane';h.shield+=base*(absorbed==='pane'?b.pattern.visor:1)}
-     else{h.head||=head;h.body+=base*(head?headFactor(b.pattern?.head,gun.headBonus):1)}
+     else{
+       h.head||=head;
+       // AWM body kills use the usual damage and scoring path, without a critical hit.
+       const lethalBody=gun.optic&&b.role==='ninja'&&!head;
+       h.body+=lethalBody?b.maxHp:base*(head?headFactor(b.pattern?.head,gun.headBonus):1);
+     }
      hits.set(b,h);
    }
    let wins=0;
@@ -22100,7 +22215,8 @@ function createRaid(L,nav,roster,maxHp,seed){
      if(h.body){
        b.hp=max(0,round((b.hp-h.body)*1e6)/1e6);b.hit=1;b.headHit=h.head;
        if(!b.seen||b.enemy!==q.id)b.react=time+.13;
-       b.last={x:px,y,z:pz};b.seen=4.6;b.wait=0;b.hold=0;b.enemy=q.id;b.repath=0;
+       b.last={x:px,y,z:pz};b.seen=b.patrol?.memory??(b.ambush?1.3:4.6);
+       b.wait=0;b.hold=0;b.enemy=q.id;b.repath=0;
        if(!b.hp){
          kills++;wins++;q.kills++;b.dead=.001;b.jet=b.charge=b.hot=b.screen=0;b.showRole=false;
          if(kills===bots.length)finishAt=time+1.52;
@@ -22116,6 +22232,12 @@ function createRaid(L,nav,roster,maxHp,seed){
    const h=b.y+(1.36-.395*b.low)*b.size;
    const jitter=()=>(rand()*2-1)*spread;
    let x=aim.dx+jitter(),y=aim.dy+jitter(),z=aim.dz+jitter();
+   // A wider aim error on 15% of shield shots. The tracer and damage still
+   // follow the same physical ray, even if someone steps into its path.
+   if(b.role==='shield'&&shieldAim()>=b.pattern.accuracy){
+     const side=(shieldAim()<.5?-1:1)*(.83+.45*shieldAim())/aim.d;
+     x+=side*aim.dz;z-=side*aim.dx;
+   }
    const d=hypot(x,y,z)||1;x/=d;y/=d;z/=d;
    const wall=L.trace(b.x,h,b.z,x,y,z,reach);
    const dir={x,y,z};
@@ -22151,10 +22273,12 @@ function createRaid(L,nav,roster,maxHp,seed){
    let best=null,score=Infinity;
    for(const q of players){
      if(!q.hp)continue;
+     if(b.ambush&&(abs(q.y-b.homeY)>1.1||!mission.nearPost(b,q.x,q.z,b.hiding?7:12)||
+        L.sectorAt(q.x,q.z,q.y)!==b.sector))continue;
      const t=sight(b,q);
      if(t.D>range||t.D>13&&!b.seen&&!b.roof&&cos(b.angle-t.ang)<-.67&&q.pos[6]<.54)continue;
      const weight=t.D*(q.id===b.enemy?.8:1);
-     if(weight<score&&clear(b,t)){best=t;score=weight}
+     if(weight<score&&clear(b,t)&&(!b.hiding||nav.clearPath(b,q.x,q.z,q.y))){best=t;score=weight}
    }
    return best;
  }
@@ -22170,7 +22294,7 @@ function createRaid(L,nav,roster,maxHp,seed){
      for(const other of bots){
        if(other===b||!other.hp||other.sector!==b.sector||abs(other.y-b.y)>1)continue;
        const a=other.x-b.x,c=other.z-b.z,d2=a*a+c*c;
-       const gap=.4*(other.size+b.size);
+       const gap=b.patrol&&other.patrol?1.55:.4*(other.size+b.size);
        if(d2>=gap*gap||a*dx+c*dz<=0)continue;
        const amount=(1-d2/(gap*gap))*(dx*c-dz*a<0?-2.8:2.8);
        const scale=1/Math.sqrt(1+amount*amount);
@@ -22182,10 +22306,11 @@ function createRaid(L,nav,roster,maxHp,seed){
    const r=.33*b.size,parts=Math.ceil(dist/.088),step=dist/parts;
    const X=b.x,Z=b.z;
    function valid(x,z){
+     if(b.patrol&&!mission.nearPost(b,x,z))return false;
      if(!L.can(x,z,b.y,r)||L.sectorAt(x,z,b.y)!==b.sector)return false;
      const y=L.floorY(x,z,b.y);
      if(!Number.isFinite(y)||abs(b.y-y)>.19||L.sectorAt(x,z,y)!==b.sector)return false;
-     if(b.size>1&&L.overhead(x,z,r,y)-y<1.46*b.size)return false;
+     if(b.patrol&&abs(y-b.homeY)>=1.25||b.size>1&&L.overhead(x,z,r,y)-y<1.46*b.size)return false;
      return true;
    }
    for(let i=0;i<parts;i++){
@@ -22200,6 +22325,18 @@ function createRaid(L,nav,roster,maxHp,seed){
    return hypot(X-b.x,Z-b.z);
  }
  function destination(b){
+   if(b.ambush)return b.ambush;
+   if(b.patrol){
+     const stops=b.stops;
+     for(let k=0;k<min(20,stops.length*2);k++){
+       const p=stops[Math.floor(rand()*stops.length)];
+       if(hypot(p.x-b.x,p.z-b.z)<1.2)continue;
+       if(bots.some(o=>o!==b&&o.hp&&o.sector===b.sector&&abs(o.y-p.y)<1.25&&
+          (o.goal===p||(o.x-p.x)**2+(o.z-p.z)**2<2.25)))continue;
+       if(nav.clearPath(b,p.x,p.z,p.y))return p;
+     }
+     return mission.nearPost(b,b.x,b.z,.5)?null:{x:b.homeX,y:b.homeY,z:b.homeZ};
+   }
    const pool=routes.get(b.local),stealth=b.role==='ninja';
    let best=null,rank=-Infinity;
    for(let k=0;k<74;k++){
@@ -22213,7 +22350,8 @@ function createRaid(L,nav,roster,maxHp,seed){
    return best;
  }
  function patrol(b,dt){
-   const stealth=b.role==='ninja',chasing=b.seen>0&&b.last;
+   const stealth=b.role==='ninja',chasing=b.seen>0&&b.last&&mission.canFollow(b,b.last.x,b.last.y,b.last.z)&&
+     (!b.ambush||mission.nearPost(b,b.last.x,b.last.z,12)&&abs(b.last.y-b.homeY)<1.1&&L.sectorAt(b.last.x,b.last.z,b.last.y)===b.sector);
    if(chasing&&(!b.goal||!b.chasing||time>=b.repath)){
      b.repath=time+.73;
      b.goal=b.last;b.chasing=true;b.path=null;
@@ -22313,6 +22451,10 @@ function createRaid(L,nav,roster,maxHp,seed){
      b.progress=clip((time-b.since)/spec.rest);
      if(b.progress>=1){b.stage='ready';b.progress=0}
    }
+   if(!t&&b.ambush&&!b.seen&&mission.nearPost(b,b.x,b.z,.22)){
+     b.hiding=true;b.low=1;b.chasing=false;b.goal=b.path=null;
+     turn(b,b.ambush.angle,7,dt);return 0;
+   }
    if(!t){b.low=b.wait>0?.98:0;return patrol(b,dt)}
    b.low=0;
    // Seeing a head over cover does not make the floor traversable.
@@ -22351,7 +22493,7 @@ function createRaid(L,nav,roster,maxHp,seed){
      cue(b,heavy?'wind':'heat');
    }
    if(b.stage==='wind'){
-     b.progress=b.charge=clip((time-b.since)/(heavy?spec.wind:.39));
+     b.progress=b.charge=clip((time-b.since+(heavy?1e-8:0))/(heavy?spec.wind:.39));
      if(b.progress>=1){
        b.stage='act';b.since=time;b.jetTime=time;b.progress=b.fired=0;
        if(!heavy)cue(b,'flare');
@@ -22397,7 +22539,8 @@ function createRaid(L,nav,roster,maxHp,seed){
      if(b.seen<=0||t.q.id!==b.enemy){
        b.react=time+(b.role==='ninja'?.085+rand()*.055:.205+rand()*.16-.025*b.type);b.next=0;
      }
-     b.seen=4.3;b.enemy=t.q.id;b.last={x:t.q.x,y:t.q.y,z:t.q.z};
+     if(b.hiding){b.hiding=false;b.react=time+.025;b.rollAt=0;b.checkAt=0}
+     b.seen=b.patrol?.memory??(b.ambush?1.3:4.3);b.enemy=t.q.id;b.last={x:t.q.x,y:t.q.y,z:t.q.z};
      b.wait=0;
      if(!b.detour){b.chasing=false;b.goal=b.path=null}
    }else b.seen=max(0,b.seen-dt);
@@ -22422,8 +22565,11 @@ function createRaid(L,nav,roster,maxHp,seed){
          const range=b.role==='flame'?3.8:b.role==='shield'?6.1:10;
          const advance=t.d>range+1?1:t.d<range-1.8?-.63:0;
          const side=advance>0?.21*b.side:b.side;
-         moved=walk(b,t.dx*advance+t.dz*side,t.dz*advance-t.dx*side,
-           b.role==='heavy'?1.53:b.role==='flame'?2.79:b.role==='shield'?1.61:2.09,dt);
+         const dx=t.dx*advance+t.dz*side,dz=t.dz*advance-t.dx*side;
+         if(b.patrol){
+           const [u,v]=mission.defend(b,dx/t.d,dz/t.d);
+           moved=walk(b,u,v,2.09*min(1,hypot(u,v)*2),dt);
+         }else moved=walk(b,dx,dz,b.role==='heavy'?1.53:b.role==='flame'?2.79:1.61,dt);
        }
      }
    }
@@ -22517,12 +22663,12 @@ function createModeGuide($,key,world,patterns,aimToggle){
    const team=kind==='team',hard=kind==='hard',map=world(),base=!map.arena,guest=context==='joined';
    dialog.dataset.map=map.id;
    const tile=$({core:'mapCore',yard:'mapYard',duel:'mapDuel'}[map.id]);
-   const {shield,heavy,flame}=patterns,bonus=slots[3].headBonus;
+   const {shield,heavy,flame}=hard?mission.hardPatterns:patterns,bonus=slots[3].headBonus;
    $('modeArt').src=$(art[map.id]).src||tile.querySelector('img').src;
    $('modePlace').textContent=tile.querySelector('strong').textContent+'　/　'+(team?'2–8 人组队':hard?guest?'好友合作':'单人 / 1–4 人合作':'普通 · 单人挑战');
    $('modeTitle').textContent=team?'玩家对战':hard?'人机对战 · 困难':'人机对战';
    $('modeGoal').textContent=team?'击败对手得 1 分。先达目标分数或到时领先的队伍获胜，同分平局。':
-     hard?'清除 '+mission.count(map)+' 名守卫。每局位置随机，敌人会主动巡逻，发现你更快，开火更快、更准。':
+     hard?'清除 '+mission.count(map)+' 名守卫。每局位置随机，敌人会在各自区域巡逻，发现你更快，开火更快、更准。':
      '清除'+(base?'室内和室外':'全图')+'的 '+map.spawns.length+' 名守卫，用时越短越好。';
    $('modeLeft').textContent=team?'组队与计分':'行动要领';
    $('modeRight').textContent=team?'对战技巧':base?'特殊兵种':'地图提示';
@@ -22549,14 +22695,14 @@ function createModeGuide($,key,world,patterns,aimToggle){
        (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。':'靠近矮箱按 '+k('Space')+' 攀爬。'));
      if(hard){
        $('modeBasics').innerHTML=
-         row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'下方可设玩家血量。选「好友合作」后发链接或邀请码。阵亡后可观战，全队阵亡则失败。')+
+         row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'可设血量和出发位置。选「好友合作」后发链接或邀请码，全队从同一区域出发。阵亡后可观战，全队阵亡则失败。')+
          supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'室外也有巡逻队，别漏掉屋顶。':'留意身后和两翼。'))+
          row('keys','武器切换',touch?'点武器栏切刀或换枪，AWM 支持三档倍率。':k('Digit3')+' 切刀，'+k('Digit4')+' AWM，'+k('Digit5')+' 霰弹枪。'+k('KeyV')+' 切换倍率。');
      }
      if(base){
        $('modeRules').innerHTML=
-         row('shieldIcon',shield.name,'每 3 秒连射 7 发，每发 '+shield.damage+' 伤害。打观察窗对盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
-         row('helmetIcon',heavy.name,(hard?'预热 '+mission.hardHeavy.wind+' 秒后持续扫射约 '+mission.hardHeavy.live.toFixed(1)+' 秒。':'预热后持续连射。')+'命中头部造成 '+heavy.head+' 倍伤害，AWM 爆头可造成 '+headFactor(heavy.head,bonus)+' 倍伤害。',heavy.hp+' HP')+
+         row('shieldIcon',shield.name,(hard?'约每 '+shield.period.toFixed(2):'每 '+shield.period)+' 秒连射 7 发，每发 '+shield.damage+' 伤害。打观察窗对盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
+         row('helmetIcon',heavy.name,(hard?'预热 '+heavy.wind+' 秒后持续扫射约 '+heavy.live.toFixed(1)+' 秒。':'预热后持续连射。')+'命中头部造成 '+heavy.head+' 倍伤害，AWM 爆头可造成 '+headFactor(heavy.head,bonus)+' 倍伤害。',heavy.hp+' HP')+
          row('flameIcon',flame.name,'爆头伤害 '+flame.head+' 倍。近身会持续喷火。着火后每秒失去 3 点生命，按 '+k('KeyF')+'，2 秒后扑灭。',flame.hp+' HP')+
          row('target','屋顶狙击兵','南北两侧屋顶都有哨位。看见镜片闪光就躲进掩体，等枪响后再还击。','3 名');
      }else{
@@ -22568,7 +22714,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
          row('target','爆头与变倍','AWM 爆头倍率再乘 '+bonus+'，按 '+k('KeyV')+' 切换 3.5×、7.25× 和 1.25×。');
      }
      if(hard){
-       $('modeRules').innerHTML=row('target','太刀忍者','常在转角埋伏，以 1.5 倍步速追击。会以 2 倍步速翻滚避弹、突刺挥刀。看到抬刀就横移。','共 '+mission.ninjaCount(map)+' 名 · 突刺 '+patterns.ninja.damage+' 伤害')+$('modeRules').innerHTML;
+       $('modeRules').innerHTML=row('target','太刀忍者',(base?'其中 2 名蹲守拐角，靠近会遭偷袭。':'')+'1.5 倍步速追击，2 倍步速翻滚和突刺。横移躲刀，AWM 命中躯干可一枪击杀。','共 '+mission.ninjaCount(map)+' 名 · 突刺 '+patterns.ninja.damage+' 伤害')+$('modeRules').innerHTML;
      }
    }
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],
@@ -22605,8 +22751,10 @@ function createModeGuide($,key,world,patterns,aimToggle){
    $('opConfig').hidden=coop.hidden=!setup;
    accept.disabled=false;
    if(setup){
+     const entry=$('opStart');
+     entry.options[0].textContent=mission.startLabel(world().id);
      if(!validate()){hp.value=mission.defaultHp;validate()}
-     const go=online=>{if(!validate())return;dismiss();proceed(hp.valueAsNumber,online)};
+     const go=online=>{if(!validate())return;dismiss();proceed(hp.valueAsNumber,online,entry.value==='random')};
      accept.onclick=()=>go(false);coop.onclick=()=>go(true);
    }else accept.onclick=()=>{
      if(kind!=='hard')try{localStorage.setItem(storageKey(kind),skip.checked?'1':'0')}catch{}
@@ -23493,10 +23641,17 @@ function initRound(options=null){
  const hard=!!options,maxHp=hard?(options.maxHp??mission.defaultHp):100;
  audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(worlds[L.id].surfaces);autoLoad=0;
  p={...L.spawn,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
- const operator=hard&&!options.coop?{id:'solo',pos:playerPose(),hp:maxHp,kills:0,deaths:0}:null;
- const wave=operator?createRaid(L,worlds[L.id],new Map([[operator.id,operator]]),maxHp,mission.newSeed(L)):null;
+ const randomStart=!!options?.randomStart,solo=hard&&!options.coop;
+ const seed=solo?mission.newSeed(L,randomStart):0;
+ const starts=solo?mission.pads(L,seed,randomStart):null;
+ if(solo){
+   const [x,z,y,angle]=starts[0];
+   Object.assign(p,{x,z,y,angle,eye:y+1.65});
+ }
+ const operator=solo?{id:'solo',pos:playerPose(),hp:maxHp,kills:0,deaths:0}:null;
+ const wave=solo?createRaid(L,worlds[L.id],new Map([[operator.id,operator]]),maxHp,seed,starts):null;
  const bots=wave?.bots||mission.lineup(L,hard).map(({x=0,y=0,z=0,type,sector,role,roof},idx)=>({
-   idx,sector,...mission.body(role,type,hard),think:(idx%9)/90,roof,
+   idx,sector,...mission.body(role,type,hard,sector),think:(idx%9)/90,roof,
    x,z,y,homeX:x,homeZ:z,homeY:y,type,angle:roof?(roof.side>0?0:Math.PI):idx?rand()*TAU:-Math.PI/2,side:.55,
    wait:idx?rand()*1.5:1.9,next:0,seen:0,cool:0,mx:0,mz:0,dead:0,hit:0,flash:0,phase:rand()*TAU,move:0,alert:0,blocked:0
  }));
@@ -23509,13 +23664,14 @@ function initRound(options=null){
  for(const list of avatars)for(const actor of list)actor.root.visible=false;
  for(const f of fx)if(f.m)flashPool.push(f.m);
  for(let m of flashPool)m.visible=false;fx=[];
- a={p,bots,hard,operator,wave,maxHp,hp:maxHp,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,running:false,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
+ a={p,bots,hard,randomStart,operator,wave,maxHp,hp:maxHp,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,running:false,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
    weapons:createGameLoadout(),actions:createRoundActions(L),zoom:3.5,lens:3.5,scopePower:3.5,cant:0,focus:null,zoomTip:0,beam:null,
    opticView:{open:0,radius:0,u:0,v:0},swing:0,contact:0,cycle:0,handed:1,inspect:0,inspectQueued:false,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1},
    cooldown:0,spread:.01,shock:0,swayX:0,swayY:0,hurt:0,from:0,lastHurt:-10,
    tip:0,tipText:'',complete:0,marker:0,headMark:0,headHurt:0,fatal:false,feed:0,shots:0,hits:0,bigMap:false};
- if(touch)tip('清除 '+bots.length+' 名守卫  ·  轻点小地图查看位置',3);
+ if(randomStart)tip(L.zones[a.zone].name+'出发  ·  清除 '+bots.length+' 名守卫',3);
+ else if(touch)tip('清除 '+bots.length+' 名守卫  ·  轻点小地图查看位置',3);
  else tip(L.arena?'清除'+(L.duel?'庭院':'货场')+'的 '+bots.length+' 名守卫  ·  {Space} 攀爬  ·  {Tab} 地图':'清除各区的 '+bots.length+' 名守卫  ·  按住 {Tab} 查看各区剩余人数',4);
  resetInput();
 }
@@ -23633,7 +23789,7 @@ function useScan(){
 const modeGuide=createModeGuide($,key,()=>worlds[selected].L,patterns,()=>settings.aimMode);
 const roomUI=createRoomUI({
  explain:(next,coop)=>modeGuide.open(coop?'hard':'team',next,next?'entry':'joined'),dismiss:modeGuide.dismiss,
- create:(n,hp)=>connectRoom(n,null,hp?{maxHp:hp}:null),join:connectRoom,
+ create:(n,hp,randomStart)=>connectRoom(n,null,hp?{maxHp:hp,randomStart}:null),join:connectRoom,
  team:t=>match?.team(t),configure:rules=>match?.configure(rules),start:()=>match?.start(),leave:leaveRoom
 });
 function roomLabels(active){
@@ -23672,7 +23828,7 @@ function connectRoom(name,code,operation=null){
      }
      roomUI.show(state);modeGuide.refresh();
    },
-   createRaid:(level,roster,hp,seed)=>createRaid(level,worlds[level.id],roster,hp,seed),
+   createRaid:(level,roster,hp,seed,starts)=>createRaid(level,worlds[level.id],roster,hp,seed,starts),
    raidEvents:applyRaidEvents,frame:syncRoom,finish:roomResult,effect:roomEffect,announce:audio.announce,reach:roomUI.reach,notice:roomUI.notice,quality:roomUI.quality,
    error(s){
      const inRound=!!(a.pvp||a.party);
@@ -23705,7 +23861,7 @@ function spawnPlayer(me){
  Object.assign(a,{swap:0,swapT:0,ads:0,lens:a.zoom,cant:+(a.zoom===1.25),focus:null,zoomTip:0,beam:null,swing:0,contact:0,cycle:0,move:0,phase:0,sprint:0,reload:-1,cooldown:0,shock:0,hurt:0,marker:0,headMark:0,headHurt:0,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1}});
  for(const g of a.weapons){g.mag=g.cap;g.stock=g.reserve;g.readyAt=0}
- tip(a.hard?'困难合作  ·  全队清除 '+a.bots.length+' 名守卫  ·  阵亡后观战':teamOrigin(me.team)+'  ·  开火解除保护',3);
+ tip(a.hard?L.zones[a.zone].name+'出发  ·  全队清除 '+a.bots.length+' 名守卫  ·  阵亡后观战':teamOrigin(me.team)+'  ·  开火解除保护',3);
 }
 // Time differences are measured on one clock at a time. Packet arrival
 // intervals include network jitter, while successive sender timestamps tell
@@ -24174,10 +24330,10 @@ for(const id of ['normal','hard'])$(id).onclick=()=>{
 };
 $('start').onclick=()=>{
  if(broken){start();return}
- if(hardPicked)modeGuide.open('hard',(maxHp,online)=>online?roomUI.open(maxHp):start(false,{maxHp}));
+ if(hardPicked)modeGuide.open('hard',(maxHp,online,randomStart)=>online?roomUI.open(maxHp,randomStart):start(false,{maxHp,randomStart}));
  else modeGuide.open('solo',()=>start());
 };
-$('retry').onclick=()=>match?match.returnToRoom():start(false,a.hard?{maxHp:a.maxHp}:null);
+$('retry').onclick=()=>match?match.returnToRoom():start(false,a.hard?{maxHp:a.maxHp,randomStart:a.randomStart}:null);
 $('resume').onclick=()=>start(true);
 for(const el of document.querySelectorAll('[data-home]'))el.onclick=()=>match?leaveRoom():ui('home');
 document.addEventListener('pointerlockchange',()=>{
@@ -24562,7 +24718,7 @@ function hitGuard(b,damage,critical,absorbed=false,headBonus=1,grouped=false,kin
    }else audio.play('deflect',.74);
  }
  const factor=critical?headFactor(b.pattern?.head,headBonus):1;
- b.hp=Math.max(0,Math.round((b.hp-damage*(grouped?1:factor))*1e6)/1e6);b.hit=1;b.next=0;b.seen=4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
+ b.hp=Math.max(0,Math.round((b.hp-damage*(grouped?1:factor))*1e6)/1e6);b.hit=1;b.next=0;b.seen=b.patrol?.memory??4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
  b.headHit=critical;
  if(!grouped)confirmedHit(critical,b.hp<=0,b.role==='heavy',factor,!!kind);
  if(b.hp>0)return;
@@ -24716,10 +24872,12 @@ function patrol(b){
  const zone=L.zoneAt(b.homeX,b.homeZ,b.homeY);
  // On narrow balconies, a random sample over the room can miss the entire
  // walkway. Prefer a clear short trip along it over waiting for another roll.
- const offset=b.phase;
+ const offset=b.phase,span=b.patrol?2*b.patrol.radius:13;
  for(let k=0;k<35;k++){
    const near=k>=11,r=k<23?1.94:1.03,t=offset+k*Math.PI/6;
-   const x=b.homeX+(near?r*cos(t):(rand()-.5)*13),z=b.homeZ+(near?r*sin(t):(rand()-.5)*13);
+   const x=b.homeX+(near?r*cos(t):(rand()-.5)*span),z=b.homeZ+(near?r*sin(t):(rand()-.5)*span);
+   if(b.patrol&&(!mission.nearPost(b,x,z,b.patrol.radius)||
+      a.bots.some(o=>o!==b&&o.hp&&Math.abs(o.y-b.homeY)<1.5&&(o.x-x)**2+(o.z-z)**2<2.25)))continue;
    const y=L.floorY(x,z,b.homeY);
    if(!Number.isFinite(y)||Math.abs(y-b.homeY)>.8||hypot(b.x-x,b.z-z)<.93||
       b.sector>=2&&L.sectorAt(x,z,y)!==b.sector||!L.can(x,z,y,Math.max(.43,.33*b.size))||L.zoneAt(x,z,y)!==zone)continue;
@@ -24729,9 +24887,10 @@ function patrol(b){
           y>=Math.min(f.h,f.h+f.rise)-.09&&y<=Math.max(f.h,f.h+f.rise)+.09))continue;
      if(b.sector===4&&hypot(x-L.extra.rope.x,z-L.extra.rope.z)<1.35)continue;
    }
-   if(near&&!clearPath(b,x,z,y))continue;
+   if((near||b.patrol)&&!clearPath(b,x,z,y))continue;
    b.target={x,y,z};break;
  }
+ if(b.patrol&&!b.target&&!mission.nearPost(b,b.x,b.z,1))b.target={x:b.homeX,y:b.homeY,z:b.homeZ};
  b.wait=b.target?3.5+rand()*3:.53;
 }
 function endAction(b,pause){
@@ -24816,7 +24975,7 @@ function guardAI(b,dt){
  const sees=d<range&&focused&&L.trace(b.x,sight,b.z,dx/D,dy/D,dz/D,D)>=D-.02;
  if(sees&&a.t>1.45){
    if(b.seen<=0){b.cool=1.02-.2*b.type+rand()*.5;b.next=0}
-   b.seen=3.8;b.lastX=p.x;b.lastY=p.y;b.lastZ=p.z;
+   b.seen=b.patrol?.memory??3.8;b.lastX=p.x;b.lastY=p.y;b.lastZ=p.z;
  }else b.seen=Math.max(0,b.seen-dt);
  b.next-=dt;b.wait-=dt;b.cool-=dt;b.hit=Math.max(0,b.hit-dt*4.65);b.flash=Math.max(0,b.flash-dt*11);
  if(b.roof||b.role==='shield'){
@@ -24864,8 +25023,14 @@ function guardAI(b,dt){
      audio.play('enemy',clamp(1.1-d/31,.27,.91),(dx*cos(p.angle)+dz*sin(p.angle))/d);
    }
    b.target=null;b.sub=null;
+   if(b.patrol){
+     b.wait=0;
+     [tx,tz]=mission.defend(b,tx,tz);
+   }
  }else{
-   if(b.seen>0){b.target={x:b.lastX,z:b.lastZ,y:b.lastY};speed=1.9}
+   if(b.patrol&&b.chasing&&!b.seen){b.target=b.sub=null;b.wait=0}
+   b.chasing=b.seen>0&&mission.canFollow(b,b.lastX,b.lastY,b.lastZ);
+   if(b.chasing){b.target={x:b.lastX,z:b.lastZ,y:b.lastY};speed=1.9}
    else{
      if(b.wait<=0){patrol(b);b.sub=null}
      speed=.81+.11*b.type;
@@ -24890,8 +25055,8 @@ function guardAI(b,dt){
  }
  if(d<.5+.56*b.size&&Math.abs(b.y-p.y)<1.75){tx-=dx/d;tz-=dz/d}
  const pace=dt*speed*(1-.56*b.hit),x=b.x+tx*pace,z=b.z+tz*pace,bx=b.x,bz=b.z;
- if((b.sector<2||L.sectorAt(x,b.z,b.y)===b.sector)&&L.can(x,b.z,b.y,radius)&&(b.size===1||L.overhead(x,b.z,radius,b.y)-b.y>1.46*b.size))b.x=x;
- if((b.sector<2||L.sectorAt(b.x,z,b.y)===b.sector)&&L.can(b.x,z,b.y,radius)&&(b.size===1||L.overhead(b.x,z,radius,b.y)-b.y>1.46*b.size))b.z=z;
+ if((!b.patrol||mission.nearPost(b,x,b.z))&&(b.sector<2||L.sectorAt(x,b.z,b.y)===b.sector)&&L.can(x,b.z,b.y,radius)&&(b.size===1||L.overhead(x,b.z,radius,b.y)-b.y>1.46*b.size))b.x=x;
+ if((!b.patrol||mission.nearPost(b,b.x,z))&&(b.sector<2||L.sectorAt(b.x,z,b.y)===b.sector)&&L.can(b.x,z,b.y,radius)&&(b.size===1||L.overhead(b.x,z,radius,b.y)-b.y>1.46*b.size))b.z=z;
  b.y=L.floorY(b.x,b.z,b.y);
  const moved=hypot(b.x-bx,b.z-bz);
  b.speedX=(b.x-bx)/dt;b.speedZ=(b.z-bz)/dt;
