@@ -929,7 +929,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.0</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.1</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -1099,7 +1099,7 @@ const lobbyScreen=(()=>{
       <label for="opHp">玩家血量上限<small id="opLimit">1–9999 HP</small></label>
       <div>
         <button id="opLess" type="button" aria-label="减少玩家血量上限">−</button>
-        <input id="opHp" type="number" min="1" max="9999" step="1" value="100" inputmode="numeric" autocomplete="off" aria-describedby="opLimit">
+        <input id="opHp" type="number" min="1" max="9999" step="1" value="150" inputmode="numeric" autocomplete="off" aria-describedby="opLimit">
         <button id="opMore" type="button" aria-label="增加玩家血量上限">+</button>
       </div>
     </div>
@@ -6579,6 +6579,13 @@ function createSupplyCases(T,scene,L,mobile=false){
       panel(iron,0,.358,.068,.686,.072,.047,0,0,0,.012);
       panel(black,0,.662,0,.821,.078,.112,0,0,0,.018);
       panel(light,0,.661,.058,.502,.017,.008);
+      // Armoured brow and horizontal return above the sight window.
+      const fit=mission.shieldFit;
+      panel(black,0,(fit.top+.69)/2,0,fit.half*2,fit.top-.69,.145,0,0,0,.014);
+      panel(plate,0,.785,.074,.692,.124,.038,0,0,0,.012);
+      panel(steel,0,fit.top-.021,(fit.back+fit.front)/2-.406,fit.half*2,.042,fit.front-fit.back,0,0,0,.008);
+      panel(light,0,.785,.096,.262,.016,.008);
+      for(const s of [-1,1])panel(orange,s*.288,.785,.096,.042,.076,.009,0,0,-.3*s);
       for(const s of [-1,1]){
         panel(black,s*.408,.513,0,.119,.321,.109,0,0,s*.18,.015);
         panel(steel,s*.42,.517,.052,.049,.295,.031,0,0,s*.18,.007);
@@ -6888,6 +6895,100 @@ function createSupplyCases(T,scene,L,mobile=false){
     }));
     stream.frustumCulled=false;stream.userData.fxWarm=true;root.add(stream);return stream;
   }
+  // One reusable strip mesh for the blade edge, its wake and the short
+  // filaments that break off the edge. It lives in the attacker's +Z plane
+  // and depth-tests against the world in the same pass as the shield.
+  let slashGeometry;
+  function katanaWake(root){
+    if(!slashGeometry){
+      const vertices=[],idx=[];
+      for(let strip=0;strip<16;strip++){
+        const steps=strip<4?(mobile?28:44):4;
+        for(let i=0;i<=steps;i++){
+          const j=vertices.length/3,t=i/steps;
+          vertices.push(t,0,strip,t,1,strip);
+          if(i<steps)idx.push(j,j+1,j+3,j,j+3,j+2);
+        }
+      }
+      slashGeometry=new T.BufferGeometry();
+      slashGeometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      slashGeometry.setIndex(idx);
+    }
+    const material=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,side:T.DoubleSide,
+      uniforms:{age:{value:0},stroke:{value:0}},
+      vertexShader:`
+        uniform float age,stroke;
+        varying vec2 uvBlade;
+        varying float light;
+        varying float under;
+        void main(){
+          float t=position.x,h=position.y,id=position.z;
+          float seed=fract(id*0.618034);
+          float fleck=step(3.5,id);
+          float tip=clamp(stroke+.018-.057*min(id,2.),.001,1.);
+          float tail=smoothstep(.27,1.,age)*.94;
+          float pct=mix(min(tail,tip),tip,t);
+          float bow=sin(3.14159265*t);
+          float radius=1.17+.28*age;
+          float band=.43;
+          float offset=0.;
+          light=1.;
+          if(id>.5){
+            band=.036;
+            radius+=id<1.5?.079:-.225;
+            offset=(id<1.5?.032:-.07)*bow;
+            light=.68;
+          }
+          // The outer edge passes the camera in melee. Keep a faint
+          // curved reflection on the inner third of the moving blade.
+          if(id==3.){
+            radius=.57+.076*age;
+            band=.255;
+            offset=.024;
+            light=.64*(1.-smoothstep(1.4,2.85,-modelViewMatrix[3].z));
+          }
+          if(fleck>.5){
+            float p=fract(.3587*id);
+            pct=.045+.81*seed+t*(.024+.071*p);
+            float dt=max(0.,age-pct*.52);
+            radius=1.09+.058*sin(id*9.)+dt*(.37+.74*p);
+            band=.008+.018*p;
+            offset=(.26*sin(13.*id)-.23*dt)*dt;
+            light=smoothstep(.0,.045,dt)*(1.-smoothstep(.07,.36,dt));
+          }
+          float angle=-1.14+2.28*pct;
+          float width=pow(max(bow,0.),.74)*band;
+          float x=sin(angle),r=radius-h*width;
+          vec3 p=vec3(.835*x*r,-.55*x*r+offset+.063+.49*h*width,cos(angle)*r);
+          vec4 mv=modelViewMatrix*vec4(p,1.);
+          gl_Position=projectionMatrix*mv;
+          uvBlade=vec2(t,h);
+          light*=smoothstep(.10,.68,-mv.z)*(1.-smoothstep(.54,1.,age));
+          under=id==3.?0.:step(.5,id);
+        }`,
+      fragmentShader:`
+        varying vec2 uvBlade;
+        varying float light;
+        varying float under;
+        void main(){
+          float t=uvBlade.x,h=uvBlade.y;
+          float line=1.-smoothstep(.02,.116,abs(h-.105));
+          float shine=pow(max(0.,1.-h),2.4);
+          vec3 col=mix(vec3(.18,.048,.62),vec3(.25,.72,1.),shine);
+          col=mix(col,vec3(.94,1.,1.),line);
+          col=mix(col,vec3(.7,.85,1.),under);
+          float a=mix((.83*shine+.51*line)*smoothstep(0.,.08,h),1.,under);
+          gl_FragColor=vec4(col,min(1.,a)*light*smoothstep(0.,.17,t)*(1.-smoothstep(.95,1.,t)));
+          #include <colorspace_fragment>
+        }`
+    });
+    material.forceSinglePass=true;
+    const wake=new T.Mesh(slashGeometry,material);
+    wake.name='Katana wake';wake.frustumCulled=false;wake.visible=false;
+    root.add(wake);
+    return wake;
+  }
   function createGuard(type=0,team,role='') {
     const kit=teamKits[team],key=kit?3+team*3+type:role?role+type:type;
     if (!forms[key]) forms[key]=skin(type,team,0,role);
@@ -6924,6 +7025,8 @@ function createSupplyCases(T,scene,L,mobile=false){
     // All geometry is authored in its joint's own local coordinates.
     suit.bind(new T.Skeleton(parts));
     const {pelvis,chest,head,tool}=rig;
+    const wake=role==='ninja'?katanaWake(root):null;
+    const bladePose=wake?new T.Quaternion():null;
     const field=role==='shield'?guardField(root,tool):null,stream=role==='flame'?heatStream(root):null;
     let shieldIcon;
     if(kit){
@@ -6965,7 +7068,7 @@ function createSupplyCases(T,scene,L,mobile=false){
       const breath=sin(time*2.54+seed)*live;
       const recoil=hit*live, nod=state.headHit?recoil*recoil:0, stagger=sin(dead*PI), jolt=flash*live;
       const flat=kit?T.MathUtils.clamp(state.flat||0,0,1)*live:0;
-      const low=kit||role==='heavy'||role==='ninja'?T.MathUtils.clamp(state.low||0,0,1)*live*(1-flat):0;
+      const low=role==='shield'?.343*(state.unit?.screen??1)*live:kit||role==='heavy'||role==='ninja'?T.MathUtils.clamp(state.low||0,0,1)*live*(1-flat):0;
       // The avatar faces local +Z, so the player's right is local -X.
       const lean=(state.lean||0)*live,shift=lean*(.072-.05*flat);
       const bendAngle=lean*(.56-.09*low-.26*flat);
@@ -6985,10 +7088,14 @@ function createSupplyCases(T,scene,L,mobile=false){
       const unit=state.unit;
       const glow=unit?unit.hot*live:0;
       if(role==='shield'){
-        const open=unit?unit.screen:1, pulse=unit?.pulse||0;
+        const open=unit?unit.screen:1, pulse=unit?.pulse||0,fit=mission.shieldFit;
         tool.scale.set(Math.max(.01,open),.018+.982*open,Math.max(.02,open));
-        tool.position.set(-.026*step,.909-pelvis.position.y+.45*sin(chest.rotation.x),.406+.069*pulse-.063*(unit?.glint||0)+.047*glow);
-        tool.rotation.set(-chest.rotation.x-.018*glow,-chest.rotation.y-pelvis.rotation.y,-chest.rotation.z-pelvis.rotation.z);
+        parentRotation.multiplyQuaternions(pelvis.quaternion,chest.quaternion).invert();
+        // Keep both the face and shield aligned through the run cycle.
+        end.set(0,fit.headY-fit.duck*open,fit.headZ).sub(pelvis.position).applyQuaternion(parentRotation);
+        head.position.lerp(end,live);
+        tool.position.set(0,fit.center,.406).sub(pelvis.position).applyQuaternion(parentRotation);
+        tool.quaternion.copy(parentRotation);
         rig.rotor.position.set(-.49+.22*(1-open),.332+.057*aim,.229-.046*jolt);
         rig.rotor.rotation.set(-chest.rotation.x-(unit?.aimPitch||0)-.068*jolt,-chest.rotation.y+.043,0);
         const {pane,hit,wave}=field;
@@ -7020,7 +7127,7 @@ function createSupplyCases(T,scene,L,mobile=false){
         tool.position.z-=.037*aim;
         if(stream){
           stream.visible=!!unit&&unit.jet>.725&&dead===0;
-          if(stream.visible)stream.material.uniforms.flow.value.set(unit.jet,unit.jetPitch,time-unit.jetTime);
+          if(stream.visible)stream.material.uniforms.flow.value.set(unit.jet/(unit.size||1),unit.jetPitch,time-unit.jetTime);
         }
       }
       if(slot===2){
@@ -7039,16 +7146,35 @@ function createSupplyCases(T,scene,L,mobile=false){
       let tuck=0,lunge=0;
       if(role==='ninja'){
         const roll=unit?.stage==='roll'?unit.progress:0,wind=unit?.stage==='wind'?unit.progress*live:0;
-        const strike=unit?.stage==='act'?(1-unit.progress*.38):unit?.stage==='rest'?Math.max(0,1-unit.progress*6):0;
-        tuck=Math.pow(Math.max(0,sin(PI*roll)),.56)*live;lunge=strike*live;
-        const leanIn=(.19*m+.14*aim+.22*wind+.34*lunge)*live;
+        const age=1-(unit?.slash||0),stroke=smooth(age,0,.67),cut=age<1?1-smooth(age,.60,1):0;
+        tuck=Math.pow(Math.max(0,sin(PI*roll)),.56)*live;
+        lunge=cut*smooth(age,0,.28)*live;
+        const leanIn=(.19*m+.14*aim)*(1-.85*Math.max(wind,cut))*live+.07*lunge;
         pelvis.rotation.x+=2*PI*roll*live;
-        pelvis.position.y+=.136*tuck-.094*lunge;
+        pelvis.position.y+=.136*tuck-.032*lunge;
         chest.rotation.x+=leanIn+.85*tuck;chest.rotation.y-=.31*(1-tuck)*live;
         head.rotation.x+=-.85*leanIn+1.05*tuck;
         tool.position.set(-.213+.166*lunge-.029*wind,.168+.13*wind+.266*lunge,.275-.164*wind+.174*lunge);
         tool.rotation.set(-.61+.29*wind+.13*step+.08*breath+.12*lunge-.55*tuck,
           .87-.44*wind-.54*lunge-1.87*tuck,.32+.42*wind);
+        // Wind up over the right shoulder, then sweep diagonally in the
+        // same arc as the luminous edge. Both wrists follow via the arm IK.
+        wake.visible=age<1&&age>=0&&dead<=0;
+        if(wind||cut){
+          const k=live*(wind||cut),yaw=wind?-1.14:-1.14+2.28*stroke,x=sin(yaw);
+          end.set(-.014+.142*x,.466-.122*x,.318+.075*cos(yaw));
+          tool.position.lerp(end,k);
+          parentRotation.multiplyQuaternions(pelvis.quaternion,chest.quaternion);
+          barrelAngles.set(0,yaw,-.582,'ZYX');
+          bladePose.setFromEuler(barrelAngles).premultiply(parentRotation.invert());
+          tool.quaternion.slerp(bladePose,k);
+          if(wake.visible){
+            wake.position.copy(tool.position).applyQuaternion(chest.quaternion)
+              .add(chest.position).applyQuaternion(pelvis.quaternion).add(pelvis.position);
+            wake.material.uniforms.age.value=age;
+            wake.material.uniforms.stroke.value=stroke;
+          }
+        }
         rig.rotor.position.set(.014,.046,-.142);
         rig.rotor.rotation.set(.21*sin(time*6)+.56*m+.24*tuck,.21*cos(time*5),.06*step);
       }
@@ -7167,7 +7293,7 @@ function createSupplyCases(T,scene,L,mobile=false){
     }
     update(0,{});
     return {root,update,muzzle:flare,dispose(){
-      field?.dispose(); stream?.material.dispose();
+      field?.dispose();stream?.material.dispose();wake?.material.dispose();
       suit.skeleton.dispose(); material.dispose(); shade.material.dispose(); flare.material.dispose();shieldIcon?.material.dispose();scopeLight?.material.dispose();
     }};
   }
@@ -20970,7 +21096,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
 'use strict';
 // Shared by local travel and the host's horizontal movement check.
 const evadeSpeedFactor=5;
-const guerrilla={duration:3,speed:1.7,chance:.2};
+const guerrilla={duration:3,speed:1.5,chance:.2};
 const rushPercent=Math.round((guerrilla.speed-1)*100)+'%';
 // One independent roll per elimination, never one roll per pellet.
 function guerrillaShells(count,roll=Math.random){
@@ -20985,7 +21111,7 @@ function headFactor(base=2.55,bonus=1){
 }
 function createGameLoadout(){
  return [
-   {name:'M14',cap:30,reserve:90,duration:1.72,delay:.212,autoDelay:.112,hit:33,headHit:56,shieldHit:56,roomHit:34,roomHead:80,reach:82,interval:.081,sound:'fire'},
+   {name:'M14',cap:30,reserve:120,duration:1.72,delay:.212,autoDelay:.112,hit:33,headHit:56,shieldHit:56,roomHit:34,roomHead:80,reach:82,interval:.081,sound:'fire'},
    {name:'P9',cap:18,reserve:54,duration:1.27,delay:.17,autoDelay:.128,hit:33,roomHit:33,reach:82,interval:.093,sound:'side'},
    {name:'折光',cap:0,reserve:0,delay:.54,hit:60,roomHit:60,reach:2.05,interval:.46,sound:'swish',melee:true},
    // Round the loaded half-round up, keeping 1.5 × 20 = 30 total.
@@ -21053,7 +21179,7 @@ function createMatch(L,name,invitation,events,operation=null){
  const clock=()=>performance.now()/1000,roster=new Map();
  let goal=15,duration=480,maxHp=100,armory=kit.length;
  let coop=!!(isHost&&operation),raid=null,clockAt=0,swarmAt=0;
- if(coop&&Number.isInteger(operation.maxHp)&&operation.maxHp>0&&operation.maxHp<=9999)maxHp=operation.maxHp;
+ if(coop)maxHp=Number.isInteger(operation.maxHp)&&operation.maxHp>0&&operation.maxHp<=9999?operation.maxHp:mission.defaultHp;
  let mapId=L.id||'core';
  // Both the host validator and the local renderer swap layout together. The
  // invitation URL is a preview only. A full/compact snapshot always wins.
@@ -21252,7 +21378,7 @@ function createMatch(L,name,invitation,events,operation=null){
        const [x,z,y,angle]=pads[i++];
        respawn(b,{x,y,z,angle});b.shield=b.burning=b.wet=b.hurtAt=b.healAt=0;
      }
-     raid=events.createRaid(L,roster,maxHp,mission.newSeed());
+     raid=events.createRaid(L,roster,maxHp,mission.newSeed(L));
      clockAt=clock();swarmAt=0;
    }else for(const b of roster.values())respawn(b);
    publish(true);
@@ -21550,7 +21676,8 @@ function createMatch(L,name,invitation,events,operation=null){
        if(phase!=='lobby'||roster.size>=limit){
          net.send(other,{kind:'reject',full:roster.size>=limit});return;
        }
-       if(coop&&m.coop!==1||mapId==='yard'&&m.maps!==1||mapId==='duel'&&(m.maps!==1||m.duel!==1)){
+       // A previous co-op client expects exactly 42 guards and drops the new row set.
+       if(coop&&m.coop!==2||mapId==='yard'&&m.maps!==1||mapId==='duel'&&(m.maps!==1||m.duel!==1)){
          net.send(other,{kind:'reject',update:true});
          events.notice?.('有玩家使用旧版，请把新版邀请链接发给对方。');return;
        }
@@ -21603,7 +21730,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:1});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2});
      }
    }
  }
@@ -21632,22 +21759,73 @@ function createMatch(L,name,invitation,events,operation=null){
 // round moves the entire ground detachment and varies each rooftop position.
 const mission=(()=>{
  const posts={2:'shield',3:'heavy',7:'flame',10:'shield',11:'heavy',13:'flame',15:'shield',18:'heavy',19:'flame',21:'shield',23:'sniper',24:'sniper',25:'sniper'};
+ // Physical dimensions shared by the rendered helmet, shield and shot test.
+ const shieldFit={center:.909,front:.48,back:.177,top:.882,half:.409,headY:1.563,headZ:.143,duck:.147,radius:.148};
  const patterns={
-   shield:{name:'盾兵',bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
+   shield:{name:'盾兵',damage:8,size:1,bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
    heavy:{name:'机枪兵',hp:1600,size:1.5,head:6,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
    flame:{name:'喷火兵',hp:1200,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
    sniper:{name:'狙击兵',hp:150,color:'#ffba73',range:72,wind:1.38,live:.14,rest:3.3,ready:'警戒',cue:'锁定',act:'射击',recover:'拉栓'},
-   ninja:{name:'忍者',hp:165,color:'#dfb4ff',range:4.85,wind:.24,live:.5,rest:1.52,ready:'潜伏',cue:'蓄力',act:'突刺',recover:'收刀'}
+   ninja:{name:'忍者',hp:165,damage:43,color:'#dfb4ff',range:4.35,wind:.135,live:.34,rest:.4,slash:.36,ready:'潜伏',cue:'蓄力',act:'突刺',recover:'收刀'}
  };
- const count=L=>L.arena?(L.yard?15:8):42;
+ const hardHeavy={...patterns.heavy,wind:2,live:patterns.heavy.live+2};
+ const defaultHp=150;
+ const exterior=[
+   n=>n.z< -45&&n.x< -17, n=>n.z< -45&&n.x>17,
+   n=>n.z>=-41.4&&n.z< -18&&Math.abs(n.x)<16,
+   n=>n.z>=-15&&n.z<=14&&Math.abs(n.x)<16,
+   n=>n.z>21&&n.x>=0&&n.x<27, n=>n.z>17&&n.x>27,
+   n=>n.z< -45&&Math.abs(n.x)<14, n=>n.x>30&&n.z> -23&&n.z< -12, n=>n.z>21&&n.x< -3
+ ];
+ const totals={core:23+3+4+exterior.length+6,yard:15,duel:8};
+ const count=L=>totals[L.id];
  const ninjaCount=L=>L.arena?(L.yard?3:2):6;
  const pads=L=>L.teamPads?.[0]||[0,-1.33,1.33,-2.66].map(d=>[L.spawn.x+d,L.spawn.z,0,L.spawn.angle]);
- const newSeed=()=>Math.floor(Math.random()*0x7ffffffe)+1;
+ // Avoid consecutive repeats, especially on the one-case arena maps.
+ const lastCases=new Map();
+ function newSeed(L){
+   const prior=lastCases.get(L.id);
+   let seed=Math.floor(Math.random()*0x7ffffffe)+1,points=drops(L,seed);
+   for(let i=0;i<32&&prior&&points.some(p=>prior.includes(p));i++){
+     seed=(seed+104729)%0x7ffffffe+1;
+     points=drops(L,seed);
+   }
+   lastCases.set(L.id,points);
+   return seed;
+ }
  function rng(seed){
    return ()=>{
      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
      return seed/4294967296;
    };
+ }
+ // One case per chosen zone, on verified level ground away from stairs
+ // and spawn pads. Only the seed crosses the wire, never client coordinates.
+ const supplyZones={
+   core:[
+     [[25.65,8.25,0],[-18.45,-25.95,0],[-9.45,11.85,1.35],[4.95,-12.45,0],[8.55,13.65,1.65],[-11.25,-6.15,0],[22.05,-7.95,0],[0.45,1.05,1.05]],
+     [[-43.65,-43.05,-10.6],[-24.75,-8.85,-7.34],[-20.25,-30.45,0],[-44.55,-20.55,-7.34],[-33.75,-30.45,-5.6],[-38.25,-8.85,-7.34],[-21.15,-17.85,0],[-44.55,-30.45,-5.6]],
+     [[37.35,3.75,-4.2],[66.15,14.55,-5],[55.35,-6.15,-4.2],[29.25,-10.65,-4.2],[50.85,10.05,-4.2],[41.85,-7.95,-4.2],[65.25,2.85,-5],[29.25,10.95,0]],
+     [[-49.95,16.35,-3.34],[-16.65,12.75,-3.34],[-40.05,-7.95,-7.34],[-31.95,28.05,-3.34],[-33.75,9.15,-7.34],[-52.65,1.05,-7.34],[-44.55,28.05,-3.34],[-39.15,19.05,-7.34]],
+     [[30.15,-34.05,-1.4],[52.65,-15.15,0.47],[51.75,-43.95,-1.4],[34.65,-15.15,0.47],[52.65,-28.65,-5.4],[37.35,-44.85,-5.4],[39.15,-25.95,-5.4],[25.65,-20.55,-1.4]],
+     [[39.15,19.95,-5],[-27.45,-49.35,-10.6],[49.95,-58.35,-5.4],[-22.95,28.95,-7.34],[5.85,-14.25,-5.4],[5.85,-55.65,-8],[7.65,22.65,-7.34],[67.05,28.05,-5],[-51.75,-56.55,-10.6],[28.35,-47.55,-5.4]]
+   ],
+   yard:[
+     [[-5.25,-3.45,0],[15.45,16.35,0],[16.35,-16.95,0],[-16.95,-16.95,0],[-1.65,13.65,0],[-16.95,8.25,0],[10.95,0.15,0],[1.05,-16.95,0],[-16.95,-3.45,0],[7.35,9.15,0],[-0.75,4.65,0],[-7.95,-16.95,0]]
+   ],
+   duel:[
+     [[-1.05,-1.25,0],[9.75,13.15,0],[-10.05,13.15,0],[10.65,-12.95,0],[-10.95,-12.95,0],[10.65,-0.35,0],[-0.15,-12.95,0],[-10.95,-3.05,0],[4.35,5.95,0],[-8.25,5.05,0],[6.15,-6.65,0],[-5.55,-7.55,0]]
+   ]
+ };
+ const supplyCount=L=>Math.max(1,L.supply.length-2);
+ function drops(L,seed){
+   const rand=rng(seed^0x2d71bb53),zones=supplyZones[L.id].slice();
+   const count=supplyCount(L),out=[];
+   for(let i=0;i<count;i++){
+     const zone=zones.splice(Math.floor(rand()*zones.length),1)[0];
+     out.push(zone[Math.floor(rand()*zone.length)]);
+   }
+   return out;
  }
  function lineup(L,hard){
    const roles=L.roles||posts;
@@ -21657,40 +21835,41 @@ const mission=(()=>{
    });
    if(hard){
      // Reinforcements along the approaches, not all on the main bridge.
-     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,5,5,5,5,5,5];
+     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,...exterior.map(()=>5)];
      for(const [i,sector] of extra.entries())rows.push({type:1+i%2,sector,role:'',post:sector===5?i-4:-1});
      for(let i=0;i<ninjaCount(L);i++)rows.push({type:2,sector:L.arena?0:i,role:'ninja'});
    }
    return rows;
  }
- function body(role,type){
-   const pattern=patterns[role];
+ function body(role,type,hard=false){
+   const pattern=hard&&role==='heavy'?hardHeavy:patterns[role];
    const hp=pattern?.hp??[88,100,129][type]*(pattern?.bodyScale||1);
-   const core={hp,maxHp:hp,size:pattern?.size||1,low:0};
+   const core={hp,maxHp:hp,size:pattern?.size??.85,low:0};
    if(!role)return core;
    return {...core,role,pattern,stage:'ready',progress:0,pulse:0,charge:0,action:0,
      field:pattern.capacity||0,screen:role==='shield'?1:0,glint:0,reset:0,hot:0,
      barrel:0,jet:0,jetPitch:0,jetTime:0,showRole:false};
  }
- function spawn(L,nav,seed){
+ function spawn(L,nav,seed,cases=drops(L,seed)){
    const rand=rng(seed),points=nav.patrolMap(),roster=lineup(L,true),out=[],starts=pads(L);
-   const avenues=[n=>n.z< -45&&n.x< -17,n=>n.z< -45&&n.x>17,n=>n.z>=-41.4&&n.z< -18,
-     n=>n.z>=-15&&n.z<=14,n=>n.z>21&&n.x<27,n=>n.z>17&&n.x>27];
    const danger=L.duel?9:L.yard?8.8:8;
+   // Ignore disconnected loading platforms in the eastern freight yard.
+   const outdoorIsland=L.arena?null:points[5].find(n=>n.z< -45)?.island;
    for(const [idx,row] of roster.entries()){
      const {sector,role,roof,post}=row;
      let chosen=null;
      if(roof)chosen={x:roof.x+(rand()-.5)*6.2,z:roof.z,y:roof.y};
      else{
        const list=points[sector],ambush=role==='ninja',large=role==='heavy';
-       const preferred=sector===5&&post>=0?avenues[post]:null;
+       const preferred=sector===5&&post>=0?exterior[post]:null;
        let top=-Infinity;
        // Score independent samples. Separate floors by height, keep spawns
        // clear, and reserve corner cover for ambushers.
        const offset=Math.floor(rand()*list.length);
        for(let i=0;i<list.length;i++){
          const n=list[(offset+i)%list.length],{x,z,y}=n;
-         if(large&&!n.large||starts.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<danger**2))continue;
+         if(sector===5&&n.island!==outdoorIsland||large&&!n.large||starts.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<danger**2))continue;
+         if(cases.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<2.56))continue;
          let d=1000;
          for(const b of out)d=Math.min(d,(b.x-x)**2+(b.z-z)**2+1.6*(b.y-y)**2);
          if(d<3.15)continue;
@@ -21703,10 +21882,10 @@ const mission=(()=>{
      }
      if(!chosen)throw new Error('无法生成可达巡逻点 '+L.id+' / '+sector+' / '+idx);
      const {x,y,z,local,corner}=chosen;
-     out.push({...row,...body(role,row.type),idx,x,y,z,local,corner,lane:chosen.large,homeX:x,homeY:y,homeZ:z,
-       angle:roof?(roof.side>0?0:Math.PI):rand()*Math.PI*2,wait:role==='ninja'?1+rand()*3:rand()*.76,
+     out.push({...row,...body(role,row.type,true),idx,x,y,z,local,corner,lane:chosen.large,homeX:x,homeY:y,homeZ:z,
+       angle:roof?(roof.side>0?0:Math.PI):rand()*Math.PI*2,wait:role==='ninja'?.45+rand()*1.05:rand()*.76,
        think:rand()*.093,phase:rand()*6,move:0,seen:0,flash:0,hit:0,alert:0,dead:0,cool:0,blocked:0,
-       side:rand()<.5?1:-1,next:0,rollAt:0,strikeAt:0,hold:0});
+       side:rand()<.5?1:-1,next:0,rollAt:0,hold:0});
    }
    return out;
  }
@@ -21747,12 +21926,12 @@ const mission=(()=>{
      b.fired++;
      const aim=b.aim;
      b.aimPitch=Math.atan2(aim.dy,aim.d);
-     shoot(b,aim,shield?(hard?.25:.46):hard?.056:.108,shield?4:44,shield?30:78,shield?'rapid':'deep');
+     shoot(b,aim,shield?(hard?.25:.46):hard?.056:.108,shield?spec.damage:44,shield?30:78,shield?'rapid':'deep');
      b.flash=1;b.pulse=.68;
    }
    if(time>=b.fireTime+live){b.charge=b.progress=0;b.stage='rest';b.aim=null}
  }
- return {walkSpeed:4.75,count,ninjaCount,posts,patterns,pads,newSeed,rng,body,lineup,spawn,ranged};
+ return {walkSpeed:4.75,shieldFit,defaultHp,hardHeavy,supplyHp:100,drops,supplyCount,totals,count,ninjaCount,posts,patterns,pads,newSeed,rng,body,lineup,spawn,ranged};
 })();
 
 </script>
@@ -21777,21 +21956,44 @@ function ballisticContact(f,old,end,bots,players,L){
  if(bots){
    for(const b of bots)if(b.hp>0){
      const s=b.size||1,duck=b.stage==='roll'?Math.max(.42,Math.sin(Math.PI*b.progress)*.91):.42*(b.low||0);
-     test(b,b.x,b.z,b.y+.02*s,(1.86-duck)*s,.398*s,(1.46-duck)*s);
-     if(b.role!=='shield'||!b.field||b.screen<.5)continue;
-     const nx=sin(b.angle),nz=cos(b.angle),toward=nx*d.x+nz*d.z;
-     if(toward>=-.015)continue;
+     if(b.role!=='shield'){
+       test(b,b.x,b.z,b.y+.02*s,(1.86-duck)*s,.398*s,(1.46-duck)*s);
+       continue;
+     }
+     // A shield carrier tucks the helmet into the window. Keep shoulders
+     // and helmet separate, including when fired on from the side or rear.
+     const fit=mission.shieldFit,open=b.screen,nx=sin(b.angle),nz=cos(b.angle);
+     const crown=fit.headY-fit.duck*open;
+     test(b,b.x,b.z,b.y+.02,crown-.13,.347,Infinity);
+     const hx=b.x+nx*fit.headZ-f.x,hy=b.y+crown-f.y,hz=b.z+nz*fit.headZ-f.z;
+     const along=hx*d.x+hy*d.y+hz*d.z;
+     const disc=fit.radius**2-(hx-d.x*along)**2-(hy-d.y*along)**2-(hz-d.z*along)**2;
+     if(disc>=0){
+       const half=Math.sqrt(disc),at=Math.max(old,along-half);
+       if(at<=end&&at<=along+half){end=at;victim=b;head=true;absorbed=false}
+     }
+     if(!b.field||open<.5)continue;
+     const toward=nx*d.x+nz*d.z;
      const depth=(f.x-b.x)*nx+(f.z-b.z)*nz;
-     const t=(.48-depth)/toward;
-     if(t<old||t>end)continue;
-     const side=(f.x-b.x+d.x*t)*nz-(f.z-b.z+d.z*t)*nx;
-     const h=f.y+d.y*t-b.y;
-     // Match the opening between the two frame rails, using the
-     // same animated height and local forward axis as the mesh.
-     const local=(h-.909)/(.018+.982*b.screen);
-     if(Math.abs(side)<.488*b.screen&&local>-.702&&local<.709){
-       end=t;victim=b;head=false;
-       absorbed=Math.abs(side)<=.35*b.screen&&local>=.394&&local<=.623?'pane':true;
+     const side=(f.x-b.x)*nz-(f.z-b.z)*nx,across=d.x*nz-d.z*nx;
+     const height=.018+.982*open;
+     if(toward<-.001){
+       const t=(fit.front-depth)/toward;
+       if(t>=old&&t<=end){
+         const u=Math.abs(side+across*t)/open,v=(f.y+d.y*t-b.y-fit.center)/height;
+         if(v>-.702&&v<fit.top&&u<(v>.70?fit.half:.488)){
+           end=t;victim=b;head=false;
+           absorbed=u<=.35&&v>=.394&&v<=.623?'pane':true;
+         }
+       }
+     }
+     // The short, visible lip above the window catches downward shots.
+     // Overhead fire beyond its rear edge can still hit the carrier.
+     if(d.y<-.001){
+       const t=(b.y+fit.center+fit.top*height-f.y)/d.y,z=depth+t*toward;
+       if(t>=old&&t<=end&&z>=fit.back&&z<=fit.front&&Math.abs(side+across*t)<=fit.half*open){
+         end=t;victim=b;head=false;absorbed=true;
+       }
      }
    }
 
@@ -21808,7 +22010,14 @@ function ballisticContact(f,old,end,bots,players,L){
 const raidStages=['ready','wind','act','rest','roll'];
 function createRaid(L,nav,roster,maxHp,seed){
  const {sin,cos,hypot,atan2,abs,min,max,round}=Math;
- const rand=mission.rng(seed^0x4e9813),bots=mission.spawn(L,nav,seed),sites=nav.patrolMap();
+ const cases=mission.drops(L,seed);
+ const rand=mission.rng(seed^0x4e9813),bots=mission.spawn(L,nav,seed,cases),sites=nav.patrolMap();
+ const ninjas=bots.filter(b=>b.role==='ninja');
+ const routes=new Map();
+ for(const area of sites)for(const n of area){
+   if(!routes.has(n.local))routes.set(n.local,[]);
+   routes.get(n.local).push(n);
+ }
  const projectiles=[],events=[],players=[],kit=createGameLoadout();
  let time=0,kills=0,supplies=0,serial=0,done='',finishAt=0;
  const clip=(x,l=0,r=1)=>Math.max(l,Math.min(r,x));
@@ -21837,12 +22046,13 @@ function createRaid(L,nav,roster,maxHp,seed){
    if(q?.hp&&q.burning&&!q.wet)q.wet=time+2;
  }
  function pickup(q,i){
-   const at=L.supply[i];
+   const at=cases[i];
    if(!at||!q?.hp||!q.pos||supplies&(1<<i)||!Number.isInteger(i))return;
    const [x,y,z]=q.pos;
    if(hypot(at[0]-x,at[1]-z)>1.54||abs(y-L.floorY(at[0],at[1],at[2]||0))>1.05)return;
-   supplies|=1<<i;q.hp=maxHp;
-   emit('s',q.id,i);
+   const restored=min(mission.supplyHp,maxHp-q.hp);
+   supplies|=1<<i;q.hp+=restored;
+   emit('s',q.id,i,restored);
  }
  function heal(q){
    if(q.burning){
@@ -21870,6 +22080,7 @@ function createRaid(L,nav,roster,maxHp,seed){
      }else{
        const wall=L.trace(x,eye,z,u,v,w,gun.reach);
        ({victim,head,absorbed,end}=ballisticContact({x,y:eye,z,dir:{x:u,y:v,z:w}},0,wall,bots,null,L));
+       nearShot(x,eye,z,u,v,w,end);
      }
      if(!victim)continue;
      mask|=1<<i;dist=min(end,dist);
@@ -21989,13 +22200,13 @@ function createRaid(L,nav,roster,maxHp,seed){
    return hypot(X-b.x,Z-b.z);
  }
  function destination(b){
-   const pool=sites[b.sector],stealth=b.role==='ninja';
+   const pool=routes.get(b.local),stealth=b.role==='ninja';
    let best=null,rank=-Infinity;
    for(let k=0;k<74;k++){
      const n=pool[Math.floor(rand()*pool.length)];
-     if(n.local!==b.local||b.size>1&&n.large!==b.lane)continue;
+     if(b.size>1&&n.large!==b.lane)continue;
      const d=hypot(n.x-b.x,n.z-b.z);
-     if(d<3.25||d>(b.sector===5?33:24))continue;
+     if(d<(pool.length<60?1.35:3.25)||d>(b.sector===5?33:24))continue;
      const score=(stealth&&n.corner?12:0)+rand()*5+min(2,d/8);
      if(score>rank){best=n;rank=score}
    }
@@ -22021,7 +22232,7 @@ function createRaid(L,nav,roster,maxHp,seed){
    }
    while(b.path.length&&hypot(b.x-b.path[0].x,b.z-b.path[0].z)<.053)b.path.shift();
    if(!b.path.length){
-     b.goal=null;b.seen=0;b.wait=stealth?1.65+rand()*2.5:rand()*.42;
+     b.goal=null;b.seen=0;b.wait=stealth?.5+rand()*.85:rand()*.42;
      return 0;
    }
    const point=b.path[0],dx=point.x-b.x,dz=point.z-b.z;
@@ -22032,21 +22243,54 @@ function createRaid(L,nav,roster,maxHp,seed){
    if(b.blocked>.56){b.goal=null;b.blocked=b.wait=b.seen=0;b.path=null}
    return moved;
  }
- // All speeds refer to the player's unmodified 4.75 m/s walk, never a
- // temporary speed bonus. A thrust commits to its line and can be sidestepped.
+ // A close pass or a hit can provoke a lateral roll on the next tick. The
+ // current shot is still resolved at the real pose, including the tucked body.
+ function nearShot(x,y,z,u,v,w,end){
+   for(const b of ninjas){
+     if(!b.hp||b.stage!=='ready'||time<b.rollAt)continue;
+     const dx=b.x-x,dz=b.z-z,h=u*u+w*w;
+     if(h<.18)continue;
+     const t=(u*dx+w*dz)/h;
+     if(t<4||t>24||t>end+.45||abs(y+v*t-b.y-1.04*b.size)>1.2*b.size)continue;
+     const lateral=dx*w-dz*u;
+     if(lateral*lateral>h*1.08**2)continue;
+     b.evadeUntil=time+.36;
+     b.evadeSide=abs(lateral)<.08?b.side:lateral<0?1:-1;
+   }
+ }
+ // Check both diagonals for space before committing to the roll. In a
+ // narrow corridor, roll straight while tucked instead of clipping through a wall.
+ function tryRoll(b,t,evading){
+   const speed=mission.walkSpeed*2;
+   const span=clip((t.d-2.65)/speed,.265,.378),dist=span*speed+.12;
+   const angle=evading?.68*b.evadeSide:.38*b.side;
+   for(const offset of [angle,-angle,angle*.48,-angle*.48,0]){
+     const yaw=t.ang+offset,x=b.x+sin(yaw)*dist,z=b.z+cos(yaw)*dist;
+     if(L.sectorAt(x,z,b.y)!==b.sector||!nav.clearPath(b,x,z))continue;
+     b.stage='roll';b.since=time;b.progress=0;b.rollAt=time+1.12;
+     b.rollSpan=span;b.lock=b.angle=yaw;b.side=offset>0?-1:1;
+     b.evadeUntil=0;b.checkAt=0;
+     cue(b,'roll');return true;
+   }
+   b.rollAt=time+.18;return false;
+ }
+ // Keep closing during recovery. Only the blade line is committed, so a
+ // well-timed sidestep can still avoid the single contact per swing.
  function ninja(b,t,dt){
+   const spec=b.pattern,speed=mission.walkSpeed*1.5;
+   b.slash=max(0,(b.slash||0)-dt/spec.slash);
    b.showRole=!!t&&t.d<16&&b.stage!=='ready';
    if(b.stage==='wind'){
-     b.progress=b.charge=clip((time-b.since)/.24);
+     b.progress=b.charge=clip((time-b.since)/spec.wind);
      if(b.progress>=1){
-       b.stage='act';b.since=time;b.progress=0;b.landed=false;
+       b.stage='act';b.since=time;b.progress=0;b.landed=false;b.slash=1;
        cue(b,'swish');
-     }
+     }else if(t?.d>2.8)return walk(b,sin(b.lock),cos(b.lock),speed*.54,dt,true);
      return 0;
    }
    if(b.stage==='act'||b.stage==='roll'){
-     const rolling=b.stage==='roll',duration=rolling?b.rollSpan:.414;
-     b.low=rolling?1:.38;
+     const rolling=b.stage==='roll',duration=rolling?b.rollSpan:spec.live;
+     b.low=rolling?1:.13;
      b.progress=clip((time-b.since)/duration);
      const u=sin(b.lock),v=cos(b.lock);
      const moved=walk(b,u,v,mission.walkSpeed*2,dt,true);
@@ -22055,51 +22299,45 @@ function createRaid(L,nav,roster,maxHp,seed){
          if(!q.hp)continue;
          const line=sight(b,q),ahead=line.dx*u+line.dz*v;
          if(ahead<-.12||ahead>1.57||abs(line.dx*v-line.dz*u)>.68||abs(q.y-b.y)>1.06||!clear(b,line))continue;
-         damage(q,35,b);b.landed=true;break;
+         damage(q,spec.damage,b);b.landed=true;break;
        }
      }
-     if(b.progress>=1||b.landed||moved<dt*.9){
+     if(b.progress>=1||!rolling&&b.landed||moved<dt*.9){
        b.stage=rolling?'ready':'rest';b.since=time;b.progress=b.charge=0;b.low=0;
-       if(!rolling)b.strikeAt=time+1.52;
+       b.checkAt=0;
+       if(!rolling)b.side*=-1;
      }
      return moved;
    }
    if(b.stage==='rest'){
-     b.progress=clip((time-b.since)/1.52);
-     if(time<b.strikeAt){
-       if(t){
-         turn(b,t.ang,10,dt);
-         if(t.d<3.6)return walk(b,-t.dx+t.dz*b.side,-t.dz-t.dx*b.side,mission.walkSpeed*1.5,dt);
-       }
-       return 0;
-     }
-     b.stage='ready';
+     b.progress=clip((time-b.since)/spec.rest);
+     if(b.progress>=1){b.stage='ready';b.progress=0}
    }
    if(!t){b.low=b.wait>0?.98:0;return patrol(b,dt)}
    b.low=0;
-   turn(b,t.ang,14,dt);
-   if(time<2.8||time<b.react||cos(b.angle-t.ang)<.942)return 0;
    // Seeing a head over cover does not make the floor traversable.
-   // Check a few times a second, then use the normal cached route around it.
    if(t.d>1.55&&L.sectorAt(t.q.x,t.q.z,t.q.y)===b.sector){
      if(time>=(b.checkAt||0)){
-       b.checkAt=time+.21;
+       b.checkAt=time+.16;
        b.detour=!nav.clearPath(b,t.q.x,t.q.z,t.q.y);
        if(!b.detour){b.goal=b.path=null;b.chasing=false}
      }
      if(b.detour)return patrol(b,dt);
    }
-   if(t.d<4.85&&abs(b.y-t.q.y)<1.1){
+   turn(b,t.ang,18,dt);
+   if(time<b.react||cos(b.angle-t.ang)<.76)return 0;
+   if(b.stage==='rest'||time<3.25-spec.wind&&t.d<=spec.range){
+     // Keep a little room at the point of contact, never pause for the full recovery.
+     const advance=clip((t.d-2.55)*1.45,-.85,1),side=t.d>spec.range?.16:.93;
+     return walk(b,t.dx*advance+t.dz*side*b.side,t.dz*advance-t.dx*side*b.side,speed,dt);
+   }
+   if(t.d<=spec.range&&abs(b.y-t.q.y)<1.1){
      b.stage='wind';b.since=time;b.lock=b.angle=t.ang;b.progress=0;
      cue(b,'knife');return 0;
    }
-   if(t.d>5.05&&t.d<15&&time>b.rollAt&&abs(b.y-t.q.y)<1.4){
-     b.landed=false;b.stage='roll';b.since=time;b.progress=0;b.rollAt=time+2.14;
-     b.lock=b.angle=t.ang;
-     b.rollSpan=clip((t.d-2.05)/(mission.walkSpeed*2),.305,.465);
-     cue(b,'roll');return 0;
-   }
-   return walk(b,t.dx,t.dz,mission.walkSpeed*1.5,dt);
+   const evade=b.evadeUntil>time;
+   if(t.d>spec.range&&t.d<(evade?24:14.8)&&time>=b.rollAt&&abs(b.y-t.q.y)<1.4&&tryRoll(b,t,evade))return 0;
+   return walk(b,t.dx,t.dz,speed,dt);
  }
  function automatic(b,t,dt,canShoot){
    const heavy=b.role==='heavy',spec=b.pattern;
@@ -22113,7 +22351,7 @@ function createRaid(L,nav,roster,maxHp,seed){
      cue(b,heavy?'wind':'heat');
    }
    if(b.stage==='wind'){
-     b.progress=b.charge=clip((time-b.since)/(heavy?.48:.39));
+     b.progress=b.charge=clip((time-b.since)/(heavy?spec.wind:.39));
      if(b.progress>=1){
        b.stage='act';b.since=time;b.jetTime=time;b.progress=b.fired=0;
        if(!heavy)cue(b,'flare');
@@ -22128,7 +22366,7 @@ function createRaid(L,nav,roster,maxHp,seed){
      }else{
        b.jetPitch=atan2(t.dy,t.d);
        const c=cos(b.jetPitch),reach=spec.range*min(1,(time-b.since)*7,(1-b.progress)*6);
-       b.jet=max(0,L.trace(b.x,b.y+1.30,b.z,sin(b.angle)*c,sin(b.jetPitch),cos(b.angle)*c,reach)-.04);
+       b.jet=max(0,L.trace(b.x,b.y+1.30*b.size,b.z,sin(b.angle)*c,sin(b.jetPitch),cos(b.angle)*c,reach)-.04);
        b.flash=.8;
        if(time>=b.since+.11+b.fired*.19){
          b.fired++;
@@ -22157,7 +22395,7 @@ function createRaid(L,nav,roster,maxHp,seed){
    const t=findEnemy(b);
    if(t){
      if(b.seen<=0||t.q.id!==b.enemy){
-       b.react=time+.205+rand()*.16-.025*b.type;b.next=0;
+       b.react=time+(b.role==='ninja'?.085+rand()*.055:.205+rand()*.16-.025*b.type);b.next=0;
      }
      b.seen=4.3;b.enemy=t.q.id;b.last={x:t.q.x,y:t.q.y,z:t.q.z};
      b.wait=0;
@@ -22173,8 +22411,9 @@ function createRaid(L,nav,roster,maxHp,seed){
      else if(b.role)automatic(b,t,dt,fire);
      else if(fire&&b.cool<=0&&cos(b.angle-t.ang)>.865){
        const tight=rand()<[.62,.73,.82][b.type];
-       shot(b,t,tight?.105:.31+.024*t.d,[8,10,12][b.type],49,'enemy');
-       b.cool=[.795,.674,.562][b.type]+rand()*.235;
+       shot(b,t,tight?.105:.31+.024*t.d,[6,8,10][b.type],49,'enemy');
+       // 80% of the previous fire rate, including the random interval.
+       b.cool=([.795,.674,.562][b.type]+rand()*.235)/.8;
      }
      if(!b.roof&&b.stage!=='wind'&&b.stage!=='act'){
        if(!t)moved=patrol(b,dt);
@@ -22210,7 +22449,7 @@ function createRaid(L,nav,roster,maxHp,seed){
      advanceBullets(dt);
    }
  }
- // Small integer rows keep a 42-guard snapshot below the existing room
+ // Small integer rows keep a full guard snapshot below the existing room
  // packet limit. Even a lost movement packet is healed by the next full row.
  function snapshot(withBots=true){
    const status=Array.from(roster.values(),q=>[+(!!q.burning),round(max(0,(q.wet||0)-time)*100)]);
@@ -22219,11 +22458,12 @@ function createRaid(L,nav,roster,maxHp,seed){
      raidStages.indexOf(b.stage||'ready')+(b.showRole?8:0)+(b.alert>.5?16:0)+(b.flash>.1?32:0)+(b.hit>.45?64:0)+(b.move>.21?128:0),
      round(100*(b.progress||0)),round(100*b.low),
      ...(b.role==='shield'?[Math.ceil(b.field),round(b.reset*50),round((b.aimPitch||0)*100)]:
-       b.role==='flame'?[round(100*b.jet),round(b.jetPitch*100)]:b.roof?[round(100*(b.aimPitch||0))]:[])
+       b.role==='flame'?[round(100*b.jet),round(b.jetPitch*100)]:b.roof?[round(100*(b.aimPitch||0))]:
+       b.role==='ninja'?[round(100*(b.slash||0)),round(100*(b.rollSpan||0))]:[])
    ]):null;
    return [seed,round(time*1000),kills,supplies,status,rows,events.splice(0,events.length)];
  }
- return {bots,fire,advance,snapshot,douse,pickup,drain:()=>events.splice(0,events.length),
+ return {bots,cases,fire,advance,snapshot,douse,pickup,drain:()=>events.splice(0,events.length),
    get time(){return time},get kills(){return kills},get supplies(){return supplies},get done(){return done},
    get complete(){return !!finishAt},get pending(){return events.length>0}};
 }
@@ -22233,7 +22473,8 @@ function createRaid(L,nav,roster,maxHp,seed){
 function validRaidPacket(packet,n,id){
  if(!Array.isArray(packet)||packet.length!==7)return false;
  const [seed,ms,kills,boxes,status,rows,events]=packet;
- const num=id==='core'?42:id==='yard'?15:8;
+ const num=mission.totals[id];
+ if(!Number.isInteger(num))return false;
  const integer=(x,cap)=>Number.isSafeInteger(x)&&x>=0&&x<=cap;
  const vec=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<1024);
  const ray=v=>vec(v)&&Math.abs(Math.hypot(...v)-1)<.015;
@@ -22248,7 +22489,7 @@ function validRaidPacket(packet,n,id){
    if(type==='e')return integer(actor,num-1)&&['rapid','deep','enemy'].includes(key)&&vec(origin)&&ray(dir)&&Number.isFinite(e[6])&&e[6]>=0&&e[6]<=80;
    if(type==='c')return integer(actor,num-1)&&['ward','lock','swish','knife','roll','wind','heat','flare'].includes(key);
    if(typeof actor!=='string')return false;
-   if(type==='s')return integer(key,6);
+   if(type==='s')return integer(key,6)&&integer(origin,mission.supplyHp);
    if(type==='h')return key===-1||integer(key,num-1);
    if(type==='w')return true;
    return type==='p'&&integer(key,4)&&vec(origin)&&ray(dir)&&integer(e[8],16383)&&Number.isFinite(e[9])&&e[9]>=0&&e[9]<149&&
@@ -22291,7 +22532,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
    const gear=touch?row('target','切换装备','AWM 支持 3.5× 和 7.25×。'+tactical+'<br>'+pump+perk):row('keys','切换装备',
      k('Digit1')+' M14，'+k('Digit2')+' P9，'+k('Digit3')+' 切刀，'+k('Digit4')+' AWM。<br>'+tactical+'<br>'+pump+perk);
    const climb=row('climbIcon','攀爬与探头',touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。');
-   const supplies=row('aid','回血与补弹','靠近绿色补给箱，血包自动回满生命，同时补满备用弹药。按 '+k('KeyR')+' 换弹。');
+   const supplies=row('aid','回血与补弹',(hard?'每局随机刷新 '+mission.supplyCount(map)+' 个绿色补给箱。每个最多回复 '+mission.supplyHp+' 点生命，补满所有枪的弹匣和备弹。':'靠近绿色补给箱，血包自动回满生命，同时补满备用弹药。')+'按 '+k('KeyR')+' 换弹。');
    const chart=touch?'轻点小地图查看全图':'按住 '+k('Tab')+' 查看地图';
    if(team){
      $('modeBasics').innerHTML=
@@ -22314,20 +22555,20 @@ function createModeGuide($,key,world,patterns,aimToggle){
      }
      if(base){
        $('modeRules').innerHTML=
-         row('shieldIcon',shield.name,'冲锋枪每 3 秒连射 7 发。打观察窗对盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
-         row('helmetIcon',heavy.name,'预热后持续连射。命中头部造成 '+heavy.head+' 倍伤害，AWM 爆头可造成 '+headFactor(heavy.head,bonus)+' 倍伤害。',heavy.hp+' HP')+
+         row('shieldIcon',shield.name,'每 3 秒连射 7 发，每发 '+shield.damage+' 伤害。打观察窗对盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
+         row('helmetIcon',heavy.name,(hard?'预热 '+mission.hardHeavy.wind+' 秒后持续扫射约 '+mission.hardHeavy.live.toFixed(1)+' 秒。':'预热后持续连射。')+'命中头部造成 '+heavy.head+' 倍伤害，AWM 爆头可造成 '+headFactor(heavy.head,bonus)+' 倍伤害。',heavy.hp+' HP')+
          row('flameIcon',flame.name,'爆头伤害 '+flame.head+' 倍。近身会持续喷火。着火后每秒失去 3 点生命，按 '+k('KeyF')+'，2 秒后扑灭。',flame.hp+' HP')+
          row('target','屋顶狙击兵','南北两侧屋顶都有哨位。看见镜片闪光就躲进掩体，等枪响后再还击。','3 名');
      }else{
        $('modeRules').innerHTML=(map.yard?
          row('pin','穿过集装箱','南北闸之间有四条穿箱通道。地图上的青色箭头标出了通道位置。')+
          row('climbIcon','登上箱顶','先爬上矮货垛，再靠近相邻的单层集装箱按 '+k('Space')+'，就能登顶。'):
-         row('pin','日晷庭院','中庭开阔，南北两道挡墙遮住出生点。东西两侧各有一个矮箱，拱廊旁有补给。')+
+         row('pin','日晷庭院','中庭开阔，南北两道挡墙遮住出生点。东西两侧各有一个矮箱。'+(hard?'补给位置看小地图。':'拱廊旁有补给。'))+
          row('climbIcon','从掩体侧面观察',touch?'靠近挡墙使用左右探头键，观察墙后再开火。':'靠近挡墙，按住 '+k('KeyQ')+' 向左探头或 '+k('KeyE')+' 向右探头。松开按键收回。'))+
          row('target','爆头与变倍','AWM 爆头倍率再乘 '+bonus+'，按 '+k('KeyV')+' 切换 3.5×、7.25× 和 1.25×。');
      }
      if(hard){
-       $('modeRules').innerHTML=row('target','太刀忍者','常在转角埋伏，移速为你的 1.5 倍。翻滚和突刺时加速至 2 倍，看到蓄力就横移。','共 '+mission.ninjaCount(map)+' 名 · 突刺 35 伤害')+$('modeRules').innerHTML;
+       $('modeRules').innerHTML=row('target','太刀忍者','常在转角埋伏，以 1.5 倍步速追击。会以 2 倍步速翻滚避弹、突刺挥刀。看到抬刀就横移。','共 '+mission.ninjaCount(map)+' 名 · 突刺 '+patterns.ninja.damage+' 伤害')+$('modeRules').innerHTML;
      }
    }
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],
@@ -22348,7 +22589,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
  }
  hp.oninput=validate;
  for(const [id,delta] of [['opLess',-50],['opMore',50]])$(id).onclick=()=>{
-   const n=Number.isFinite(hp.valueAsNumber)?Math.round(hp.valueAsNumber):100;
+   const n=Number.isFinite(hp.valueAsNumber)?Math.round(hp.valueAsNumber):mission.defaultHp;
    hp.value=Math.max(1,Math.min(9999,n+delta));validate();
  };
  function dismiss(){if(dialog.open)dialog.close()}
@@ -22364,7 +22605,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
    $('opConfig').hidden=coop.hidden=!setup;
    accept.disabled=false;
    if(setup){
-     if(!validate()){hp.value='100';validate()}
+     if(!validate()){hp.value=mission.defaultHp;validate()}
      const go=online=>{if(!validate())return;dismiss();proceed(hp.valueAsNumber,online)};
      accept.onclick=()=>go(false);coop.onclick=()=>go(true);
    }else accept.onclick=()=>{
@@ -22508,6 +22749,11 @@ function createRoundActions(layout){
      }else{
        const s=b.size||1;
        x=b.x;z=b.z;y=b.y+(1.68-.42*b.low)*s;r=.398*s;
+       if(b.role==='shield'){
+         const fit=mission.shieldFit;
+         x+=Math.sin(b.angle)*fit.headZ;z+=Math.cos(b.angle)*fit.headZ;
+         y=b.y+fit.headY-fit.duck*b.screen;r=fit.radius;
+       }
        // A solo projectile travels at 162 m/s. Account for lateral motion
        // without extrapolating a turn all the way across the facility.
        const flight=Math.min(.26,Math.hypot(x-source.x,y-source.eye,z-source.z)/162);
@@ -22922,14 +23168,14 @@ function bindings(){
  const yardGuide=['在 07 号泊位清除 '+worlds.yard.L.spawns.length+' 名守卫。南北闸之间有四条可穿行的集装箱通道。绿色补给箱可以恢复生命和弹药。',
    '靠近矮货垛按 '+jump+' 攀爬，站上货垛后再按一次可攀到旁边的单层箱顶。按住 '+chart+' 查看全图，青色箭头标出穿箱通道。'];
  const duelGuide=['在日晷庭院清除 '+worlds.duel.L.spawns.length+' 名守卫。中庭开阔，南北两道挡墙遮挡出生点，东西两侧各有一个矮箱。',
-   '靠近矮箱按 '+jump+' 攀上箱顶。两侧拱廊旁有补给，按住 '+chart+' 查看全图和剩余守卫。'];
+   '靠近矮箱按 '+jump+' 攀上箱顶。'+(hard?'补给位置每局随机，':'两侧拱廊旁有补给，')+'按住 '+chart+' 查看全图和剩余守卫。'];
  const campusGuide=[soloGuide,'按 '+jump+' 攀上矮物或翻过低栏。黄梯和滑索两端按 '+use+' 上下楼，途中再按 '+use+' 换向。着火后每秒损失 3 点生命，按一次 '+use+'，2 秒扑灭。按住 '+chart+' 查看地图，用 '+floors+' 或滚轮切层。'];
  const teamGuide=v?[
    (arena?'橙队从'+arena.bases[0]+'出发，蓝队从'+arena.bases[1]+'出发。':'黑室一楼对浮力一楼。')+'每人 '+v.maxHp+' 血，击败对方玩家得 1 分。先得 '+v.goal+' 分获胜，'+v.duration/60+' 分钟到时按比分结算，同分平局。阵亡 3 秒后满血复活，保护 2 秒，开火提前解除。',
    '每 30 秒获得 1 次扫描，可累积。按 '+key('KeyG')+' 将其他玩家（含队友）隔墙标红 4 秒，被扫描时会收到提示。按住 '+chart+' 查看地图和战绩'+(arena?'':'，用 '+floors+' 或滚轮切层')+'。打开菜单时对局继续。'
  ]:null;
  const guide=v?teamGuide:duel?duelGuide:yard?yardGuide:campusGuide;
- if(hard&&!v)guide[0]='困难模式有 '+mission.count(worlds[selected].L)+' 名守卫，每局随机巡逻。小心在拐角埋伏的忍者，横移躲开太刀突刺。绿色补给箱可回血补弹。组队时全员阵亡即失败。';
+ if(hard&&!v)guide[0]='困难模式有 '+mission.count(worlds[selected].L)+' 名守卫，每局随机巡逻。小心在拐角埋伏的忍者，横移躲开太刀突刺。随机刷新 '+mission.supplyCount(worlds[selected].L)+' 个补给箱，每个最多回复 '+mission.supplyHp+' 血，补满弹匣和备弹。组队时全员阵亡即失败。';
  guideParts.forEach((el,i)=>el.textContent=guide[i]);
  $('bindings').replaceChildren();
  const rows=[
@@ -23230,14 +23476,27 @@ async function warmLink(loading=false){
 }
 // Distinct jobs in the same patrol roster. Team matches create only player avatars.
 const {posts,patterns}=mission;
+function placeSupplies(locations){
+ for(const [i,s] of station.supplies.entries()){
+   s.mesh.visible=i<locations.length;
+   if(!s.mesh.visible)continue;
+   const [x,z,h]=locations[i];
+   s.x=x;s.z=z;s.y=L.floorY(x,z,h??0);
+   s.mesh.position.set(x,s.y+.32,z);
+   if(!L.arena){
+     const layer=L.sectorAt(x,z,s.y)>0?0:1;
+     s.mesh.traverse(part=>part.layers.set(layer));
+   }
+ }
+}
 function initRound(options=null){
- const hard=!!options,maxHp=options?.maxHp??100;
+ const hard=!!options,maxHp=hard?(options.maxHp??mission.defaultHp):100;
  audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(worlds[L.id].surfaces);autoLoad=0;
  p={...L.spawn,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const operator=hard&&!options.coop?{id:'solo',pos:playerPose(),hp:maxHp,kills:0,deaths:0}:null;
- const wave=operator?createRaid(L,worlds[L.id],new Map([[operator.id,operator]]),maxHp,mission.newSeed()):null;
+ const wave=operator?createRaid(L,worlds[L.id],new Map([[operator.id,operator]]),maxHp,mission.newSeed(L)):null;
  const bots=wave?.bots||mission.lineup(L,hard).map(({x=0,y=0,z=0,type,sector,role,roof},idx)=>({
-   idx,sector,...mission.body(role,type),think:(idx%9)/90,roof,
+   idx,sector,...mission.body(role,type,hard),think:(idx%9)/90,roof,
    x,z,y,homeX:x,homeZ:z,homeY:y,type,angle:roof?(roof.side>0?0:Math.PI):idx?rand()*TAU:-Math.PI/2,side:.55,
    wait:idx?rand()*1.5:1.9,next:0,seen:0,cool:0,mx:0,mz:0,dead:0,hit:0,flash:0,phase:rand()*TAU,move:0,alert:0,blocked:0
  }));
@@ -23246,11 +23505,11 @@ function initRound(options=null){
    b.actor=actors[b.idx]??(actors[b.idx]=addActor(createGuard(b.type,undefined,b.role)));
    b.actor.root.visible=true;b.actor.root.scale.setScalar(b.size);
  }
- for(let s of station.supplies)s.mesh.visible=true;
+ placeSupplies(hard?wave?.cases||[]:L.supply);
  for(const list of avatars)for(const actor of list)actor.root.visible=false;
  for(const f of fx)if(f.m)flashPool.push(f.m);
  for(let m of flashPool)m.visible=false;fx=[];
- a={p,bots,hard,operator,wave,maxHp,hp:maxHp,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
+ a={p,bots,hard,operator,wave,maxHp,hp:maxHp,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,running:false,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
    weapons:createGameLoadout(),actions:createRoundActions(L),zoom:3.5,lens:3.5,scopePower:3.5,cant:0,focus:null,zoomTip:0,beam:null,
    opticView:{open:0,radius:0,u:0,v:0},swing:0,contact:0,cycle:0,handed:1,inspect:0,inspectQueued:false,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1},
@@ -23695,7 +23954,7 @@ function guardCue(b,name){
 function normalBurst(b,aim,spread,damage,reach,sound){
  const jitter=()=>(rand()*2-1)*spread;
  const d=new T.Vector3(aim.dx+jitter(),aim.dy+jitter(),aim.dz+jitter()).normalize();
- trail(b.x,b.y+1.37,b.z,d,reach,false,damage,null,null,b.actor.muzzle);
+ trail(b.x,b.y+1.37*b.size,b.z,d,reach,false,damage,null,null,b.actor.muzzle);
  guardCue(b,sound);
 }
 function raidShot(e,own){
@@ -23743,8 +24002,9 @@ function applyRaidEvents(list){
    if(type==='s'){
      if(station.supplies[key])station.supplies[key].mesh.visible=false;
      if(id===self){
-       for(const g of a.weapons)g.stock=g.reserve;
-       audio.play('pickup');tip('生命和备用弹药已补满');
+       for(const g of a.weapons){g.mag=g.cap;g.stock=g.reserve}
+       a.reload=-1;autoLoad=a.pumpLoad=0;
+       audio.play('pickup');tip((origin?'生命 +'+origin+'  ·  ':'')+'弹匣和备弹已补满');
      }
      continue;
    }
@@ -23776,10 +24036,11 @@ function applyRaidEvents(list){
 }
 function syncRaid(state,me,first){
  const [seed,ms,kills,boxes,status,rows,events]=state.raid;
+ if(a.seed!==seed)placeSupplies(mission.drops(L,seed));
  a.seed=seed;a.kills=kills;a.missionTime=ms/1000;
  const [burn,wet]=status[state.players.indexOf(me)];
  fireState(burn,wet/100);
- for(const [i,s] of station.supplies.entries())s.mesh.visible=!(boxes&(1<<i));
+ for(const [i,s] of station.supplies.entries())s.mesh.visible=i<mission.supplyCount(L)&&!(boxes&(1<<i));
  if(rows){
    const duration=clamp((ms-(a.aiStamp||0))*.001,.035,.115);
    a.aiStamp=ms;
@@ -23800,6 +24061,10 @@ function syncRaid(state,me,first){
      if(b.role==='shield'){b.field=u;b.reset=v/50;b.aimPitch=w/100;b.pulse=b.flash*.68}
      if(b.role==='flame'){if(u&&!b.jet)b.jetTime=a.t;b.jet=u/100;b.jetPitch=v/100}
      if(b.roof)b.aimPitch=u/100;
+     if(b.role==='ninja'){
+       b.slash=clamp((u||0)/100);
+       b.rollSpan=clamp((v||0)/100,.26,.38);
+     }
    }
  }
  applyRaidEvents(events);
@@ -23817,6 +24082,12 @@ function animateRaid(dt){
    if(b.role==='shield'){
      b.glint=Math.max(0,b.glint-dt*4.6);b.screen=ease(b.screen,b.field>0?1:0,13,dt);
    }else if(b.role==='heavy'){b.hot=b.charge;b.barrel=(b.barrel+dt*(b.hot*27+.29))%TAU}
+   else if(b.role==='ninja'){
+     // Interpolate short poses between the host's guard snapshots. Damage stays on the host.
+     const s=b.pattern,duration=b.stage==='roll'?b.rollSpan:b.stage==='wind'?s.wind:b.stage==='act'?s.live:b.stage==='rest'?s.rest:0;
+     if(duration)b.progress=clamp(b.progress+dt/duration);
+     b.slash=Math.max(0,(b.slash||0)-dt/s.slash);
+   }
  }
 }
 function followSquad(){
@@ -24381,9 +24652,12 @@ function updateLaser(lens){
  if(!gun.optic||a.inspect||a.hp<=0||a.bigMap||a.swapT||a.reload>=0||a.douse||p.ride||p.climb||p.mantle||p.release)return null;
  const f=rangeRay,d=f.dir,proj=camera.projectionMatrix.elements;
  f.x=camera.position.x;f.y=camera.position.y;f.z=camera.position.z;
- // Bring the foreground emitter into the world projection. Pull it back
- // on its own sight line if a nearby wall would put it through cover.
- let depth=lens.emitterDepth;
+ // The line always starts at the animated diode. Outside a sprint its
+ // endpoint and range both come from the centre of the player's camera.
+ // Lowering the rifle blends back into the physical bore while running.
+ const run=a.running?T.MathUtils.smoothstep(a.sprint,.18,.84):0;
+ const boreU=run*lens.boreU,boreV=run*lens.boreV;
+ let depth=run*lens.emitterDepth;
  if(depth>0){
    d.set(2*lens.u/proj[0],-2*lens.v/proj[5],-1);
    const length=d.length();
@@ -24393,15 +24667,15 @@ function updateLaser(lens){
  }
  // The physical ray and the HUD share a single hit on a wall, guard or
  // shield. At full aim the offset vanishes and the meter is zeroed.
- d.set(2*lens.boreU/proj[0],-2*lens.boreV/proj[5],-1).normalize();
+ d.set(2*boreU/proj[0],-2*boreV/proj[5],-1).normalize();
  const forward=-d.z;
  d.applyQuaternion(camera.quaternion);
  const wall=L.trace(f.x,f.y,f.z,d.x,d.y,d.z,gun.reach);
  beam.range=Math.max(0,firstContact(f,0,wall,true).end);
  beam.hit=beam.range<gun.reach-.001;
  const t=depth>0?depth/(depth+forward*beam.range):0;
- beam.u=lens.boreU+(lens.u-lens.boreU)*t;
- beam.v=lens.boreV+(lens.v-lens.boreV)*t;
+ beam.u=boreU+(lens.u-boreU)*t;
+ beam.v=boreV+(lens.v-boreV)*t;
  return a.beam=beam;
 }
 function updateFx(dt){
@@ -24511,7 +24785,7 @@ function specialist(b,dt,sees,d,dy,ang){
      // geometry and cancel immediately on loss of sight.
      const c=cos(b.jetPitch),ux=sin(b.angle)*c,uz=cos(b.angle)*c,uy=sin(b.jetPitch);
      const reach=spec.range*Math.min(1,b.action*5.4,(1-b.progress)*6);
-     b.jet=Math.max(0,L.trace(b.x,b.y+1.30,b.z,ux,uy,uz,reach)-.04);
+     b.jet=Math.max(0,L.trace(b.x,b.y+1.30*b.size,b.z,ux,uy,uz,reach)-.04);
      b.flash=.72+.24*sin(a.t*35);
      if(b.action>=.13+b.fired*.236){
        b.fired++;
@@ -24566,7 +24840,7 @@ function guardAI(b,dt){
          const x=b.x+i*dz*2.6/d,z=b.z-i*dx*2.6/d;
          if(!clearPath(b,x,z))continue;
          let q=hypot(x-v.x,dy,z-v.z);
-         if(L.trace(x,L.floorY(x,z,b.y)+1.37,z,(v.x-x)/q,dy/q,(v.z-z)/q,q)<q-.1)b.side=i*1.31;
+         if(L.trace(x,L.floorY(x,z,b.y)+1.37*b.size,z,(v.x-x)/q,dy/q,(v.z-z)/q,q)<q-.1)b.side=i*1.31;
        }
      }
    }
@@ -24585,7 +24859,7 @@ function guardAI(b,dt){
      const accurate=rand()<[.29,.37,.48][b.type];
      const scatter=accurate?.13:miss;
      const dir=new T.Vector3(dx+(rand()*2-1)*scatter,dy-.14+(rand()*2-1)*scatter,dz+(rand()*2-1)*scatter).normalize();
-     trail(b.x,b.y+1.37,b.z,dir,48,false,[8,10,12][b.type],null,null,b.actor.muzzle);
+     trail(b.x,sight,b.z,dir,48,false,[8,10,12][b.type],null,null,b.actor.muzzle);
      b.flash=1;b.cool=[1.43,1.21,1.04][b.type]+rand()*.56;
      audio.play('enemy',clamp(1.1-d/31,.27,.91),(dx*cos(p.angle)+dz*sin(p.angle))/d);
    }
@@ -24657,6 +24931,7 @@ function movePlayer(dt){
  const run=(down('ShiftLeft')||down('ShiftRight'))&&z>0&&!low&&p.flat<.1&&
    (loading||!mouseAim&&(!a.cooldown||weapon.optic||weapon.pump));
  p.low=ease(p.low,low?1:0,slide?25:a.actions.dodging?21:14,dt);p.flat=ease(p.flat,p.prone?1:0,a.actions.dodging?18:10,dt);
+ a.running=!!run;
  a.sprint=ease(a.sprint,run?1:0,11,dt);
  if(p.climb||p.grip)p.grip=clamp((p.grip||0)+(p.climb?1:-1)*dt*6);
  if(p.climb||p.ride||p.mantle)p.stepLift=0;
@@ -24765,7 +25040,7 @@ function movePlayer(dt){
  if(p.release)p.eye+=p.release.offset*p.release.fade;
  a.zone=L.zoneAt(p.x,p.z,p.y);
  for(let b of station.supplies)if(b.mesh.visible&&hypot(b.x-p.x,b.z-p.z)<1.31&&Math.abs(p.y-b.y)<1){
-   if(a.hp>=a.maxHp&&a.weapons.every(g=>g.stock>=g.reserve))continue;
+   if(a.hp>=a.maxHp&&a.weapons.every(g=>g.stock>=g.reserve&&(!a.hard||g.mag>=g.cap)))continue;
    if(a.hard){
      if(!(a.pickAt>a.t)){a.pickAt=a.t+.31;hardInteract('pickup',station.supplies.indexOf(b))}
      continue;
