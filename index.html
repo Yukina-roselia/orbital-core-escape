@@ -953,7 +953,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.2</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.3</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -12830,7 +12830,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    if(a.deflect>0&&!a.fatal){
      g.save();g.globalAlpha=Math.min(1,a.deflect*10);
      path([[-6,26],[0,24],[6,26],[5,32],[0,36],[-5,32],[-6,26]],'#79efff',1.7);
-     if(a.visor)text('观察窗 ×4',0,51,14,'#a4f7ff','center');
+     if(a.visor)text('观察窗 ×'+(a.hard?mission.hardPatterns:mission.patterns).shield.visor,0,51,14,'#a4f7ff','center');
      if(a.brokeGuard)path([[2,23],[-1,29],[2,29],[-2,36]],'#ffbd73',1.8);
      g.restore();
    }
@@ -21151,7 +21151,7 @@ function createGameLoadout(){
    {name:'折光',cap:0,reserve:0,delay:.54,hit:60,roomHit:60,reach:2.05,interval:.46,sound:'swish',melee:true},
    // Round the loaded half-round up, keeping 1.5 × 20 = 30 total.
    {name:'AWM',cap:8,reserve:22,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5},
-   {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:21.6,roomHit:18,roomHead:25.2,reach:30,interval:.80,
+   {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:23.76,roomHit:19.8,roomHead:27.72,reach:30,interval:.80,
     sound:'scatter',pump:true,pellets:14,cone:.0876,tightCone:.0564}
  ].map(s=>({...s,mag:s.cap,stock:s.reserve,auto:!!s.autoDelay,readyAt:0}));
 }
@@ -21174,10 +21174,9 @@ function scatterRays(gun,axis,tight){
 function pelletDamage(base,distance){
  // A close hit can drop a full-health opponent. A few distant pellets cannot.
  const fade=Math.max(0,Math.min(1,(distance-6)/20));
- // Keep the original distance bands. Each step now delivers 1.2 HP, so
- // even the weakest long-range pellet gains exactly the same 20 percent.
- const unit=1.2,steps=Math.round(base/unit);
- return Math.max(1,Math.round(steps*(1-.85*fade)))*unit;
+ // Preserve the falloff bands. Each step went from 1.20 to 1.32 HP.
+ const unit=132,steps=Math.round(base*100/unit);
+ return Math.max(1,Math.round(steps*(1-.85*fade)))*unit/100;
 }
 // A short, single-contact game gesture. Check sight to the same avatar
 // volume in both modes and never leave a projectile behind.
@@ -21291,8 +21290,9 @@ function createMatch(L,name,invitation,events,operation=null){
    // Idle rooms only need clock updates and a periodic reliable keyframe.
    if(!force&&now-frameAt<(running?(dirty?.020:raid?.pending?.026:raid?.061:.18):1.7))return;
    frameAt=now;dirty=false;
+   // Only the display snapshot uses whole HP. Keep fractional hits on the host.
    const players=Array.from(roster.values(),b=>({
-     id:b.id,name:b.name,team:b.team,hp:b.hp,kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
+     id:b.id,name:b.name,team:b.team,hp:Math.ceil(b.hp),kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
      spinPitch:running&&b.hp?b.spinPitch:undefined,
      sliding:!!(running&&b.hp&&b.sliding&&now-b.last<.8),
      canted:running&&b.hp&&b.canted?true:undefined,
@@ -21645,7 +21645,7 @@ function createMatch(L,name,invitation,events,operation=null){
    if(b.themed)event.themed=true;
    for(const [victim,{damage,head}] of hits){
      const fresh=victim.hp===maxHp;
-     victim.hp=Math.max(0,victim.hp-Math.round(damage));
+     victim.hp=Math.max(0,Math.round((victim.hp-damage)*100)/100);
      const kill=!victim.hp;
      if(kill){
        // A client can receive a newer health snapshot before the hit receipt.
@@ -21799,18 +21799,21 @@ const mission=(()=>{
  const posts={2:'shield',3:'heavy',7:'flame',10:'shield',11:'heavy',13:'flame',15:'shield',18:'heavy',19:'flame',21:'shield',23:'sniper',24:'sniper',25:'sniper'};
  // Physical dimensions shared by the rendered helmet, shield and shot test.
  const shieldFit={center:.909,front:.48,back:.177,top:.882,half:.409,headY:1.563,headZ:.143,duck:.147,radius:.148};
+ const ninjaSize=.85*1.05,infantrySize=.85*1.05*1.05;
  const patterns={
    shield:{name:'盾兵',damage:8,size:1,bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,period:3,spacing:.074,spread:.46,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
    heavy:{name:'机枪兵',hp:1600,size:1.5,head:6,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
-   flame:{name:'喷火兵',hp:1200,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
+   flame:{name:'喷火兵',hp:1200,size:infantrySize,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
    sniper:{name:'狙击兵',hp:150,color:'#ffba73',range:72,wind:1.38,live:.14,rest:3.3,ready:'警戒',cue:'锁定',act:'射击',recover:'拉栓'},
-   ninja:{name:'忍者',hp:165,damage:43,color:'#dfb4ff',range:4.35,wind:.135,live:.34,rest:.4,slash:.36,ready:'潜伏',cue:'蓄力',act:'突刺',recover:'收刀'}
+   ninja:{name:'忍者',hp:165,size:ninjaSize,damage:43,color:'#dfb4ff',range:4.35,wind:.135,live:.34,rest:.4,slash:.36,ready:'潜伏',cue:'蓄力',act:'突刺',recover:'收刀'}
  };
  // Scale both shot and burst clocks, keeping seven rounds in each burst.
  const shieldRate=.85;
- const hardShield={...patterns.shield,wind:.23,period:patterns.shield.period/shieldRate,spacing:.064/shieldRate,spread:.25,accuracy:.85};
+ const hardShield={...patterns.shield,damage:7.2,visor:4.6,wind:.23,period:patterns.shield.period/shieldRate,spacing:.064/shieldRate,spread:.25,accuracy:.85};
  const hardHeavy={...patterns.heavy,wind:1.5,live:patterns.heavy.live+2};
- const hardPatterns={...patterns,shield:hardShield,heavy:hardHeavy};
+ const ninjaInterval=1.15;
+ const hardNinja={...patterns.ninja,intervalScale:ninjaInterval,rest:patterns.ninja.rest*ninjaInterval};
+ const hardPatterns={...patterns,shield:hardShield,heavy:hardHeavy,ninja:hardNinja};
  const defaultHp=150;
  // Riflemen cover a post. Measure each new leg from the original spawn so
  // repeated patrols (or players rounding multiple corners) cannot drag a squad away.
@@ -21924,7 +21927,7 @@ const mission=(()=>{
  function body(role,type,hard=false,sector=0){
    const pattern=(hard?hardPatterns:patterns)[role];
    const hp=pattern?.hp??[88,100,129][type]*(pattern?.bodyScale||1);
-   const size=(!role||role==='flame') ? .85*1.05 : (pattern?.size??.85);
+   const size=role?(pattern?.size??.85):infantrySize;
    const core={hp,maxHp:hp,size,low:0};
    if(!role)return {...core,patrol:!hard?normalPatrol:sector===5?outdoorPatrol:hardPatrol};
    return {...core,role,pattern,stage:'ready',progress:0,pulse:0,charge:0,action:0,
@@ -22145,7 +22148,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
  }
  function damage(q,amount,b,head=false,burn=false){
    if(!q?.hp||time<3.25||finishAt||!roster.has(q.id))return;
-   q.hp=max(0,q.hp-amount);q.hurtAt=time;
+   q.hp=max(0,round((q.hp-amount)*10)/10);q.hurtAt=time;
    emit('h',q.id,b?.idx??-1,head?1:0,amount);
    if(!q.hp){
      q.deaths++;q.burning=0;q.wet=0;q.shield=0;
@@ -22160,16 +22163,16 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
    if(!at||!q?.hp||!q.pos||supplies&(1<<i)||!Number.isInteger(i))return;
    const [x,y,z]=q.pos;
    if(hypot(at[0]-x,at[1]-z)>1.54||abs(y-L.floorY(at[0],at[1],at[2]||0))>1.05)return;
-   const restored=min(mission.supplyHp,maxHp-q.hp);
-   supplies|=1<<i;q.hp+=restored;
-   emit('s',q.id,i,restored);
+   const before=Math.ceil(q.hp);
+   supplies|=1<<i;q.hp=min(maxHp,q.hp+mission.supplyHp);
+   emit('s',q.id,i,Math.ceil(q.hp)-before);
  }
  function heal(q){
    if(q.burning){
      if(q.burning<=time+1e-8){q.burning+=1;damage(q,3,null)}
      if(q.wet&&q.wet<=time+1e-8){q.burning=q.wet=0;emit('w',q.id)}
    }else if(q.hp>0&&q.hp<Math.ceil(maxHp*.65)&&time-(q.hurtAt||0)>6.5&&time>=(q.healAt||0)){
-     q.hp++;q.healAt=time+1/4.2;
+     q.hp=min(Math.ceil(maxHp*.65),q.hp+1);q.healAt=time+1/4.2;
    }
  }
  function fire(q,axis,slot,tight,themed,clock){
@@ -22441,6 +22444,9 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
        }
      }
      if(b.progress>=1||!rolling&&b.landed||moved<dt*.9){
+       // A thrust can end early on contact. Stretch the full start-to-start
+       // cycle without slowing the initial wind-up, movement or blade.
+       if(!rolling)b.restSpan=spec.rest+(time-(b.attackAt??time))*(spec.intervalScale-1);
        b.stage=rolling?'ready':'rest';b.since=time;b.progress=b.charge=0;b.low=0;
        b.checkAt=0;
        if(!rolling)b.side*=-1;
@@ -22448,7 +22454,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
      return moved;
    }
    if(b.stage==='rest'){
-     b.progress=clip((time-b.since)/spec.rest);
+     b.progress=clip((time-b.since)/(b.restSpan??spec.rest));
      if(b.progress>=1){b.stage='ready';b.progress=0}
    }
    if(!t&&b.ambush&&!b.seen&&mission.nearPost(b,b.x,b.z,.22)){
@@ -22474,7 +22480,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
      return walk(b,t.dx*advance+t.dz*side*b.side,t.dz*advance-t.dx*side*b.side,speed,dt);
    }
    if(t.d<=spec.range&&abs(b.y-t.q.y)<1.1){
-     b.stage='wind';b.since=time;b.lock=b.angle=t.ang;b.progress=0;
+     b.stage='wind';b.attackAt=b.since=time;b.lock=b.angle=t.ang;b.progress=0;
      cue(b,'knife');return 0;
    }
    const evade=b.evadeUntil>time;
@@ -22605,7 +22611,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
      round(100*(b.progress||0)),round(100*b.low),
      ...(b.role==='shield'?[Math.ceil(b.field),round(b.reset*50),round((b.aimPitch||0)*100)]:
        b.role==='flame'?[round(100*b.jet),round(b.jetPitch*100)]:b.roof?[round(100*(b.aimPitch||0))]:
-       b.role==='ninja'?[round(100*(b.slash||0)),round(100*(b.rollSpan||0))]:[])
+       b.role==='ninja'?[round(100*(b.slash||0)),round(100*(b.rollSpan||0)),round(100*(b.restSpan||0))]:[])
    ]):null;
    return [seed,round(time*1000),kills,supplies,status,rows,events.splice(0,events.length)];
  }
@@ -24220,6 +24226,7 @@ function syncRaid(state,me,first){
      if(b.role==='ninja'){
        b.slash=clamp((u||0)/100);
        b.rollSpan=clamp((v||0)/100,.26,.38);
+       b.restSpan=w?clamp(w/100,.4,.6):b.pattern.rest;
      }
    }
  }
@@ -24240,7 +24247,7 @@ function animateRaid(dt){
    }else if(b.role==='heavy'){b.hot=b.charge;b.barrel=(b.barrel+dt*(b.hot*27+.29))%TAU}
    else if(b.role==='ninja'){
      // Interpolate short poses between the host's guard snapshots. Damage stays on the host.
-     const s=b.pattern,duration=b.stage==='roll'?b.rollSpan:b.stage==='wind'?s.wind:b.stage==='act'?s.live:b.stage==='rest'?s.rest:0;
+     const s=b.pattern,duration=b.stage==='roll'?b.rollSpan:b.stage==='wind'?s.wind:b.stage==='act'?s.live:b.stage==='rest'?(b.restSpan??s.rest):0;
      if(duration)b.progress=clamp(b.progress+dt/duration);
      b.slash=Math.max(0,(b.slash||0)-dt/s.slash);
    }
