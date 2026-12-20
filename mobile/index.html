@@ -1300,7 +1300,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.3</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.4</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -1444,7 +1444,7 @@ const lobbyScreen=(()=>{
       </div>
       <div id="keyGroups"></div>
       <div class="key-foot">
-        <span>Esc 暂停 / 取消　·　滚轮变倍 / 切层</span>
+        <span>Esc 暂停 / 取消　·　滚轮切枪 / 变倍 / 切层</span>
         <button class="ghost" id="resetKeys">恢复默认键位</button>
       </div>
     </div>
@@ -14021,7 +14021,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    if(hp>0&&a.burn){
      const y=cy+H*.148,k=a.douse,w=k?232:282,edge=cx-w/2;
      rect(edge,y-20,w,40,'#1e1010ed');rect(edge,y-20,3,40,'#ff6b30');
-     text('灼烧  −3/秒',edge+15,y,16,'#ffab69');
+     text('灼烧 −'+mission.burnDamage(a.hard)+'/秒',edge+15,y,16,'#ffab69','left',false,89);
      if(k){
        text('扑火中',cx+3,y,15,white);text(countdown(k),cx+w/2-13,y,17,'#ffda95','right',true);
        rect(edge,y+18,w,3,'#754330');rect(edge,y+18,w*(1-k/2),3,'#ffbe6b');
@@ -23101,8 +23101,12 @@ const mission=(()=>{
  // Physical dimensions shared by the rendered helmet, shield and shot test.
  const shieldFit={center:.909,front:.48,back:.177,top:.882,half:.409,headY:1.563,headZ:.143,duck:.147,radius:.148};
  const ninjaSize=.85*1.05,infantrySize=.85*1.05*1.05;
+ // Only normal PvE scales incoming damage. Retain tenths until HP is displayed.
+ const normalDamage=base=>base*8/10;
+ const normalHits={rifle:[8,10,12].map(normalDamage),heavy:normalDamage(6),jet:normalDamage(5),sniper:normalDamage(44)};
+ const burnDamage=hard=>hard?3:normalDamage(3);
  const patterns={
-   shield:{name:'盾兵',damage:8,size:1,bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,period:3,spacing:.074,spread:.46,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
+   shield:{name:'盾兵',damage:normalDamage(8),size:1,bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:23,wind:.39,period:3,spacing:.074,spread:.46,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
    heavy:{name:'机枪兵',hp:1600,size:1.5,head:6,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
    flame:{name:'喷火兵',hp:1200,size:infantrySize,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
    sniper:{name:'狙击兵',hp:150,color:'#ffba73',range:72,wind:1.38,live:.14,rest:3.3,ready:'警戒',cue:'锁定',act:'射击',recover:'拉栓'},
@@ -23314,12 +23318,12 @@ const mission=(()=>{
      b.fired++;
      const aim=b.aim;
      b.aimPitch=Math.atan2(aim.dy,aim.d);
-     shoot(b,aim,shield?spec.spread:hard?.056:.108,shield?spec.damage:44,shield?30:78,shield?'rapid':'deep');
+     shoot(b,aim,shield?spec.spread:hard?.056:.108,shield?spec.damage:hard?44:normalHits.sniper,shield?30:78,shield?'rapid':'deep');
      b.flash=1;b.pulse=.68;
    }
    if(time>=b.fireTime+live){b.charge=b.progress=0;b.stage='rest';b.aim=null}
  }
- return {walkSpeed:4.75,nearPost,canFollow,defend,shieldFit,defaultHp,hardHeavy,hardPatterns,supplyHp:100,drops,supplyCount,totals,count,ninjaCount,posts,patterns,pads,startLabel,newSeed,rng,body,lineup,spawn,ranged};
+ return {walkSpeed:4.75,normalHits,burnDamage,nearPost,canFollow,defend,shieldFit,defaultHp,hardHeavy,hardPatterns,supplyHp:100,drops,supplyCount,totals,count,ninjaCount,posts,patterns,pads,startLabel,newSeed,rng,body,lineup,spawn,ranged};
 })();
 
 </script>
@@ -23470,7 +23474,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
  }
  function heal(q){
    if(q.burning){
-     if(q.burning<=time+1e-8){q.burning+=1;damage(q,3,null)}
+     if(q.burning<=time+1e-8){q.burning+=1;damage(q,mission.burnDamage(true),null)}
      if(q.wet&&q.wet<=time+1e-8){q.burning=q.wet=0;emit('w',q.id)}
    }else if(q.hp>0&&q.hp<Math.ceil(maxHp*.65)&&time-(q.hurtAt||0)>6.5&&time>=(q.healAt||0)){
      q.hp=min(Math.ceil(maxHp*.65),q.hp+1);q.healAt=time+1/4.2;
@@ -23980,7 +23984,8 @@ function createModeGuide($,key,world,patterns,aimToggle){
    $('modeLeft').textContent=team?'组队与计分':'行动要领';
    $('modeRight').textContent=team?'对战技巧':base?'特殊兵种':'地图提示';
    const tactical=touch?'点倍率键选 1.25×，开镜后用镭射据枪。':k('KeyC')+' 切换 1.25× 镭射据枪，再按返回原倍率。';
-   const pump=touch?'点 KRM 换霰弹枪，再点当前武器可检视。':k('Digit5')+' KRM-262 霰弹枪，'+k('KeyY')+' 检视武器。';
+   const wheel='滚轮切枪，AWM 开镜时滚轮变倍。';
+   const pump=touch?'点 KRM 换霰弹枪，再点当前武器可检视。':k('Digit5')+' KRM-262 霰弹枪，'+k('KeyY')+' 检视武器。'+wheel;
    const perk='<br>拉栓、换弹时可疾跑。霰弹枪可装 '+slots[4].cap+' 发，每发 '+slots[4].pellets+' 颗弹丸。换弹时可开火打断。游击技能在击杀后加速 '+rushPercent+'，持续 '+guerrilla.duration+' 秒，有 '+Math.round(guerrilla.chance*100)+'% 概率回填 1 发。';
    const gear=touch?row('target','切换装备','AWM 支持 3.5× 和 7.25×。'+tactical+'<br>'+pump+perk):row('keys','切换装备',
      k('Digit1')+' M14，'+k('Digit2')+' P9，'+k('Digit3')+' 切刀，'+k('Digit4')+' AWM。<br>'+tactical+'<br>'+pump+perk);
@@ -24004,13 +24009,13 @@ function createModeGuide($,key,world,patterns,aimToggle){
        $('modeBasics').innerHTML=
          row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'可设血量和出发位置。选「好友合作」后发链接或邀请码，全队从同一区域出发。阵亡后可观战，全队阵亡则失败。')+
          supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'室外也有巡逻队，别漏掉屋顶。':'留意身后和两翼。'))+
-         row('keys','武器切换',touch?'点武器栏切刀或换枪，AWM 支持三档倍率。':k('Digit3')+' 切刀，'+k('Digit4')+' AWM，'+k('Digit5')+' 霰弹枪。'+k('KeyV')+' 切换倍率。');
+         row('keys','武器切换',touch?'点武器栏切刀或换枪，AWM 支持三档倍率。':k('Digit3')+' 切刀，'+k('Digit4')+' AWM，'+k('Digit5')+' 霰弹枪。'+k('KeyV')+' 切换倍率。'+wheel);
      }
      if(base){
        $('modeRules').innerHTML=
          row('shieldIcon',shield.name,(hard?'约每 '+shield.period.toFixed(2):'每 '+shield.period)+' 秒连射 7 发，每发 '+shield.damage+' 伤害。打观察窗对盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
          row('helmetIcon',heavy.name,(hard?'预热 '+heavy.wind+' 秒后持续扫射约 '+heavy.live.toFixed(1)+' 秒。':'预热后持续连射。')+'命中头部造成 '+heavy.head+' 倍伤害，AWM 爆头可造成 '+headFactor(heavy.head,bonus)+' 倍伤害。',heavy.hp+' HP')+
-         row('flameIcon',flame.name,'爆头伤害 '+flame.head+' 倍。近身会持续喷火。着火后每秒失去 3 点生命，按 '+k('KeyF')+'，2 秒后扑灭。',flame.hp+' HP')+
+         row('flameIcon',flame.name,'爆头伤害 '+flame.head+' 倍。近身会持续喷火。着火后每秒失去 '+mission.burnDamage(hard)+' 点生命，按 '+k('KeyF')+'，2 秒后扑灭。',flame.hp+' HP')+
          row('target','屋顶狙击兵','南北两侧屋顶都有哨位。看见镜片闪光就躲进掩体，等枪响后再还击。','3 名');
      }else{
        $('modeRules').innerHTML=(map.yard?
@@ -24624,7 +24629,7 @@ function bindings(){
    '靠近矮货垛按 '+jump+' 攀爬，站上货垛后再按一次可攀到旁边的单层箱顶。按住 '+chart+' 查看全图，青色箭头标出穿箱通道。'];
  const duelGuide=['在日晷庭院清除 '+worlds.duel.L.spawns.length+' 名守卫。中庭开阔，南北两道挡墙遮挡出生点，东西两侧各有一个矮箱。',
    '靠近矮箱按 '+jump+' 攀上箱顶。'+(hard?'补给位置每局随机，':'两侧拱廊旁有补给，')+'按住 '+chart+' 查看全图和剩余守卫。'];
- const campusGuide=[soloGuide,'按 '+jump+' 攀上矮物或翻过低栏。黄梯和滑索两端按 '+use+' 上下楼，途中再按 '+use+' 换向。着火后每秒损失 3 点生命，按一次 '+use+'，2 秒扑灭。按住 '+chart+' 查看地图，用 '+floors+' 或滚轮切层。'];
+ const campusGuide=[soloGuide,'按 '+jump+' 攀上矮物或翻过低栏。黄梯和滑索两端按 '+use+' 上下楼，途中再按 '+use+' 换向。着火后每秒损失 '+mission.burnDamage(hard)+' 点生命，按一次 '+use+'，2 秒扑灭。按住 '+chart+' 查看地图，用 '+floors+' 或滚轮切层。'];
  const teamGuide=v?[
    (arena?'橙队从'+arena.bases[0]+'出发，蓝队从'+arena.bases[1]+'出发。':'黑室一楼对浮力一楼。')+'每人 '+v.maxHp+' 血，击败对方玩家得 1 分。先得 '+v.goal+' 分获胜，'+v.duration/60+' 分钟到时按比分结算，同分平局。阵亡 3 秒后满血复活，保护 2 秒，开火提前解除。',
    '每 30 秒获得 1 次扫描，可累积。按 '+key('KeyG')+' 将其他玩家（含队友）隔墙标红 4 秒，被扫描时会收到提示。按住 '+chart+' 查看地图和战绩'+(arena?'':'，用 '+floors+' 或滚轮切层')+'。打开菜单时对局继续。'
@@ -24635,8 +24640,8 @@ function bindings(){
  $('bindings').replaceChildren();
  const rows=[
    ['移动','KeyW','KeyA','KeyS','KeyD'],['转动视角','鼠标'],['开火 / 挥刀','Mouse0'],[settings.aimMode?'点击切换开镜':'按住开镜','Mouse2'],
-   ['M14','Digit1'],['P9','Digit2'],['折光刀','Digit3'],['AWM','Digit4'],['KRM-262 霰弹枪','Digit5'],['检视武器','KeyY'],
-   ['AWM 变倍 1.25× / 3.5× / 7.25×','滚轮','KeyV'],['战术据枪 / 返回上次倍率','KeyC'],['换弹','KeyR'],['M14 / P9 开火模式','KeyC'],['键盘视角','ArrowLeft','ArrowUp','ArrowDown','ArrowRight'],
+   ['上一把 / 下一把','滚轮↑ / ↓'],['M14','Digit1'],['P9','Digit2'],['折光刀','Digit3'],['AWM','Digit4'],['KRM-262 霰弹枪','Digit5'],['检视武器','KeyY'],
+   ['AWM 变倍','开镜时滚轮','KeyV'],['战术据枪 / 返回上次倍率','KeyC'],['换弹','KeyR'],['M14 / P9 开火模式','KeyC'],['键盘视角','ArrowLeft','ArrowUp','ArrowDown','ArrowRight'],
    ['疾跑','ShiftLeft'],['按住蹲下 / 疾跑时滑铲','ControlLeft'],['趴下 / 起身','KeyZ'],['跳跃 / 攀爬 / 翻栏','Space'],
    ['左探头 / 右探头','KeyQ','KeyE'],[v?'地图与战绩':'平面图','Tab'],[v?'对战菜单':'暂停','Esc','KeyP']
  ];
@@ -25804,24 +25809,32 @@ function opticalScale(){
 }
 let mapScrollAt=-Infinity,zoomScrollAt=-Infinity,zoomScrollDir=0;
 window.addEventListener('wheel',e=>{
- if(mode!=='playing'||!e.deltaY)return;
- if(e.ctrlKey)e.preventDefault();
- if(!a.bigMap){
-   if(a.slot===3&&(mouseAim||a.ads>.45)){
-     e.preventDefault();
-     const dir=Math.sign(e.deltaY),now=performance.now();
-     // A trackpad reports a stream of small deltas for a single notch.
-     if(dir===zoomScrollDir&&now-zoomScrollAt<105)return;
-     zoomScrollDir=dir;zoomScrollAt=now;
-     setZoom(dir<0?(a.zoom===1.25?3.5:7.25):(a.zoom===7.25?3.5:1.25));
-   }
+ if(mode!=='playing'||!e.deltaY||e.defaultPrevented||document.querySelector('dialog[open]'))return;
+ e.preventDefault();
+ if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+ const dir=Math.sign(e.deltaY),now=performance.now();
+ if(a.bigMap){
+   if(L.arena||now-mapScrollAt<110)return;
+   mapScrollAt=now;
+   const current=a.mapFloor||hud.onFloor(p);
+   a.mapFloor=(current+2-dir)%3+1;
    return;
  }
- e.preventDefault();
- if(L.arena)return;
- const now=performance.now();if(now-mapScrollAt<110)return;mapScrollAt=now;
- const current=a.mapFloor||hud.onFloor(p);
- a.mapFloor=(current+2-Math.sign(e.deltaY))%3+1;
+ if(a.hp<=0||a.complete||a.douse||p.climb||p.ride||p.mantle||p.release)return;
+ const slot=a.swapT?a.newSlot:a.slot;
+ if(slot===3&&mouseAim){
+   if(dir===zoomScrollDir&&now-zoomScrollAt<105)return;
+   zoomScrollDir=dir;zoomScrollAt=now;
+   setZoom(dir<0?(a.zoom===1.25?3.5:7.25):(a.zoom===7.25?3.5:1.25));
+   return;
+ }
+ // Debounce small trackpad tails while counting individual wheel notches
+ // even during a swap. An older host may only offer the first four slots.
+ const tail=e.deltaMode===0&&Math.abs(e.deltaY)<40&&a.wheelDir===dir&&now-a.wheelAt<95;
+ a.wheelAt=now;a.wheelDir=dir;
+ if(tail)return;
+ const count=a.pvp?.armory===4?4:a.weapons.length;
+ switchTo((slot+dir+count)%count);
 },{passive:false});
 window.addEventListener('keyup',e=>releaseCommand(e.code));
 const down=(key)=>keys.has(key)?1:touch?.axis(key)||0;
@@ -26041,15 +26054,20 @@ function hitGuard(b,damage,critical,absorbed=false,headBonus=1,grouped=false,kin
    tip(L.sectors[b.sector].name+'已清空  ·  '+(next.length===1?'最后一区  '+next[0].name:'剩余 '+(a.bots.length-a.kills)+' 名，按住 {Tab} 查看位置'),4);
  }else if(a.kills===1)tip('按住 {Tab}'+(L.duel?' 查看庭院和剩余守卫':L.yard?' 查看通道和剩余守卫':' 查看分层地图和剩余守卫'),3);
 }
+function loseHealth(amount){
+ // Keep fractional regeneration, but prevent floating-point residue at zero.
+ a.lastHurt=a.t;
+ a.hp=Math.max(0,Math.round((a.hp-amount)*1e6)/1e6);
+}
 function hitPlayer(amount,x,z,head=false){
  if(a.complete||a.t<3.25||a.t-a.lastHurt<.17)return;
- a.from=Math.atan2(x-p.x,p.z-z);a.hurt=.52;a.lastHurt=a.t;a.hp=Math.max(0,a.hp-amount);audio.play('hurt');
+ a.from=Math.atan2(x-p.x,p.z-z);a.hurt=.52;loseHealth(amount);audio.play('hurt');
  if(head)a.headHurt=.42;
  if(a.hp<=0)finish(false);
 }
 function catchFire(b){
  if(a.pvp||a.complete||a.t<3.25||a.hp<=0)return;
- hitPlayer(5,b.x,b.z);
+ hitPlayer(mission.normalHits.jet,b.x,b.z);
  // Jet contact and periodic burn have separate clocks. Overlapping
  // streams never stack or push back the next second of damage.
  if(a.hp>0&&!a.burn){
@@ -26061,7 +26079,7 @@ function updateBurn(dt){
  if(!a.burn||a.pvp||a.complete)return;
  while(a.t+1e-7>=a.burn.next){
    a.burn.next+=1;
-   a.hp=Math.max(0,a.hp-3);a.lastHurt=a.t;
+   loseHealth(mission.burnDamage(false));
    audio.play('char',.55);
    if(a.hp<=0){finish(false);return}
  }
@@ -26244,7 +26262,7 @@ function specialist(b,dt,sees,d,dy,ang){
        const rise=b.jetPitch+(rand()-.5)*.03,c=cos(rise);
        const dir=new T.Vector3(sin(turn)*c,sin(rise),cos(turn)*c);
        const y=b.y+(1.30-.395*b.low)*b.size;
-       trail(b.x,y,b.z,dir,26,false,6,null,null,b.actor.muzzle);
+       trail(b.x,y,b.z,dir,26,false,mission.normalHits.heavy,null,null,b.actor.muzzle);
        b.flash=1;audio.play('rapid',gain*.78,pan);
      }
    }else if(flame){
@@ -26326,7 +26344,7 @@ function guardAI(b,dt){
      const accurate=rand()<[.29,.37,.48][b.type];
      const scatter=accurate?.13:miss;
      const dir=new T.Vector3(dx+(rand()*2-1)*scatter,dy-.14+(rand()*2-1)*scatter,dz+(rand()*2-1)*scatter).normalize();
-     trail(b.x,sight,b.z,dir,48,false,[8,10,12][b.type],null,null,b.actor.muzzle);
+     trail(b.x,sight,b.z,dir,48,false,mission.normalHits.rifle[b.type],null,null,b.actor.muzzle);
      b.flash=1;b.cool=[1.43,1.21,1.04][b.type]+rand()*.56;
      audio.play('enemy',clamp(1.1-d/31,.27,.91),(dx*cos(p.angle)+dz*sin(p.angle))/d);
    }
