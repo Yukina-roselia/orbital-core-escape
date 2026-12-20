@@ -953,7 +953,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.6</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.7</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -21162,6 +21162,12 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
 // Shared by local travel and the host's horizontal movement check.
 const evadeSpeedFactor=5;
 const guerrilla={duration:3,speed:1.5,chance:.2};
+const killHeal=5;
+// Called only by the simulation that owns HP, once per defeated target.
+function creditKill(player,gun,maxHp){
+ player.kills++;
+ if(player.hp>0&&gun?.killHeal)player.hp=Math.min(maxHp,player.hp+gun.killHeal);
+}
 const rushPercent=Math.round((guerrilla.speed-1)*100)+'%';
 // One independent roll per elimination, never one roll per pellet.
 function guerrillaShells(count,roll=Math.random){
@@ -21183,9 +21189,9 @@ function createGameLoadout(){
    {name:'P9',cap:18,reserve:54,duration:1.27,delay:.17,autoDelay:.128,hit:33,roomHit:33,reach:82,interval:.093,sound:'side'},
    {name:'折光',cap:0,reserve:0,delay:.54,hit:60,roomHit:60,reach:2.05,interval:.46,sound:'swish',melee:true},
    // Round the loaded half-round up, keeping 1.5 × 20 = 30 total.
-   {name:'AWM',cap:8,reserve:22,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5},
+   {name:'AWM',cap:8,reserve:22,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5,killHeal},
    {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:28.512,roomHit:23.76,roomHead:33.264,reach:30,interval:.80,
-    sound:'scatter',pump:true,pellets:14,cone:.0876*shotgunSpreadScale,tightCone:.0564*shotgunSpreadScale}
+    sound:'scatter',pump:true,killHeal,pellets:14,cone:.0876*shotgunSpreadScale,tightCone:.0564*shotgunSpreadScale}
  ].map(s=>({...s,mag:s.cap,stock:s.reserve,auto:!!s.autoDelay,readyAt:0}));
 }
 // The host derives the entire fan from a single shot axis. The orthogonal
@@ -21689,7 +21695,8 @@ function createMatch(L,name,invitation,events,operation=null){
          b.rushEnd=now+guerrilla.duration;
          event.refills=(event.refills||0)+guerrillaShells(1);
        }
-       victim.deaths++;victim.spawn=now+3;victim.shield=0;b.kills++;
+       victim.deaths++;victim.spawn=now+3;victim.shield=0;
+       creditKill(b,item,maxHp);
        scores[b.team]=Math.min(goal,scores[b.team]+1);
      }
      if(!event.target)Object.assign(event,{target:victim.id,head,kill});
@@ -22259,7 +22266,8 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
        b.last={x:px,y,z:pz};b.seen=b.patrol?.memory??(b.ambush?1.3:4.6);
        b.wait=0;b.hold=0;b.enemy=q.id;b.repath=0;
        if(!b.hp){
-         kills++;wins++;q.kills++;b.dead=.001;b.jet=b.charge=b.hot=b.screen=0;b.showRole=false;
+         kills++;wins++;creditKill(q,gun,maxHp);
+         b.dead=.001;b.jet=b.charge=b.hot=b.screen=0;b.showRole=false;
          if(kills===bots.length)finishAt=time+1.52;
        }
      }
@@ -22719,11 +22727,12 @@ function createModeGuide($,key,world,patterns,aimToggle){
    const tactical=touch?'点倍率键选 1.25×，开镜后用镭射据枪。':k('KeyC')+' 切换 1.25× 镭射据枪，再按返回原倍率。';
    const wheel='滚轮切枪，AWM 开镜时滚轮变倍。';
    const pump=touch?'点 KRM 换霰弹枪，再点当前武器可检视。':k('Digit5')+' KRM-262 霰弹枪，'+k('KeyY')+' 检视武器。'+wheel;
+   const recovery='用 AWM 或霰弹枪每击杀 1 名敌人，回复 '+killHeal+' 点生命。';
    const perk='<br>拉栓、换弹时可疾跑，拉栓时也能滑铲。霰弹枪可装 '+slots[4].cap+' 发，每发 '+slots[4].pellets+' 颗弹丸。换弹时可开火打断。游击技能在击杀后加速 '+rushPercent+'，持续 '+guerrilla.duration+' 秒，有 '+Math.round(guerrilla.chance*100)+'% 概率回填 1 发。';
    const gear=touch?row('target','切换装备','AWM 支持 3.5× 和 7.25×。'+tactical+'<br>'+pump+perk):row('keys','切换装备',
      k('Digit1')+' M14，'+k('Digit2')+' P9，'+k('Digit3')+' 切刀，'+k('Digit4')+' AWM。<br>'+tactical+'<br>'+pump+perk);
    const climb=row('climbIcon','攀爬与探头',touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。');
-   const supplies=row('aid','回血与补弹',(hard?'每局随机刷新 '+mission.supplyCount(map)+' 个绿色补给箱。每个最多回复 '+mission.supplyHp+' 点生命，补满所有枪的弹匣和备弹。':'靠近绿色补给箱，血包自动回满生命，同时补满备用弹药。')+'按 '+k('KeyR')+' 换弹。');
+   const supplies=row('aid','回血与补弹',(hard?'每局随机刷新 '+mission.supplyCount(map)+' 个绿色补给箱。每个最多回复 '+mission.supplyHp+' 点生命，补满所有枪的弹匣和备弹。':'靠近绿色补给箱，血包自动回满生命，同时补满备用弹药。')+'按 '+k('KeyR')+' 换弹。<br>'+recovery);
    const chart=touch?'轻点小地图查看全图':'按住 '+k('Tab')+' 查看地图';
    if(team){
      $('modeBasics').innerHTML=
@@ -22734,7 +22743,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      $('modeRules').innerHTML=
        row('radarIcon','透视扫描','每 30 秒获得 1 次，可累积。按 '+k('KeyG')+' 隔墙标红其他玩家（含队友）4 秒。被扫描时会收到提示。')+
        climb+row('target','命中伤害','M14 身体 '+slots[0].roomHit+'，爆头 '+slots[0].roomHead+'。'+(touch?'近战刀':k('Digit3')+' 切刀，')+'命中 '+slots[2].roomHit+'。<br>'+
-        (touch?'AWM':k('Digit4')+' AWM')+' 身体 '+slots[3].roomHit+'，爆头 '+slots[3].roomHead+'。'+tactical+'<br>'+pump+perk);
+        (touch?'AWM':k('Digit4')+' AWM')+' 身体 '+slots[3].roomHit+'，爆头 '+slots[3].roomHead+'。'+tactical+'<br>'+recovery+'<br>'+pump+perk);
    }else{
      $('modeBasics').innerHTML=supplies+gear+row('mapIcon','寻找剩余守卫',chart+'和剩余守卫。'+(base?
        (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。':'靠近矮箱按 '+k('Space')+' 攀爬。'));
@@ -24744,13 +24753,13 @@ function scatterShot(gun,x,y,z,axis){
  for(const [b,row] of groups){
    const untouched=b.hp===b.maxHp;
    if(row.shield){
-     hitGuard(b,row.shield,false,row.pane?'pane':true,1,true);
+     hitGuard(b,row.shield,false,row.pane?'pane':true,gun,true);
      shield??={pane:false,broke:false};
      shield.pane||=row.pane;shield.broke||=!b.field;
    }
    if(row.body){
      const k=row.head?headFactor(b.pattern?.head):1;
-     hitGuard(b,row.body,row.head,false,1,true);
+     hitGuard(b,row.body,row.head,false,gun,true);
      critical||=row.head;heavy||=row.head&&b.role==='heavy';factor=Math.max(factor,k);
    }
    if(b.hp<=0){
@@ -24769,9 +24778,10 @@ function bladeHit(gun){
  if(a.pvp){sendPose(dir,a.slot);return}
  const {victim}=bladeContact(L,gun,a.bots,b=>b.hp>0,source,dir);
  if(victim)hitGuard(victim,gun.hit,false,victim.role==='shield'&&
-   (source.x-victim.x)*sin(victim.angle)+(source.z-victim.z)*cos(victim.angle)>.1);
+   (source.x-victim.x)*sin(victim.angle)+(source.z-victim.z)*cos(victim.angle)>.1,gun);
 }
-function hitGuard(b,damage,critical,absorbed=false,headBonus=1,grouped=false,kind=null){
+function hitGuard(b,damage,critical,absorbed=false,gun=null,grouped=false,kind=null){
+ if(b.hp<=0)return;
  const blocked=b.role==='shield'&&b.field>0&&b.screen>.5&&absorbed;
  if(blocked){
    // The pane belongs to the shield. A stopped hit cannot also
@@ -24781,13 +24791,13 @@ function hitGuard(b,damage,critical,absorbed=false,headBonus=1,grouped=false,kin
    damage=0;b.glint=1;critical=false;
    if(!b.field){b.reset=5.45;endAction(b,1.29)}
  }
- const factor=critical?headFactor(b.pattern?.head,headBonus):1;
+ const factor=critical?headFactor(b.pattern?.head,gun?.headBonus):1;
  b.hp=Math.max(0,Math.round((b.hp-damage*(grouped?1:factor))*1e6)/1e6);b.hit=1;b.next=0;b.seen=b.patrol?.memory??4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
  b.headHit=critical;
  if(!grouped)confirmedHit(critical,b.hp<=0,b.role==='heavy',factor,!!kind,blocked?{pane:absorbed==='pane',broke:!b.field}:null);
  if(b.hp>0)return;
  if(b.role){endAction(b,0);b.showRole=false;b.field=b.pulse=b.glint=b.screen=0}
- a.kills++;b.dead=.001;b.flash=0;
+ creditKill(a,gun,a.maxHp);b.dead=.001;b.flash=0;
  a.feed=2.3;a.feedText=(critical?'精准命中   ·   ':'已清除   ·   ')+(b.pattern?.name||['巡逻守卫','警戒守卫','精英守卫'][b.type]);
  if(kind){finishGuard(b,kind);finishMedal(kind,critical)}
  else if(!grouped)a.skinMark=null;
@@ -24919,7 +24929,7 @@ function updateFx(dt){
        if(f.own){
          // The M14 body change does not retune headshots or shield hits.
          const power=(absorbed?f.gun.shieldHit:head?f.gun.headHit:null)??f.damage;
-         hitGuard(victim,power,head,absorbed,f.gun.headBonus,false,f.kind);
+         hitGuard(victim,power,head,absorbed,f.gun,false,f.kind);
        }else hitPlayer(f.damage,f.x,f.z,head);
        done=true;
      }else if(end>=f.dist||f.ttl<=0){
