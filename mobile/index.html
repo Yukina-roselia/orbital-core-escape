@@ -1217,7 +1217,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.25.8</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.25.9</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -7189,7 +7189,7 @@ function createSupplyCases(T,scene,L,mobile=false){
       }
     }
     update(0,{});
-    return {root,update,dispose(){
+    return {root,update,muzzle:flare,dispose(){
       field?.dispose(); stream?.material.dispose();
       suit.skeleton.dispose(); material.dispose(); shade.material.dispose(); flare.material.dispose();shieldIcon?.material.dispose();
     }};
@@ -10560,8 +10560,13 @@ function createViewmodel(mobile=false){
    const lever=arc?induction.bolt:pulse;
    if(actionHand.parent!==lever)lever.add(actionHand);
    const kick=Math.exp(-14*tick)*(.36*cos(25*tick)+1.72*sin(25*tick));
-   const time=s.time??s.t??0,p=s.phase||0,m=s.move||0,a=s.ads||0,h=1-a,spr=(s.sprint||0)*h,putOut=extinguish(s.douse||0),sw=Math.max(s.swap||0,1.85*putOut),rl=s.reload??-1,low=(s.crouch||0)*h;
+   const time=s.time??s.t??0,p=s.phase||0,m=s.move||0,a=s.ads||0,h=1-a,putOut=extinguish(s.douse||0),sw=Math.max(s.swap||0,1.85*putOut),rl=s.reload??-1,low=(s.crouch||0)*h;
    let tilt=ease(rl/.26)-ease((rl-.74)/.26),grab=ease(rl/.23)-ease((rl-.75)/.25),drop=ease((rl-.22)/.22)-ease((rl-.49)/.22);
+   // Keep the running gait underneath manual actions. Relax the low carry
+   // as the hand reaches the bolt, magazine or loading port.
+   const cycling=ease(tick/.155)*ease((s.cycle||0)/.18);
+   const busy=Math.max(cycling,pump?ease(s.pumpLoad||0):tilt);
+   const spr=(s.sprint||0)*h*(1-.87*busy);
    const swayX=(s.swayX||0)*h,swayY=(s.swayY||0)*h,bob=(sin(p)*m*7+sin(time*1.68)*1.5)*h,lift=(cos(p*2)*m*5+cos(time*1.84)*1.5)*h;
    // Move the sight picture back without changing the world camera, aim
    // sensitivity or damage ray. The reticle and housing use this same projection.
@@ -10602,6 +10607,8 @@ function createViewmodel(mobile=false){
        const aligned=ease((sight-.015)/.52),approach=ease((sight-.18)/.66);
        const turn=ease((raise-.025)/.944)*ease(side/.43)*(1-aligned),free=1-aligned-turn;
        const stow=sw*free,roll=tilt*free;
+       // Bring the bolt handle inside the running view, clear of the ammo readout.
+       const boltWork=cycling*(s.sprint||0)*free*(1-tilt);
        const barrelRise=(arc?.76*kick+.58*impulse:kick)*(1-aligned),run=spr*free;
        const travel=Math.sin(pi*turn);
        // Roll into the left of the image. Centre the front rail under the
@@ -10610,11 +10617,11 @@ function createViewmodel(mobile=false){
        // Move the gun at the cheek instead of steering its laser separately.
        const pitch=(.071-.063*spr+.014*swayY)*free+.084*barrelRise*(1-turn)-.21*stow+.66*roll;
        const yaw=(.095*narrow+.32*spr+.017*swayX)*free-.135*roll;
-       const bank=(-.032-.041*low-.12*spr+.0019*bob)*free+.751*turn+.044*travel-.024*barrelRise-.59*roll;
+       const bank=(-.032-.041*low-.12*spr+.0019*bob)*free+.751*turn+.044*travel-.024*barrelRise-.59*roll+.135*boltWork;
        rig.rotation.set(pitch,yaw,bank,'YXZ');
-       const ex=((arc?177:194)*narrow+bob-7*swayX-29*spr)*free-104*turn*narrow+20*roll;
-       const ey=((arc?-53:-67)+lift-7*swayY-43*spr+5*low)*free-73*turn-33*travel-370*stow+37*roll+7*barrelRise;
-       const depth=(arc?380-307*approach-163*turn-5*impulse:365-300*approach-162*turn)-24*barrelRise-11*run-65*roll;
+       const ex=((arc?177:194)*narrow+bob-7*swayX-29*spr)*free-104*turn*narrow+20*roll-67*boltWork*narrow;
+       const ey=((arc?-53:-67)+lift-7*swayY-43*spr+5*low)*free-73*turn-33*travel-370*stow+37*roll+7*barrelRise+18*boltWork;
+       const depth=(arc?380-307*approach-163*turn-5*impulse:365-300*approach-162*turn)-24*barrelRise-11*run-65*roll+59*boltWork;
        aimAnchor.set(0,0,175).applyQuaternion(rig.quaternion);
        rig.position.set(ex,ey,-depth).sub(aimAnchor);
        const see=ease((sight-.32)/.33);
@@ -10694,7 +10701,7 @@ function createViewmodel(mobile=false){
    spent.visible=hold.visible=false;wheelPhase=0;
    for(const m of shards)m.visible=false;
  }
- return {scene,camera,resize,update,fire,eject,reset,grips,climb,brace,mantle}
+ return {scene,camera,resize,update,fire,eject,reset,grips,climb,brace,mantle,muzzle:flash}
 }
 
 
@@ -12344,7 +12351,7 @@ function createControls($,panel){
   function command(f,a){
     switch(f.key){
       case 'fire':case 'leftFire':
-        cruise=false;
+        if(!a.weapons[a.slot].pump&&!a.weapons[a.slot].optic)cruise=false;
         if(++fireCount===1)api.press('Mouse0');
         f.turn=f.key==='fire'&&pref.dragFire;
         break;
@@ -13463,7 +13470,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        const u=x+i*6;
        path([[u,-6],[u+3.7,-6],[u+8,0],[u+3.7,6],[u,6],[u+4.3,0]],amber);
      }
-     text('游击 +40%',x+21,0,14,amber);
+     text('游击 +'+rushPercent,x+21,0,14,amber);
      if(back)text('补弹 +'+back,x+99,0,14,'#a9ffe6');
      text((Math.ceil(left*10)/10).toFixed(1)+'s',w/2-10,0,17,white,'right',true);
      rect(-w/2,13,w*left/guerrilla.duration,2,amber);
@@ -21382,7 +21389,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
        if(b.spinPitch!==undefined)row.push(b.spinPitch);
        return row;
      }),
-     d.fx?.map(e=>[e.seq,e.slot,e.source,e.target,(e.head?1:0)|(e.kill?2:0)|(e.fresh?4:0)|(e.themed?8:0)|((e.refills||0)<<4),e.origin.map(v=>+v.toFixed(3)),
+     d.fx?.map(e=>[e.seq,e.slot,e.source,e.target,(e.head?1:0)|(e.kill?2:0)|(e.fresh?4:0)|(e.themed?8:0)|((e.refills||0)<<4)|(e.tight?128:0)|((e.intercepted||0)<<8),e.origin.map(v=>+v.toFixed(3)),
        e.dir.map(v=>+v.toFixed(4)),+e.dist.toFixed(3),...(e.also?[e.also]:[])]),d.mapId==="duel"?2:d.mapId==="yard"?1:0,
      // The low byte marks slides, the high byte marks canted rifles.
      // Eight players max. Older tabs read only the original low bits.
@@ -21404,7 +21411,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
       ({id,name,team,hp,kills,deaths,life,pos,slot:extras&(1<<i)?4:slot,lean,pull,spawnIn:spawn/1000,shield:guard/1000,used,scanLeft,at,ack,spinPitch,
         sliding:!!(poses&(1<<i)),canted:!!(poses&(256<<i)),inspecting:!!(extras&(256<<i)),themed:!!(extras&(65536<<i))}));
    const fx=Array.isArray(d[9])&&d[9].length<=6?d[9].map(([seq,slot,source,target,flags,origin,dir,dist,also])=>
-     ({kind:'effect',round,seq,slot,source,target,head:!!(flags&1),kill:!!(flags&2),fresh:!!(flags&4),themed:!!(flags&8),refills:(flags>>4)&7,origin,dir,dist,also})):undefined;
+     ({kind:'effect',round,seq,slot,source,target,head:!!(flags&1),kill:!!(flags&2),fresh:!!(flags&4),themed:!!(flags&8),refills:(flags>>4)&7,tight:!!(flags&128),intercepted:flags>>>8,origin,dir,dist,also})):undefined;
    return {kind:'state',phase:'play',mapId:d[10]===2?'duel':d[10]===1?'yard':'core',seq,round,goal,duration,maxHp,scores,remaining,winner:null,reason:'',players,fx};
  }
  function active(peer){return !closed&&peers.get(peer.key)===peer}
@@ -21839,7 +21846,8 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
 'use strict';
 // Shared by local travel and the host's horizontal movement check.
 const evadeSpeedFactor=5;
-const guerrilla={duration:3,speed:1.4,chance:.2};
+const guerrilla={duration:3,speed:1.7,chance:.2};
+const rushPercent=Math.round((guerrilla.speed-1)*100)+'%';
 // One independent roll per elimination, never one roll per pellet.
 function guerrillaShells(count,roll=Math.random){
  let n=0;
@@ -21849,17 +21857,17 @@ function guerrillaShells(count,roll=Math.random){
 // Fresh game slots for each round. Solo and the room host read
 // the same virtual attributes. No client-supplied score, reach or damage.
 function headFactor(base=2.55,bonus=1){
- return Math.round(base*bonus*1000)/1000;
+ return Math.round(base*bonus*10000)/10000;
 }
 function createGameLoadout(){
  return [
-   {name:'M14',cap:30,reserve:90,duration:1.72,delay:.212,autoDelay:.112,hit:56,roomHit:34,roomHead:80,reach:82,interval:.081,sound:'fire'},
+   {name:'M14',cap:30,reserve:90,duration:1.72,delay:.212,autoDelay:.112,hit:33,headHit:56,shieldHit:56,roomHit:34,roomHead:80,reach:82,interval:.081,sound:'fire'},
    {name:'P9',cap:18,reserve:54,duration:1.27,delay:.17,autoDelay:.128,hit:33,roomHit:33,reach:82,interval:.093,sound:'side'},
    {name:'折光',cap:0,reserve:0,delay:.54,hit:60,roomHit:60,reach:2.05,interval:.46,sound:'swish',melee:true},
    // Round the loaded half-round up, keeping 1.5 × 20 = 30 total.
    {name:'AWM',cap:8,reserve:22,duration:2.42,delay:1.28,hit:112,roomHit:110,roomHead:250,reach:148,interval:1.12,sound:'deep',optic:true,headBonus:1.5},
-   {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:18,roomHit:15,roomHead:21,reach:30,interval:.80,
-    sound:'scatter',pump:true,pellets:12,cone:.0876,tightCone:.0564}
+   {name:'KRM-262',finish:'巨擎涡轮',cap:9,reserve:32,duration:.53,delay:.84,hit:21.6,roomHit:18,roomHead:25.2,reach:30,interval:.80,
+    sound:'scatter',pump:true,pellets:14,cone:.0876,tightCone:.0564}
  ].map(s=>({...s,mag:s.cap,stock:s.reserve,auto:!!s.autoDelay,readyAt:0}));
 }
 // The host derives the entire fan from a single shot axis. The orthogonal
@@ -21881,7 +21889,10 @@ function scatterRays(gun,axis,tight){
 function pelletDamage(base,distance){
  // A close hit can drop a full-health opponent. A few distant pellets cannot.
  const fade=Math.max(0,Math.min(1,(distance-6)/20));
- return Math.max(1,Math.round(base*(1-.85*fade)));
+ // Keep the original distance bands. Each step now delivers 1.2 HP, so
+ // even the weakest long-range pellet gains exactly the same 20 percent.
+ const unit=1.2,steps=Math.round(base/unit);
+ return Math.max(1,Math.round(steps*(1-.85*fade)))*unit;
 }
 // A short, single-contact game gesture. Check sight to the same avatar
 // volume in both modes and never leave a projectile behind.
@@ -22025,8 +22036,11 @@ function createMatch(L,name,invitation,events){
  function deliver(e){
    if(!e||e.round!==round||phase!=='play'||!Number.isInteger(e.slot)||e.slot<0||e.slot>=kit.length||
       !Number.isSafeInteger(e.seq)||e.seq<1||e.seq<=lastEffect-64||delivered.has(e.seq)||
-      ![e.origin,e.dir].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))||!Number.isFinite(e.dist))return;
+      ![e.origin,e.dir].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))||!Number.isFinite(e.dist)||
+      Math.abs(Math.hypot(...e.dir)-1)>.011||e.dist>kit[e.slot].reach+.01)return;
    if(e.themed!==undefined&&typeof e.themed!=='boolean')return;
+   if(e.intercepted!==undefined&&(!Number.isInteger(e.intercepted)||e.intercepted<0||e.intercepted>=(1<<(kit[e.slot].pellets||1))))return;
+   if(e.tight!==undefined&&typeof e.tight!=='boolean')return;
    if(e.refills!==undefined&&(!Number.isInteger(e.refills)||e.refills<0||e.refills>4))return;
    if(e.also!==undefined&&(!Array.isArray(e.also)||e.also.length>3||
       e.also.some(row=>!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||
@@ -22261,7 +22275,7 @@ function createMatch(L,name,invitation,events){
    // Classify all contacts against the same immutable pose and shield state.
    // Group all the pellets from one shell into a single hit receipt.
    const hits=new Map();
-   let range=item.reach;
+   let range=item.reach,intercepted=0;
    if(item.melee){
      const {victim,dist}=bladeContact(L,item,roster.values(),q=>q.hp>0&&q.team!==b.team&&q.shield<=now,{x,eye,z},m.dir);
      range=dist;
@@ -22280,8 +22294,8 @@ function createMatch(L,name,invitation,events){
        L.playerParts(u,h,w,height,.37,peek,(cx,cz,base,size,radius)=>parts.push({q,cx,cz,base,size,radius,level}));
      }
      const axes=item.pump?scatterRays(item,m.dir,m.tight===true):[m.dir];
-     for(const ray of axes){
-       const [dx,dy,dz]=ray,den=dx*dx+dz*dz||1e-9;
+     for(let i=0;i<axes.length;i++){
+       const [dx,dy,dz]=axes[i],den=dx*dx+dz*dz||1e-9;
        let dist=L.trace(x,eye,z,dx,dy,dz,item.reach),victim,head=false;
        for(const {q,cx,cz,base,size,radius,level} of parts){
          const top=base+size,sx=cx-x,sz=cz-z,t=(sx*dx+sz*dz)/den;
@@ -22296,6 +22310,7 @@ function createMatch(L,name,invitation,events){
        }
        range=Math.min(range,dist);
        if(!victim)continue;
+       intercepted|=1<<i;
        const total=hits.get(victim)||{damage:0,head:false};
        const base=head?(item.roomHead??item.roomHit):item.roomHit;
        total.damage+=item.pump?pelletDamage(base,dist):base;
@@ -22305,10 +22320,14 @@ function createMatch(L,name,invitation,events){
    }
    const event={kind:'effect',seq:++effectSeq,round,slot,source:b.id,head:false,kill:false,
      origin:[x,eye,z],dir:m.dir,dist:range};
+   // Replicate the fan and the rays stopped by players using the same receipt.
+   // A moving target must not leave holes in the wall behind it on other screens.
+   if(item.pump&&m.tight===true)event.tight=true;
+   if(intercepted)event.intercepted=intercepted;
    if(b.themed)event.themed=true;
    for(const [victim,{damage,head}] of hits){
      const fresh=victim.hp===maxHp;
-     victim.hp=Math.max(0,victim.hp-damage);
+     victim.hp=Math.max(0,victim.hp-Math.round(damage));
      const kill=!victim.hp;
      if(kill){
        // A client can receive a newer health snapshot before the hit receipt.
@@ -22464,7 +22483,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
    $('modeRight').textContent=team?'对战技巧':base?'特殊兵种':'地图提示';
    const tactical=touch?'点倍率键选 1.25×，开镜后用镭射据枪。':k('KeyC')+' 切换 1.25× 镭射据枪，再按返回原倍率。';
    const pump=touch?'点 KRM 换霰弹枪，再点当前武器可检视。':k('Digit5')+' KRM-262 霰弹枪，'+k('KeyY')+' 检视武器。';
-   const perk='<br>霰弹枪可装 '+slots[4].cap+' 发，换弹时可开火打断。游击技能让你在击杀后加速 40%，持续 3 秒，每次击杀有 20% 概率回填 1 发。';
+   const perk='<br>拉栓、换弹时可疾跑。霰弹枪可装 '+slots[4].cap+' 发，每发 '+slots[4].pellets+' 颗弹丸。换弹时可开火打断。游击技能在击杀后加速 '+rushPercent+'，持续 '+guerrilla.duration+' 秒，有 '+Math.round(guerrilla.chance*100)+'% 概率回填 1 发。';
    const gear=touch?row('target','切换装备','AWM 支持 3.5× 和 7.25×。'+tactical+'<br>'+pump+perk):row('keys','切换装备',
      k('Digit1')+' M14，'+k('Digit2')+' P9，'+k('Digit3')+' 切刀，'+k('Digit4')+' AWM。<br>'+tactical+'<br>'+pump+perk);
    const climb=row('climbIcon','攀爬与探头',touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。');
@@ -22487,7 +22506,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
        $('modeRules').innerHTML=
          row('shieldIcon',shield.name,'正面护盾会挡住伤害。命中观察窗对护盾造成 '+shield.visor+' 倍伤害。','护盾 '+shield.capacity)+
          row('helmetIcon',heavy.name,'预热后持续连射。命中头部造成 '+heavy.head+' 倍伤害，AWM 爆头可造成 '+headFactor(heavy.head,bonus)+' 倍伤害。',heavy.hp+' HP')+
-         row('flameIcon',flame.name,'近距离会持续喷火。着火后每秒损失 3 点生命，按一次 '+k('KeyF')+'，2 秒后扑灭。',flame.hp+' HP');
+         row('flameIcon',flame.name,'爆头伤害 '+flame.head+' 倍。近身会持续喷火。着火后每秒失去 3 点生命，按 '+k('KeyF')+'，2 秒后扑灭。',flame.hp+' HP');
      }else{
        $('modeRules').innerHTML=(map.yard?
          row('pin','穿过集装箱','南北闸之间有四条穿箱通道。地图上的青色箭头标出了通道位置。')+
@@ -22700,6 +22719,267 @@ function createActionPopups(container){
 </script>
 <script>
 'use strict';
+// A collision box often sits a few cm ahead of the visible panel or behind
+// its trim. Only after a map hit, find the painted surface on that same ray.
+// Index the static batches once (12 triangles per leaf, 12 leaves per group).
+// No raycasts over actors, moving props, distant scenery or the whole map.
+function createImpactSurfaces(T,levels,omit){
+ const leaf=36,branch=12,meshes=[];
+ const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3();
+ const local=new T.Vector3(),ray=new T.Ray(),winner=new T.Vector3();
+ function include(o){
+   if(omit.has(o))return;
+   if(o.isMesh&&!o.isInstancedMesh&&o.material.depthWrite!==false&&o.material.side!==T.BackSide){
+     const g=o.geometry,pos=g.attributes.position,index=g.index?.array;
+     if(pos?.itemSize===3&&!pos.isInterleavedBufferAttribute){
+       const xyz=pos.array,n=index?index.length:pos.count;
+       const leaves=Math.ceil(n/leaf),groups=Math.ceil(leaves/branch);
+       const boxes=new Float32Array(6*(groups+leaves));
+       for(let k=0;k<boxes.length;k+=6){
+         boxes[k]=boxes[k+1]=boxes[k+2]=Infinity;
+         boxes[k+3]=boxes[k+4]=boxes[k+5]=-Infinity;
+       }
+       for(let i=0;i<leaves;i++){
+         const end=Math.min(n,(i+1)*leaf),off=6*(groups+i),parent=6*Math.floor(i/branch);
+         for(let j=i*leaf;j<end;j++){
+           const k=3*(index?index[j]:j);
+           for(let u=0;u<3;u++){
+             const v=xyz[k+u];
+             if(v<boxes[off+u])boxes[off+u]=v;
+             if(v>boxes[off+3+u])boxes[off+3+u]=v;
+           }
+         }
+         for(let u=0;u<3;u++){
+           boxes[parent+u]=Math.min(boxes[parent+u],boxes[off+u]);
+           boxes[parent+3+u]=Math.max(boxes[parent+3+u],boxes[off+3+u]);
+         }
+       }
+       const world=o.matrixWorld.clone(),inverse=world.clone().invert();
+       meshes.push({xyz,index,boxes,n,groups,world,inverse,scale:inverse.getMaxScaleOnAxis(),double:o.material.side===T.DoubleSide});
+     }
+   }
+   for(const child of o.children)include(child);
+ }
+ for(const level of levels){level.updateMatrixWorld(true);include(level)}
+ function outside(box,i,x,y,z,r){
+   return box[i]>x+r||box[i+3]<x-r||box[i+1]>y+r||box[i+4]<y-r||box[i+2]>z+r||box[i+5]<z-r;
+ }
+ return function locate(x,y,z,d,dist,point,normal){
+   const front=Math.min(dist-.005,.22);
+   if(front<=0)return false;
+   ray.direction.copy(d);
+   ray.origin.set(x,y,z).addScaledVector(d,dist-front);
+   point.set(x,y,z).addScaledVector(d,dist);
+   let best=(front+.23)**2,found=false;
+   for(const m of meshes){
+     local.copy(point).applyMatrix4(m.inverse);
+     const {xyz,index,boxes,n,groups,world}=m,r=.231*m.scale;
+     const X=local.x,Y=local.y,Z=local.z;
+     for(let j=0;j<groups;j++){
+       if(outside(boxes,6*j,X,Y,Z,r))continue;
+       const stop=Math.min(n,(j+1)*branch*leaf);
+       for(let k=j*branch;k*leaf<stop;k++){
+         if(outside(boxes,6*(groups+k),X,Y,Z,r))continue;
+         const limit=Math.min(stop,(k+1)*leaf);
+         for(let i=k*leaf;i<limit;i+=3){
+           a.fromArray(xyz,3*(index?index[i]:i)).applyMatrix4(world);
+           b.fromArray(xyz,3*(index?index[i+1]:i+1)).applyMatrix4(world);
+           c.fromArray(xyz,3*(index?index[i+2]:i+2)).applyMatrix4(world);
+           if(!ray.intersectTriangle(a,b,c,!m.double,q))continue;
+           const sq=q.distanceToSquared(ray.origin);
+           if(sq>=best)continue;
+           T.Triangle.getNormal(a,b,c,normal);
+           if(normal.dot(d)>0)normal.negate();
+           winner.copy(q);best=sq;found=true;
+         }
+       }
+     }
+   }
+   if(found)point.copy(winner);
+   return found;
+ };
+}
+
+// Tracers and marks have fixed budgets, independent of shots fired. All
+// randomness below is cosmetic and must never affect spread or perk rolls.
+function createBallisticFX(T,mobile){
+ const marks=new T.Scene(),strokes=new T.Scene(),screen=new T.Camera();
+ let selected,seed=24947;
+ const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const tau=Math.PI*2;
+ function impactTexture(){
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=256;
+   const g=canvas.getContext('2d');g.translate(128,128);
+   const smoke=g.createRadialGradient(0,0,27,0,0,123);
+   smoke.addColorStop(0,'rgba(15,12,14,.92)');smoke.addColorStop(.47,'rgba(46,36,34,.36)');smoke.addColorStop(1,'rgba(45,37,32,0)');
+   g.fillStyle=smoke;g.fillRect(-128,-128,256,256);
+   for(let i=0;i<78;i++){
+     g.rotate(tau*rnd());g.fillStyle=i%4?'rgba(12,8,10,.52)':'rgba(242,217,185,.68)';
+     g.fillRect(46+54*rnd(),0,4+12*rnd(),1+4*rnd());
+   }
+   function ring(count,r,variety,ink){
+     g.beginPath();
+     for(let i=0;i<count;i++){
+       const size=r+variety*rnd(),a=tau*i/count;
+       g.lineTo(size*Math.cos(a),size*Math.sin(a));
+     }
+     g.closePath();g.fillStyle=ink;g.fill();
+   }
+   ring(43,52,35,'rgba(17,14,14,.67)');
+   const lip=g.createLinearGradient(-18,-70,18,65);
+   lip.addColorStop(0,'#faffef');lip.addColorStop(.4,'#958679');
+   lip.addColorStop(.61,'#393338');lip.addColorStop(1,'#d4bc96');
+   ring(36,43,29,lip);ring(27,36,16,'#382c29');
+   ring(20,31,12,'#0b080a');ring(17,21,11,'#030307');
+   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
+   return tex;
+ }
+ const capacity=mobile?320:640,stamp=new T.Object3D(),up=new T.Vector3(0,0,1);
+ const point=new T.Vector3(),normal=new T.Vector3();
+ const holes=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+   map:impactTexture(),transparent:true,depthWrite:false,polygonOffset:true,
+   polygonOffsetFactor:-.7,polygonOffsetUnits:-2
+ }),capacity);
+ holes.frustumCulled=false;holes.count=0;holes.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ marks.add(holes);
+ let cursor=0;
+ function impact(x,y,z,d,dist,gun){
+   if(!selected||!selected(x,y,z,d,dist,point,normal))return;
+   const width=(gun?.pump?.10:gun?.optic?.216:gun?.name==='P9'?.126:.16)*(.89+.22*rnd());
+   stamp.position.copy(point).addScaledVector(normal,.0012);
+   stamp.quaternion.setFromUnitVectors(up,normal);
+   stamp.rotateZ(rnd()*tau);stamp.scale.setScalar(width);stamp.updateMatrix();
+   holes.setMatrixAt(cursor,stamp.matrix);holes.instanceMatrix.needsUpdate=true;
+   holes.count=Math.min(capacity,holes.count+1);cursor=(cursor+1)%capacity;
+ }
+ // Screen-width ribbons retain the depth of both endpoints, so a foreground
+ // wall hides the obstructed portion. A moving nose and short afterglow make
+ // close shots visible even if they arrived in one simulation substep.
+ const limit=mobile?96:160,geo=new T.BufferGeometry(),indices=[];
+ const xyz=new T.BufferAttribute(new Float32Array(limit*12),3).setUsage(T.DynamicDrawUsage);
+ const ink=new T.BufferAttribute(new Float32Array(limit*16),4).setUsage(T.DynamicDrawUsage);
+ const uv=new T.BufferAttribute(new Float32Array(limit*8),2);
+ const tracks=Array.from({length:limit},(_,i)=>{
+   const j=i*4;
+   indices.push(j,j+1,j+2,j+2,j+1,j+3);
+   uv.setXY(j,0,-1);uv.setXY(j+1,0,1);uv.setXY(j+2,1,-1);uv.setXY(j+3,1,1);
+   return {start:new T.Vector3(),shot:null};
+ });
+ geo.setAttribute('position',xyz);geo.setAttribute('uv',uv);geo.setAttribute('ink',ink);
+ geo.setIndex(indices);geo.setDrawRange(0,0);
+ const streaks=new T.Mesh(geo,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+   vertexShader:`attribute vec4 ink;
+     varying vec4 tint;
+     varying vec2 at;
+     void main(){tint=ink;at=uv;gl_Position=vec4(position,1.0);}`,
+   fragmentShader:`varying vec4 tint;
+     varying vec2 at;
+     void main(){
+       float side=at.y*at.y,body=exp(-side*5.0),core=exp(-side*60.0);
+       float head=exp(-(1.0-at.x)*(1.0-at.x)*165.0);
+       float fade=smoothstep(0.0,.25,at.x)*(.56+.44*at.x);
+       float alpha=fade*min(1.0,.94*core+body*(.32+head*.64));
+       vec3 hot=mix(tint.rgb,vec3(1.0,.996,.943),min(1.0,core*.91+head*.45));
+       gl_FragColor=vec4(hot,tint.a*alpha);
+     }`
+ }));
+ streaks.frustumCulled=false;strokes.add(streaks);
+ const colors={warm:[1,.51,.087],frost:[.11,.83,1],arc:[.075,.52,1],turbo:[.78,.32,1],hostile:[1,.26,.036]};
+ const start=new T.Vector3(),from=new T.Vector3(),to=new T.Vector3();
+ let next=0,active=0;
+ function muzzle(vm,camera){
+   // Map the actual flash socket through the viewmodel and world lenses.
+   vm.camera.updateMatrixWorld();
+   vm.muzzle.getWorldPosition(start).project(vm.camera);
+   const proj=camera.projectionMatrix.elements;
+   start.set(start.x/proj[0],start.y/proj[5],-1).applyQuaternion(camera.quaternion);
+   return start.multiplyScalar(.58);
+ }
+ function track(shot,gun,source){
+   const t=tracks[next];next=(next+1)%limit;
+   if(!t.shot)active++;
+   t.shot=shot;t.fade=0;t.pellet=!!gun?.pump;
+   t.color=colors[shot.kind]||(t.pellet?colors.turbo:!gun?colors.hostile:colors.warm);
+   t.width=t.pellet?.007:gun?.optic?.011:.0093;
+   t.power=t.pellet?.78:1;
+   t.start.set(shot.x,shot.y,shot.z);
+   t.source=source;t.local=!!source?.camera;
+   t.start.addScaledVector(shot.dir,Math.min(.49,shot.dist*.25));
+ }
+ function ribbon(t,camera,j){
+   const f=t.shot,d=f.dir;
+   const travel=f.traveled;
+   if(travel<.025)return false;
+   // Sample the actual flash socket once, after the current firing pose is
+   // applied. At sprint speed the eye can pass the muzzle in 45 ms. Keep
+   // the near end of the local afterglow ahead of the eye throughout.
+   if(t.source){
+     if(t.local)t.start.copy(muzzle(t.source,camera)).multiplyScalar(Math.min(1,f.dist*.82));
+     else{
+       t.source.getWorldPosition(start);
+       if(start.distanceToSquared(t.start)<2.25)t.start.lerp(start,Math.min(1,f.dist*.78));
+     }
+     t.source=null;
+   }
+   from.copy(t.start);
+   if(t.local)from.add(camera.position);
+   from.applyMatrix4(camera.matrixWorldInverse);
+   to.set(f.x+d.x*travel,f.y+d.y*travel,f.z+d.z*travel).applyMatrix4(camera.matrixWorldInverse);
+   const near=-camera.near-.001;
+   if(from.z>near&&to.z>near)return false;
+   if(from.z>near)from.lerp(to,(near-from.z)/(to.z-from.z));
+   if(to.z>near)to.lerp(from,(near-to.z)/(from.z-to.z));
+   from.applyMatrix4(camera.projectionMatrix);to.applyMatrix4(camera.projectionMatrix);
+   if(Math.min(from.x,to.x)>1.02||Math.max(from.x,to.x)<-1.02||
+      Math.min(from.y,to.y)>1.02||Math.max(from.y,to.y)<-1.02)return false;
+   const fade=t.fade/(t.pellet?.139:.156),extent=Math.max(0,1-19/travel);
+   const tail=extent+(1-extent)*fade*fade;
+   from.lerp(to,tail);
+   const aspect=camera.aspect,vx=(to.x-from.x)*aspect,vy=to.y-from.y;
+   const length=Math.hypot(vx,vy);
+   if(length<.0005)return false;
+   const w=t.width*(1-.44*fade)/length;
+   const dx=-vy*w/aspect,dy=vx*w;
+   xyz.setXYZ(j,from.x-.52*dx,from.y-.52*dy,from.z);
+   xyz.setXYZ(j+1,from.x+.52*dx,from.y+.52*dy,from.z);
+   xyz.setXYZ(j+2,to.x-dx,to.y-dy,to.z);xyz.setXYZ(j+3,to.x+dx,to.y+dy,to.z);
+   const [r,g,b]=t.color,alpha=t.power*(1-fade*fade);
+   for(let k=0;k<4;k++)ink.setXYZW(j+k,r,g,b,alpha);
+   return true;
+ }
+ function render(renderer,camera,dt){
+   if(holes.count)renderer.render(marks,camera);
+   if(!active){geo.setDrawRange(0,0);return}
+   let count=0;
+   for(const t of tracks){
+     if(!t.shot)continue;
+     if(ribbon(t,camera,4*count))count++;
+     if(t.shot.done){
+       t.fade+=dt;
+       if(t.fade>=(t.pellet?.139:.156)){t.shot=null;active--}
+     }
+   }
+   geo.setDrawRange(0,count*6);
+   if(count){xyz.needsUpdate=ink.needsUpdate=true;renderer.render(strokes,screen)}
+ }
+ function reset(surfaces){
+   selected=surfaces;cursor=holes.count=next=active=0;
+   for(const t of tracks)t.shot=null;
+   geo.setDrawRange(0,0);
+ }
+ function warm(renderer,camera){
+   holes.count=1;geo.setDrawRange(0,6);
+   renderer.render(marks,camera);renderer.render(strokes,screen);
+   holes.count=0;geo.setDrawRange(0,0);
+ }
+ return {track,muzzle,impact,reset,warm,render};
+}
+
+</script>
+<script>
+'use strict';
 (()=>{
 const $=id=>document.getElementById(id),view=$('view'),panel=$('panel'),audio=createSound();
 const controls=createControls($,panel),key=controls.label;
@@ -22829,9 +23109,8 @@ function bindings(){
 document.addEventListener('click',ev=>{
  if(ev.target.closest('button')&&!['start','resume','retry'].includes(ev.target.closest('button').id)){audio.unlock();audio.play('click',.56)}
 });
-let mode='home',ready=false,broken=false,last=0,renderer,camera,scene,vm,turbines,finishFX,finishColors,station,actors=[],framePending=false,west,east,expansion;
+let mode='home',ready=false,broken=false,last=0,renderer,camera,scene,vm,turbines,finishFX,finishColors,ballistics,station,actors=[],framePending=false,west,east,expansion;
 let a,p,lockSeen=false,mouseAim=false,fireHeld=false,queued=0,autoLoad=0,flashPool=[],fx=[],keys=new Set(),pauseAt=0;
-const UP=new T.Vector3(0,1,0);
 // From the glass corridor the actual office and its outdoor facade share
 // space. Only draw office geometry on rays passing south of the last pane.
 const paneEdge=new T.Plane(new T.Vector3(-1,0,0),-14.76);
@@ -22945,6 +23224,7 @@ async function buildArena(w){
    if(result.done){w.station=result.value;break}
    await bootProgress(result.value);
  }
+ w.surfaces=createImpactSurfaces(T,[w.scene],new Set(w.station.supplies.map(s=>s.mesh)));
  Object.assign(w,await createNavigation(w.L));
  w.actors=w.L.spawns.map(([,,type],i)=>addActor(createGuard(type,undefined,w.L.roles[i]),w.scene));
  await bootProgress(78);
@@ -22984,6 +23264,8 @@ async function buildCore(w){
      wing.updateMatrixWorld(true);
    }
    await bootProgress(65);
+   w.surfaces=createImpactSurfaces(T,[scene,west.scene,east.scene,expansion.scene],
+     new Set([vm.grips,vm.brace,...station.supplies.map(s=>s.mesh)]));
    Object.assign(w,await createNavigation(L,t=>bootProgress(65+Math.floor(t*6))));
    w.actors=L.spawns.map((s,i)=>addActor(createGuard(s[2],undefined,posts[i]),scene));
    w.station=station;
@@ -22997,6 +23279,7 @@ async function initGraphics(){
    audio.prepare();vm=createViewmodel(!!touch);
    turbines=createTurbineFX(T,!!touch,audio);
    finishFX=createFinishFX(T,!!touch,audio);
+   ballistics=createBallisticFX(T,!!touch);
    finishColors={arc:new T.MeshBasicMaterial({color:0x69b6ff}),frost:new T.MeshBasicMaterial({color:0x8cfff6})};
    renderer.localClippingEnabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
    const particle=new T.BoxGeometry(1,1,1),glow=new T.MeshBasicMaterial({color:0xffc377}),ice=new T.MeshBasicMaterial({color:0xfff8d2});
@@ -23088,7 +23371,7 @@ async function warmLink(loading=false){
        if((o.isMesh||o.isSprite)&&o.frustumCulled){restore.push(o);o.frustumCulled=false}
      });
      renderer.render(vm.scene,vm.camera);
-     turbines.warm(renderer,cam);finishFX.warm(renderer,cam);
+     turbines.warm(renderer,cam);finishFX.warm(renderer,cam);ballistics.warm(renderer,cam);
    }
    for(const level of levelsForMap()){
      level.traverse(o=>{
@@ -23109,7 +23392,7 @@ const posts={2:'shield',3:'heavy',7:'flame',10:'shield',11:'heavy',13:'flame',15
 const patterns={
   shield:{name:'盾兵',bodyScale:2,capacity:1000,visor:4,color:'#73ebff',range:2.78,wind:.54,live:.28,rest:2.28,ready:'护盾',cue:'冲击',act:'冲击',recover:'回充'},
   heavy:{name:'机枪兵',hp:1600,size:1.5,head:6,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
-  flame:{name:'喷火兵',hp:1200,color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'}
+  flame:{name:'喷火兵',hp:1200,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'}
 };
 function roleState(i,type){
   const role=(L.roles||posts)[i],pattern=patterns[role],hp=pattern?.hp??[88,100,129][type]*(pattern?.bodyScale||1);
@@ -23120,7 +23403,7 @@ function roleState(i,type){
     barrel:0,jet:0,jetPitch:0,jetTime:0,showRole:false};
 }
 function initRound(){
- audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();autoLoad=0;
+ audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(worlds[L.id].surfaces);autoLoad=0;
  p={...L.spawn,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const bots=L.spawns.map(([x,z,type,y,sector],i)=>({
    sector,...roleState(i,type),think:(i%9)/90,
@@ -23499,11 +23782,32 @@ function turbineAward(count,head,fresh,refills){
  a.feed=0;
  audio.play('medal',head?.62:.88);
 }
+// Damage and interception come from the host. Predict only the shooter's
+// brief streak locally; a single receipt supplies all clients' surface marks.
+function roomBallistics(e,gun,kind){
+ const [x,y,z]=e.origin,own=e.source===a.pvp.id;
+ const rays=gun.pump?scatterRays(gun,e.dir,e.tight):[e.dir];
+ const socket=!own&&a.bots.find(q=>q.id===e.source)?.actor.muzzle;
+ let impacts=0;
+ for(let i=0;i<rays.length;i++){
+   const stopped=gun.pump?!!(e.intercepted&(1<<i)):!!e.target;
+   if(stopped&&own)continue;
+   const d=new T.Vector3(...rays[i]).normalize();
+   const dist=stopped?e.dist:L.trace(x,y,z,d.x,d.y,d.z,gun.reach);
+   if(!own)instantTrace(x,y,z,d,dist,gun,kind,socket);
+   if(!stopped&&dist<gun.reach){
+     ballistics.impact(x,y,z,d,dist,gun);
+     if(impacts++<(gun.pump?6:1))dust(x+d.x*(dist-.04),y+d.y*(dist-.04),z+d.z*(dist-.04),gun.pump?2:5,kind);
+   }
+ }
+ if(impacts&&own)audio.play('impact',gun.pump?.25:.32);
+}
 function roomEffect(e){
  if(!a.pvp||mode!=='playing')return;
  const [x,y,z]=e.origin;
  const pump=a.weapons[e.slot].pump;
  const kind=e.themed===true?(e.slot===3?'arc':e.slot===0?'frost':null):null;
+ if(!a.weapons[e.slot].melee)roomBallistics(e,a.weapons[e.slot],kind);
  if(e.source===a.pvp.id){
    if(e.target){
      const wins=Number(e.kill)+(e.also||[]).filter(([,flags])=>flags&2).length;
@@ -23520,7 +23824,6 @@ function roomEffect(e){
    if(item.pump)b.pumping=.69;
    const d=hypot(x-p.x,y-p.eye,z-p.z),reach=close?6:item.optic?56:35;
    if(d<reach||e.target===a.pvp.id||e.also?.some(([id])=>id===a.pvp.id)){
-     if(!close)trail(x,y,z,new T.Vector3(...e.dir),e.dist,false,0,1,kind);
      const volume=clamp(1-d/reach,.04,.85),pan=((x-p.x)*cos(p.angle)+(z-p.z)*sin(p.angle))/(d||1);
      audio.play(finishSound(kind,close?'swish':item.pump?'scatter':item.optic?'deep':'enemy'),volume,pan);
      // Coalesce successive reports per shooter. No extra network messages.
@@ -23820,10 +24123,19 @@ function dust(x,y,z,n,kind=null){
    fx.push({m,vx:rand()*3-1.5,vy:rand()*2.25,vz:rand()*3-1.5,life:.07+rand()*.19});
  }
 }
-function trail(x,y,z,dir,dist,own,damage,headBonus=1,kind=null){
- const m=flashPool.pop();
- if(m){m.material=finishColors[kind]||m.userData.base;m.visible=true;m.quaternion.setFromUnitVectors(UP,dir);m.scale.set(.018,1,.018)}
- fx.push({m,x,y,z,dir,dist,own,damage,headBonus,kind,traveled:0,ttl:1.1});
+function instantTrace(x,y,z,dir,dist,gun,kind,source){
+ ballistics.track({x,y,z,dir,dist,traveled:dist,done:true,kind},gun,source);
+}
+function trail(x,y,z,dir,reach,own,damage,gun,kind=null,socket=null){
+ const dist=L.trace(x,y,z,dir.x,dir.y,dir.z,reach);
+ const f={x,y,z,dir,dist,own,damage,gun,kind,traveled:0,ttl:1.1,wall:dist<reach};
+ const source=own?vm:socket;
+ if(a.pvp){
+   const {end}=firstContact(f,0,dist,true);
+   instantTrace(x,y,z,dir,end,gun,kind,source);
+   return;
+ }
+ ballistics.track(f,gun,source);fx.push(f);
 }
 function shoot(){
  const gun=a.weapons[a.slot];
@@ -23846,12 +24158,10 @@ function shoot(){
  const dir=direction();dir.x+=r*cos(u)*cos(p.angle);dir.z+=r*cos(u)*sin(p.angle);dir.y+=r*sin(u);dir.normalize();
  const {x,eye:y,z}=p.peek||p;
  if(gun.pump)scatterShot(gun,x,y,z,dir);
- else{
-   const dist=L.trace(x,y,z,dir.x,dir.y,dir.z,gun.reach);
-   trail(x,y,z,dir,dist,true,gun.hit,gun.headBonus,selection(a.slot));
- }
+ else trail(x,y,z,dir,gun.reach,true,gun.hit,gun,selection(a.slot));
  impulse();
- a.shock=Math.min(.016,a.shock+.008);a.sprint=0;
+ a.shock=Math.min(.016,a.shock+.008);
+ if(!gun.optic&&!gun.pump)a.sprint=0;
  const finish=selection(a.slot);
  vm.fire(a.slot);audio.play(finishSound(finish,gun.sound));
  if(finish==='frost')a.iceTail=0;
@@ -23865,8 +24175,10 @@ function scatterShot(gun,x,y,z,axis){
  for(let i=0;i<rays.length;i++){
    const d=new T.Vector3(...rays[i]);
    const wall=L.trace(x,y,z,d.x,d.y,d.z,gun.reach);
-   const {end,victim,head,absorbed}=firstContact({x,y,z,dir:d,own:true},0,wall,a.pvp!=null);
-   if(victim&&!a.pvp){
+   const {end,victim,head,absorbed}=firstContact({x,y,z,dir:d,own:true,gun},0,wall,a.pvp!=null);
+   instantTrace(x,y,z,d,end,gun,null,vm);
+   if(a.pvp)continue;
+   if(victim){
      const row=groups.get(victim)||{shield:0,body:0,pane:false,head:false};
      const impact=pelletDamage(gun.hit,end);
      if(absorbed){
@@ -23877,7 +24189,9 @@ function scatterShot(gun,x,y,z,axis){
        row.head||=head;
      }
      groups.set(victim,row);
-   }else if(!victim&&wall<gun.reach&&dusted++<6){
+   }else if(wall<gun.reach){
+     ballistics.impact(x,y,z,d,wall,gun);
+     if(dusted++>=6)continue;
      const gap=Math.max(.01,wall-.04);
      dust(x+d.x*gap,y+d.y*gap,z+d.z*gap,2);
    }
@@ -23919,7 +24233,7 @@ function hitGuard(b,damage,critical,absorbed=false,headBonus=1,grouped=false,kin
    // damage its carrier or carry a head bonus through the shield.
    a.visor=absorbed==='pane';
    // A grouped shell already includes the bonus of each individual pellet.
-   b.field=Math.max(0,b.field-damage*(a.visor&&!grouped?b.pattern.visor:1));
+   b.field=Math.max(0,Math.round((b.field-damage*(a.visor&&!grouped?b.pattern.visor:1))*1e6)/1e6);
    damage=0;b.glint=1;critical=false;
    a.deflect=.205;
    if(!b.field){
@@ -23928,7 +24242,7 @@ function hitGuard(b,damage,critical,absorbed=false,headBonus=1,grouped=false,kin
    }else audio.play('deflect',.74);
  }
  const factor=critical?headFactor(b.pattern?.head,headBonus):1;
- b.hp=Math.max(0,b.hp-damage*(grouped?1:factor));b.hit=1;b.next=0;b.seen=4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
+ b.hp=Math.max(0,Math.round((b.hp-damage*(grouped?1:factor))*1e6)/1e6);b.hit=1;b.next=0;b.seen=4.1;b.lastX=p.x;b.lastZ=p.z;b.lastY=p.y;b.cool=Math.max(.27,b.cool);
  b.headHit=critical;
  if(!grouped)confirmedHit(critical,b.hp<=0,b.role==='heavy',factor,!!kind);
  if(b.hp>0)return;
@@ -24018,6 +24332,7 @@ function firstContact(f,old,end,probe=false){
    // Ranging sees the rendered player, even while leaning. No information
    // from behind the nearest piece of cover enters this display.
    for(const b of a.bots)if(b.hp>0){
+     if(f.gun&&(b.team===a.pvp.team||b.shield>0))continue;
      const x=b.drawX??b.x,z=b.drawZ??b.z;
      const peek=b.lean?L.leanView(x,b.y,z,Math.PI-b.angle,b.low,b.flat,b.lean):null;
      const height=peek?peek.eye-b.y+.21:1.86-.56*b.low-.64*b.flat;
@@ -24071,16 +24386,23 @@ function updateFx(dt){
      end=stop;
      const x=f.x+d.x*end,y=f.y+d.y*end,z=f.z+d.z*end;
      f.traveled=end;f.ttl-=dt;
-     if(m)m.position.set(x,y,z);
      if(victim){
-       if(f.own)hitGuard(victim,f.damage,head,absorbed,f.headBonus,false,f.kind);else hitPlayer(f.damage,f.x,f.z,head);
+       if(f.own){
+         // The M14 body change does not retune headshots or shield hits.
+         const power=(absorbed?f.gun.shieldHit:head?f.gun.headHit:null)??f.damage;
+         hitGuard(victim,power,head,absorbed,f.gun.headBonus,false,f.kind);
+       }else hitPlayer(f.damage,f.x,f.z,head);
        done=true;
      }else if(end>=f.dist||f.ttl<=0){
-       if(end>=f.dist&&f.dist<80){dust(x-d.x*.06,y,z-d.z*.06,5,f.kind);if(f.own)audio.play('impact',.32)}
+       if(end>=f.dist&&f.wall){
+         ballistics.impact(f.x,f.y,f.z,d,end,f.gun);
+         dust(x-d.x*.045,y-d.y*.045,z-d.z*.045,5,f.kind);
+         if(f.own)audio.play('impact',.32);
+       }
        done=true;
      }
    }
-   if(done){if(m){m.visible=false;flashPool.push(m)}fx.splice(i,1)}
+   if(done){f.done=true;if(m){m.visible=false;flashPool.push(m)}fx.splice(i,1)}
    if(mode!=='playing')return;
  }
 }
@@ -24156,7 +24478,7 @@ function specialist(b,dt,sees,d,dy,ang){
        const rise=b.jetPitch+(rand()-.5)*.03,c=cos(rise);
        const dir=new T.Vector3(sin(turn)*c,sin(rise),cos(turn)*c);
        const y=b.y+(1.30-.395*b.low)*b.size;
-       trail(b.x,y,b.z,dir,L.trace(b.x,y,b.z,dir.x,dir.y,dir.z,26),false,6);
+       trail(b.x,y,b.z,dir,26,false,6,null,null,b.actor.muzzle);
        b.flash=1;audio.play('rapid',gain*.78,pan);
      }
    }else if(flame){
@@ -24233,7 +24555,7 @@ function guardAI(b,dt){
      const accurate=rand()<[.29,.37,.48][b.type];
      const scatter=accurate?.13:miss;
      const dir=new T.Vector3(dx+(rand()*2-1)*scatter,dy-.14+(rand()*2-1)*scatter,dz+(rand()*2-1)*scatter).normalize();
-     trail(b.x,b.y+1.37,b.z,dir,L.trace(b.x,b.y+1.37,b.z,dir.x,dir.y,dir.z,48),false,[8,10,12][b.type]);
+     trail(b.x,b.y+1.37,b.z,dir,48,false,[8,10,12][b.type],null,null,b.actor.muzzle);
      b.flash=1;b.cool=[1.43,1.21,1.04][b.type]+rand()*.56;
      audio.play('enemy',clamp(1.1-d/31,.27,.91),(dx*cos(p.angle)+dz*sin(p.angle))/d);
    }
@@ -24299,7 +24621,11 @@ function movePlayer(dt){
  const slide=p.slide;
  p.slidePose=slide?ease(p.slidePose||0,1,21,dt):p.slidePose>.001?ease(p.slidePose,0,16,dt):0;
  const low=!p.climb&&!p.ride&&!p.mantle&&(slide||p.prone||!a.actions.dodging&&(down('ControlLeft')||down('ControlRight')));
- const run=(down('ShiftLeft')||down('ShiftRight'))&&z>0&&!mouseAim&&!low&&p.flat<.1&&!a.cooldown&&a.reload<0;
+ // The bolt/pump can finish slightly before the next shot is ready. Do not
+ // introduce a one-frame walk between either action and a queued reload.
+ const weapon=a.weapons[a.slot],loading=a.reload>=0;
+ const run=(down('ShiftLeft')||down('ShiftRight'))&&z>0&&!low&&p.flat<.1&&
+   (loading||!mouseAim&&(!a.cooldown||weapon.optic||weapon.pump));
  p.low=ease(p.low,low?1:0,slide?25:a.actions.dodging?21:14,dt);p.flat=ease(p.flat,p.prone?1:0,a.actions.dodging?18:10,dt);
  a.sprint=ease(a.sprint,run?1:0,11,dt);
  if(p.climb||p.grip)p.grip=clamp((p.grip||0)+(p.climb?1:-1)*dt*6);
@@ -24594,6 +24920,7 @@ function render(dt){
  if(visible.east)east.render(camera,v,cameraFrustum,visible.lowerHall);
  if(!L.arena)expansion.render(camera,v,section);
  drawActorEffects();
+ ballistics.render(renderer,camera,dt);
  turbines.render(renderer,camera);finishFX.render(renderer,camera);
  if(scanning){renderer.clearDepth();renderer.render(scanScene,camera)}
  renderer.clearDepth();renderer.render(vm.scene,vm.camera);
