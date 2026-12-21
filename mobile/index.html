@@ -1308,7 +1308,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.8</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.9</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -2311,38 +2311,47 @@ function attachMovement(layout){
   // no space for a two-handed pull past the central column.
   const ledgesAt=indexFootprints([...new Set([...tops,...props,...lab.solids,...east.solids,...extra.solids].filter(b=>b.stand))],1.4,2.4);
   const lipsAt=indexFootprints(extra.solids.concat(lab.solids).filter(b=>b.kind==='deck'||b.kind==='step'));
-  const takeoffAt=indexFootprints(tops,6.75,5);
+  // Jump height is proportional to the square of take-off speed. Keep the
+  // same gravity and share the arc with the room's ledge checks.
+  const jump={speed:5.65,gravity:17.5,giantHeight:2.5};
+  const ratio=Math.sqrt(jump.giantHeight);
+  jump.giantSpeed=jump.speed*ratio;
+  jump.stepBias=(ratio-1)/2;
+  const addedRise=(jump.giantSpeed**2-jump.speed**2)/(2*jump.gravity);
+  const takeoffAt=indexFootprints(tops,9.2,5);
   // A sprinting jump from a crate beside descending stairs may be higher
   // than a jump from the local tread. Keep the normal limit everywhere else.
-  function airOK(x,z,y,h){
+  function giantAirOK(x,z,y,h){return airOK(x,z,y,h,true)}
+  function airOK(x,z,y,h,high=false){
     if(y<=h+2.75)return true;
+    const rise=high?addedRise:0,v=high?jump.giantSpeed:jump.speed;
     // At the return above the passage in the black hall the last
     // tiles project beyond the wall. Allow the complete descent arc.
-    if(arena&&y>arenaTop+.93)return false;
-    if(x>48&&x<51&&z>=5&&z<9&&y<=.92&&floorY(x,z,y)===-4.2)return true;
+    if(arena&&y>arenaTop+.93+rise)return false;
+    if(x>48&&x<51&&z>=5&&z<9&&y<=.92+rise&&floorY(x,z,y)===-4.2)return true;
     // Include the horizontal reach of a jump from the raised instrument,
     // its two top treads and the descent along either ladder.
     const rig=east.machine;
-    if(rig&&east.inside(x,z)&&y<=rig.top+.92){
-      const reach=.365+7.48*(5.65+Math.sqrt(Math.max(0,5.65**2-35*(y-rig.top))))/17.5;
+    if(rig&&east.inside(x,z)&&y<=rig.top+.92+rise){
+      const reach=.365+7.48*(v+Math.sqrt(Math.max(0,v*v-2*jump.gravity*(y-rig.top))))/jump.gravity;
       if(rig.caps.some(b=>overlap(b,x,z,reach)))return true;
     }
-    for(const slab of lipsAt(x,z))if(slab.h>h+.94&&slab.h<=y+.002&&y<=slab.h+.92&&overlap(slab,x,z,.358))return true;
-    if(h===extra.rope.bottom&&extra.overShaft(x,z,y)&&y<=extra.rope.top+.92)return true;
+    for(const slab of lipsAt(x,z))if(slab.h>h+.94&&slab.h<=y+.002&&y<=slab.h+.92+rise&&overlap(slab,x,z,.358))return true;
+    if(h===extra.rope.bottom&&extra.overShaft(x,z,y)&&y<=extra.rope.top+.92+rise)return true;
     // On the low side of a guard the next real floor can be one or
     // two flights below us. Bound the fall by a nearby take-off lip and
     // the same horizontal and vertical speeds used for the local player.
-    if(y-h<=8.6)for(const b of dropAt(x,z)){
-      const fall=b.h+.14-y;
+    if(y-h<=8.6+rise)for(const b of dropAt(x,z)){
+      const fall=b.h+.14+rise-y;
       if(fall<-.79||b.h<=h+.31||b.h>h+7.84)continue;
-      const reach=Math.min(6.58,2.85+7.48*Math.sqrt(Math.max(0,fall+.79)*2/17.5));
+      const reach=Math.min(6.58,2.85+7.48*Math.sqrt(Math.max(0,fall+.79)*2/jump.gravity));
       if(overlap(b,x,z,reach))return true;
     }
-    if(y>h+3.85)return false;
+    if(y>h+3.85+rise)return false;
     for(const b of takeoffAt(x,z)){
       const dy=y-b.h;
-      if(dy>.918||dy< -1.19||b.base<h-.01||b.base>h+2.55)continue;
-      const reach=.365+7.48*(5.65+Math.sqrt(Math.max(0,5.65**2-35*dy)))/17.5;
+      if(dy>.918+rise||dy< -1.19||b.base<h-.01||b.base>h+2.55)continue;
+      const reach=.365+7.48*(v+Math.sqrt(Math.max(0,v*v-2*jump.gravity*dy)))/jump.gravity;
       if(overlap(b,x,z,reach))return true;
     }
     return false;
@@ -2509,14 +2518,15 @@ function attachMovement(layout){
     }
     return true;
   }
-  function can(x,z,y,r=.36,hit,low=0){
-    const k=extra.section(x,z,y);if(k)return extra.can(k,x,z,y,r,hit,airOK);
-    if(inLab(x,z))return lab.can(x,z,y,r,hit,airOK,low);
-    if(!arena&&x>=19.34&&!east.can(x,z,y,r,hit,airOK))return false;
+  function can(x,z,y,r=.36,hit,low=0,high=false){
+    const checkAir=high?giantAirOK:airOK;
+    const k=extra.section(x,z,y);if(k)return extra.can(k,x,z,y,r,hit,checkAir);
+    if(inLab(x,z))return lab.can(x,z,y,r,hit,checkAir,low);
+    if(!arena&&x>=19.34&&!east.can(x,z,y,r,hit,checkAir))return false;
     // Keep touching footprints connected at the shared edge of the west passage.
     if((arena||x<19.7)&&!footprint.some(b=>Math.abs(x-b.x)<=b.w/2+1e-6&&Math.abs(z-b.z)<=b.d/2+1e-6))return false;
     const foot=floorY(x,z);
-    if(foot>y+.185||!airOK(x,z,y,foot))return false;
+    if(foot>y+.185||!checkAir(x,z,y,foot))return false;
     for(const b of blocksAt(x,z,r)){
       if(b.base>y+1.81||b.h<=y+.001&&b.kind!=='planter')continue;
       if(x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)continue;
@@ -2573,7 +2583,7 @@ function attachMovement(layout){
       // available even while the player holds the forward key.
       if((p.onGround??p.ground??true)&&extra.overShaft(x,z,p.y))return false;
       let y=p.y;
-      if(!can(x,z,y,radius,hit,p.low)){
+      if(!can(x,z,y,radius,hit,p.low,p.highJump)){
         y=stepUp(p,x,z,hit.block);
         if(y===undefined)return false;
       }
@@ -2718,7 +2728,7 @@ function attachMovement(layout){
     }
     return dist;
   }
-  return Object.assign(layout,{can,travel,walkable,ground,overhead,airOK,onGrade,tops,rails,vaultPlan,mantlePlan,mantleStep,leanView,playerParts,trace});
+  return Object.assign(layout,{jump,can,travel,walkable,ground,overhead,airOK,onGrade,tops,rails,vaultPlan,mantlePlan,mantleStep,leanView,playerParts,trace});
 }
 
 // Positions are shared by the steelwork, hand animation and movement.
@@ -13480,7 +13490,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      }
      rect(135,y+9,1,17,'#aaccde42');
    }else{
-     const label=a.form?(small?'缩小  ·  移速 +20%':'巨化  ·  生命 ×5'):'变身冷却';
+     const label=a.form?(small?'缩小  ·  移速 ×'+formSkill.shrinkSpeed:'巨化  ·  生命 ×5'):'变身冷却';
      const color=a.form?ink:soft,progress=a.form?active/formSkill.duration:1-a.formCd/formSkill.cooldown;
      text(label,43,y+17,14,color);
      text((a.form?active.toFixed(1):left)+' s',228,y+17,18,color,'right',true);
@@ -22547,14 +22557,14 @@ const evadeSpeedFactor=5;
 const guerrilla={duration:3,speed:1.5,chance:.2};
 const killHeal=5;
 // One clock for both skills. Keep damage fractional until it reaches the HUD.
-const formSkill={duration:10,cooldown:60,blend:.45};
+const formSkill={duration:10,cooldown:40,blend:.45,shrinkSpeed:1.4};
 function bodyScaleAt(form,cd){
  if(!form||!cd)return 1;
  const elapsed=formSkill.cooldown-cd;
  const t=Math.max(0,Math.min(1,Math.min(elapsed,formSkill.duration-elapsed)/formSkill.blend));
  return 1+(form<0?-2/3:1.5)*t*t*(3-2*t);
 }
-function bodySpeed(form){return form<0?1.2:form>0?0.7:1}
+function bodySpeed(form){return form<0?formSkill.shrinkSpeed:form>0?0.7:1}
 function healthLimit(unit,base){return base*(unit?.form===1?5:1)}
 function advanceForm(unit,now){
  unit.formCd=Math.max(0,(unit.formReady||0)-now);
@@ -22775,7 +22785,7 @@ function createMatch(L,name,invitation,events,operation=null){
    const free=spots.find(([x,z])=>occupied.every(q=>Math.hypot(q.pos[0]-x,q.pos[2]-z)>1.15));
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
    b.pos=[s.x,s.y,s.z,s.angle,0,0,0];b.peek=null;b.pull=0;b.spinPitch=undefined;b.slot=override?0:b.slot??0;b.readyAt=kit.map(()=>0);
-   b.life++;b.form=0;b.size=1;b.squeeze=false;b.hp=maxHp;b.rushEnd=0;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
+   b.life++;b.form=0;b.highUntil=0;b.size=1;b.squeeze=false;b.hp=maxHp;b.rushEnd=0;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
    b.held=null;b.fast=b.sliding=b.canted=b.inspecting=b.themed=false;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
  }
  // Match test hook
@@ -22985,6 +22995,9 @@ function createMatch(L,name,invitation,events,operation=null){
    b.morphId=m.use;
    const now=clock();
    if(!coop&&now>=deadline||!beginForm(b,m.form,now))return false;
+   // A jump started just before expiry can still be in the air after the
+   // body returns to normal. Only the host can grant this landing window.
+   if(b.form===1)b.highUntil=now+formSkill.duration+1.5;
    publish(true);return true;
  }
  function morph(form){
@@ -23020,13 +23033,13 @@ function createMatch(L,name,invitation,events,operation=null){
  }
  // Input snapshots carry a life number. Late packets from before a respawn
  // cannot move the new character back to the previous location.
- function validPosition(x,y,z,low){
+ function validPosition(x,y,z,low,high){
    if(L.lab.ladder.contains(x,y,z))return true;
-   return L.can(x,z,y,.35,null,low)&&y>=L.ground(x,z,.358,y)-.08&&
-     L.airOK(x,z,y,L.ground(x,z,.362,y))&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
+   return L.can(x,z,y,.35,null,low,high)&&y>=L.ground(x,z,.358,y)-.08&&
+     L.airOK(x,z,y,L.ground(x,z,.362,y),high)&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
  }
- function validSizedPosition(b,x,y,z,low){
-   if(validPosition(x,y,z,low)){
+ function validSizedPosition(b,x,y,z,low,now){
+   if(validPosition(x,y,z,low,b.highUntil>now)){
      b.squeeze=b.form===-1;
      return true;
    }
@@ -23084,7 +23097,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(cost>budget)return;
      // Position is rounded to a millimetre on the wire. Test both sides
      // of a prop edge and allow for the floor falling away on downhill jumps.
-     if(!validSizedPosition(b,x,y,z,low))return;
+     if(!validSizedPosition(b,x,y,z,low,now))return;
      const sent=Number.isSafeInteger(m.at)?m.at:null;
      const span=sent===null?elapsed:b.sent===null?0:Math.max(0,(sent-b.sent)/1000);
      b.credit=Math.min(budget-cost,Math.max(.75,budget-span));
@@ -24277,7 +24290,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      }
    }
    $('modeBasics').insertAdjacentHTML('beforeend',row('squad','变身技能',
-     (touch?'点「缩小」':k('KeyO')+' 缩小')+'至 ⅓，移速提升 20%。'+(touch?'点「巨化」':k('KeyP')+' 巨化')+'至 2.5 倍，生命和上限变为 5 倍，移速降低 30%。两种形态持续 10 秒，发动后共用 60 秒冷却。结束按剩余生命比例还原。'));
+     (touch?'点「缩小」':k('KeyO')+' 缩小')+'至 ⅓，移速变为 '+formSkill.shrinkSpeed+' 倍。'+(touch?'点「巨化」':k('KeyP')+' 巨化')+'至 2.5 倍，跳跃高度变为 '+map.jump.giantHeight+' 倍，生命和上限变为 5 倍，移速降低 30%。两种形态持续 '+formSkill.duration+' 秒，发动后共用 '+formSkill.cooldown+' 秒冷却。结束按剩余生命比例还原。'));
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],
      [k('Space'),'跳跃 / 攀爬'],[k('ShiftLeft')+' → '+k('ControlLeft'),'疾跑滑铲'],team?[k('KeyR'),'换弹']:[k('KeyV'),'切换倍率']];
    $('modeKeys').innerHTML=touch?'<span>左手控制移动</span><span>右侧滑屏瞄准</span><span>按住开火键可拖动压枪</span><span>点齿轮调整键位</span>':bar.map(([buttons,label])=>'<span>'+buttons+' '+label+'</span>').join('');
@@ -25422,7 +25435,7 @@ function sendPose(dir,slot=a.slot){
  match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch,a.actions.evade,!!p.slide,canted,!!a.inspect,a.ads>.7,!!selection(slot));
 }
 function setPosition([x,y,z]){
- Object.assign(p,{x,y,z,vaultUntil:0,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,stepLift:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
+ Object.assign(p,{x,y,z,highJump:false,vaultUntil:0,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,stepLift:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
  a.zone=L.zoneAt(x,z,y);
 }
 function teamOrigin(team){
@@ -25996,7 +26009,7 @@ function releaseCommand(raw){
 }
 function showForm(form){
  audio.play('click',.7);
- tip(form<0?'缩小  ·  体型 ⅓  /  移速 +20%':'巨化  ·  体型 ×2.5  /  生命 ×5  /  移速 −30%',1.8);
+ tip(form<0?'缩小  ·  体型 ⅓  /  移速 ×'+formSkill.shrinkSpeed:'巨化  ·  生命 ×5  /  跳高 ×'+L.jump.giantHeight+'  /  移速 ×0.7',1.8);
 }
 function useForm(form){
  if(a.complete||!a.hp)return;
@@ -26023,9 +26036,9 @@ function updateForm(dt){
  // Expand the movement radius only when clear. Never push the player out of
  // a corner as the skill ends. Stairs and ledges still use their original probes.
  const want=.36*p.size;
- if(want<=p.radius||L.can(p.x,p.z,p.y,want,null,p.low))p.radius=want;
+ if(want<=p.radius||L.can(p.x,p.z,p.y,want,null,p.low,p.highJump))p.radius=want;
  // A player may finish a climb close to a wall while enlarged.
- if(p.radius>.36&&(p.climb||p.ride||p.mantle||p.release||!L.can(p.x,p.z,p.y,p.radius,null,p.low)))p.radius=.36;
+ if(p.radius>.36&&(p.climb||p.ride||p.mantle||p.release||!L.can(p.x,p.z,p.y,p.radius,null,p.low,p.highJump)))p.radius=.36;
 }
 function fitFormView(dt){
  const s=p.size;
@@ -26114,7 +26127,11 @@ function pressCommand(raw){
    if(code==='Space'&&p.onGround&&!p.slide&&!p.prone&&!down('ControlLeft')&&p.low<.65&&p.flat<.18){
      const plan=railAhead()||!a.swapT&&L.mantlePlan(p,a.bots);
      if(plan)beginPull(plan);
-     else{p.vy=5.65;p.onGround=false;p.vaultUntil=a.t+.34;p.jumpY=p.y}
+     else{
+       p.highJump=a.form===1;
+       p.vy=p.highJump?L.jump.giantSpeed:L.jump.speed;
+       p.onGround=false;p.vaultUntil=a.t+.34;p.jumpY=p.y;
+     }
    }
  }
  if(code==='KeyR')reload();
@@ -26749,7 +26766,7 @@ function movePlayer(dt){
  a.running=!!run;
  a.sprint=ease(a.sprint,run?1:0,11,dt);
  if(p.climb||p.grip)p.grip=clamp((p.grip||0)+(p.climb?1:-1)*dt*6);
- if(p.climb||p.ride||p.mantle)p.stepLift=0;
+ if(p.climb||p.ride||p.mantle){p.stepLift=0;p.highJump=false}
  if(p.mantle){
    const m=p.mantle,prev=m.t;
    const ok=L.mantleStep(p,dt,a.bots);
@@ -26825,13 +26842,17 @@ function movePlayer(dt){
    floor=L.ground(p.x,p.z,foot,p.y);
    if(p.onGround&&L.onGrade(p.y-floor,hypot(p.x-fromX,p.z-fromZ)))p.y=floor;
  }
- p.vy=Math.max(-11.9,p.vy-17.5*dt);p.y+=p.vy*dt;
+ const dv=L.jump.gravity*dt;
+ p.vy=Math.max(-11.9,p.vy-dv);
+ // Account for the half-step lost to gravity before each position update.
+ // Scale the actual rise by 2.5 while leaving ordinary jumps untouched.
+ p.y+=(p.vy-(p.highJump?L.jump.stepBias*dv:0))*dt;
  const maxY=L.overhead(p.x,p.z,foot,p.y)-1.82;
  if(p.tuck)p.low=Math.max(p.low,clamp((p.y-maxY+.02)/.56));
  if(p.vy>0&&p.y>maxY){p.y=Math.max(floor,maxY);p.vy=0}
  if(p.y<=floor){
    if(p.vy< -3.2)audio.play('land',.75);
-   p.vy=0;p.y=floor;p.onGround=true;p.tuck=false;p.vaultUntil=0;
+   p.vy=0;p.y=floor;p.onGround=true;p.highJump=false;p.tuck=false;p.vaultUntil=0;
  }else p.onGround=false;
  const moved=hypot(p.x-ox,p.z-oz)/factor;
  if(slide){
