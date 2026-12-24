@@ -1,0 +1,14 @@
+* text=auto
+/index.html -text linguist-generated=true
+/mobile/index.html -text linguist-generated=true
+/source/vendor/** linguist-vendored=true
+*.webp binary
+*.jpg binary
+*.font binary
+*.mp3 binary
+*.js text eol=lf
+*.css text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+/source/index.html text eol=lf
+/source/src/mobile.html text eol=lf

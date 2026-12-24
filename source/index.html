@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>航天基地 · 核心区突围 | 单人挑战与好友联机</title>
+<meta name="theme-color" content="#081820">
+<meta name="description" content="航天基地 · 核心区突围，电脑浏览器里的第一人称射击游戏。选择航天基地、装卸货场或斗牛场，单人挑战守卫，或创建房间邀请 好友组队对战，支持 2–8 人。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect width='60' height='60' rx='13' fill='%23091b24'/%3E%3Cpath fill='%23ff813f' d='M6 48 34 6l17 42H40L31 26 17 48Z'/%3E%3Cellipse cx='30' cy='32' rx='28' ry='6' transform='rotate(-25 30 32)' stroke='white' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 60 52">
+  <path fill="currentColor" stroke="none" d="M6 46 34 3l17 42H40L31 23 17 46ZM25 45l6-10 4 10Z"/>
+  <path stroke="currentColor" stroke-width="2.8" fill="none" d="M15 29C7 34 2 39 4 41c3 4 21-2 33-8S59 19 57 16c-1-2-7-2-13 0"/>
+  <circle fill="currentColor" stroke="none" cx="51" cy="23.6" r="3.4"/>
+</symbol>
+<symbol id="soundOn" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="soundOff" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3Zm13 .2 5 5.6M21 9l-5 6"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="m9.9 2-.6 2.4-2 .9-2.2-1.1-2.3 3.9 1.8 1.7v4.4l-1.8 1.7 2.3 3.9 2.2-1.1 2 .9.6 2.4h4.2l.6-2.4 2-.9 2.2 1.1 2.3-3.9-1.8-1.7V9.8l1.8-1.7-2.3-3.9-2.2 1.1-2-.9-.6-2.4Z"/><circle cx="12" cy="12" r="3.6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"/></symbol>
+<symbol id="keys" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="1.5"/><path d="M5 9h.4M9.5 9h.4M14 9h.4M18.5 9h.4M5 12h.4m4.1 0h.4m4.1 0h.4m4.1 0h.4M8 15.3h8"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><path d="M4 21v-2c0-4 3-6 8-6s8 2 8 6v2Z"/><circle cx="12" cy="6.5" r="4"/></symbol>
+<symbol id="mapIcon" viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2Zm6-2v15m8-12v15"/></symbol>
+<symbol id="watch" viewBox="0 0 24 24"><path d="M9 2h6m-3 0v3m6 2 2-2m-8 4v5l3 1"/><circle cx="12" cy="13.5" r="8.5"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22S4 14 4 10a8 8 0 1 1 16 0c0 4-8 12-8 12Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+<symbol id="squad" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-1.5C2 15 5 13 9 13s7 2 7 5.5V20ZM16 4a3.5 3.5 0 0 1 0 6.7M18 13.5c3 .7 4 2.6 4 5V20h-3"/></symbol>
+<symbol id="dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7.6 7.6h.1M16.3 7.6h.1M12 12h.1M7.6 16.4h.1M16.3 16.4h.1" stroke-width="2.6"/></symbol>
+<symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="1.4"/><path d="M4 16H3V3h13v1"/></symbol>
+<symbol id="shareIcon" viewBox="0 0 24 24"><path d="m10 14 4-4m-6 1-3.3 3.3a4 4 0 0 0 5.7 5.7l3.3-3.3m2.3-4 3.3-3.3a4 4 0 1 0-5.7-5.7l-3.3 3.4"/></symbol>
+<symbol id="respawnIcon" viewBox="0 0 24 24"><path d="M3 4v6h6M3.4 10a9 9 0 1 1 .7 6"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7" stroke-width="2"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2.5-10-2v15c4-.5 7 0 10 2 3-2 6-2.5 10-2V4c-4-.5-7 0-10 2zm0 0v15"/></symbol>
+<symbol id="aid" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="15" rx="3"/><path d="M8 6V3h8v3m-4 4v7m-3.5-3.5h7" stroke-width="2.2"/></symbol>
+<symbol id="shieldIcon" viewBox="0 0 24 24"><path d="m12 2 8.5 3v7.5q0 5-8.5 9.5-8.5-4.5-8.5-9.5V5Z"/><rect x="7.5" y="8.3" width="9" height="3.1" rx=".4"/></symbol>
+<symbol id="helmetIcon" viewBox="0 0 24 24"><path d="M3 13.5V11a9 9 0 1 1 18 0v2.5L19 20l-4 1-3-2-3 2-4-1ZM3 10h18m-2 0-2 5h-3l-2-1-2 1H7l-2-5M12 6V2"/></symbol>
+<symbol id="flameIcon" viewBox="0 0 24 24"><path d="M10 2c5 2 6 6 6 9 1.2-.7 2.1-2.1 2.3-3.3A10 10 0 0 1 20 14a8 8 0 0 1-16 0c0-2.9 1.6-5.5 3-7-.1 1.6.5 3 1.5 3.8C11 7 11 4.7 10 2Z"/><path d="M9 21c-1-2 0-5 3-7q4 3 3 7"/></symbol>
+<symbol id="radarIcon" viewBox="0 0 24 24"><path d="M12 12 20 4m-1 3.6A8.5 8.5 0 1 1 15 4m.5 7a4 4 0 1 1-4.5-3"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="climbIcon" viewBox="0 0 24 24"><path d="M2 20h7v-5h6v-5h7v10M3 11l8-8m-6 0h6v6"/></symbol>
+</defs></svg>
+<canvas id="view"></canvas>
+<canvas id="hud"></canvas>
+<div id="actionPopups" role="log" aria-live="polite" aria-relevant="additions"></div>
+<main id="home" data-map="core" class="reading">
+  <div class="artwork" aria-hidden="true">
+    <img id="still" alt="" draggable="false">
+    <img id="art" src="assets/posters/campus.webp" alt="" draggable="false" decoding="async">
+    <img id="yardArt" src="assets/posters/yard.webp" alt="" draggable="false" decoding="async" hidden>
+    <img id="duelArt" src="assets/posters/duel.webp" alt="" draggable="false" decoding="async" hidden>
+  </div>
+  <div class="shade" aria-hidden="true"></div>
+
+  <section id="brief" aria-labelledby="welcomeTitle" hidden>
+    <div class="brief-content">
+      <h2 id="welcomeTitle">游戏说明</h2>
+      <p class="description">网页版第一人称射击游戏，推荐使用键鼠。</p>
+      <dl class="brief-lines">
+        <div>
+          <dt><svg><use href="#target"/></svg>人机对战</dt>
+          <dd>普通模式挑战通关用时，困难模式支持单人或组队。<span>清除全部守卫，靠近绿色补给箱可回血补弹。</span></dd>
+        </div>
+        <div>
+          <dt><svg><use href="#squad"/></svg>玩家对战</dt>
+          <dd>2–8 人分成两队，击败一名对手得 1 分。<span>先达到目标分数或时间结束时领先的队伍获胜。</span></dd>
+        </div>
+        <div>
+          <dt><svg><use href="#shareIcon"/></svg>好友联机</dt>
+          <dd>选「玩家对战」或「困难」下的「好友合作」开房。<span>好友点邀请链接或输入 8 位邀请码加入。</span></dd>
+        </div>
+        <div>
+          <dt><svg><use href="#gear"/></svg>调整设置</dt>
+          <dd>右上角「设置」可改键位、画质和鼠标灵敏度。<span>按 <kbd>Esc</kbd> 打开对局菜单，联机时对局继续。</span></dd>
+        </div>
+      </dl>
+      <div class="entry">
+        <button id="enterLobby" class="primary"><strong>进入大厅</strong><svg><use href="#arrow"/></svg></button>
+        <label for="skipBrief"><input id="skipBrief" type="checkbox"><span id="skipHint">下次不再显示</span></label>
+      </div>
+    </div>
+  </section>
+
+  <section id="lobby" data-loading aria-label="游戏大厅" hidden>
+    <div class="cover" aria-live="polite" aria-atomic="true">
+      <div class="eyebrow"><i></i><em>01</em><span class="sub">AEROSPACE BASE</span></div>
+      <h1 tabindex="-1">航天基地</h1>
+      <div class="specs"><svg><use href="#pin"/></svg><span id="mapSpec">总裁室 · 浮力 · 离心 · 蓝室 · 黑室</span></div>
+      <span id="record" hidden><svg><use href="#watch"/></svg>最佳用时 <b id="best">--:--</b></span>
+    </div>
+    <div class="dock">
+      <div id="mapPicker" role="group" aria-label="选择地图">
+        <button id="mapCore" aria-pressed="true"><img src="assets/posters/campus-small.webp" alt="" draggable="false"><strong>航天基地</strong></button>
+        <button id="mapYard" aria-pressed="false"><img src="assets/posters/yard-small.webp" alt="" draggable="false"><strong>装卸货场</strong></button>
+        <button id="mapDuel" aria-pressed="false"><img src="assets/posters/duel-small.webp" alt="" draggable="false"><strong>斗牛场</strong></button>
+      </div>
+      <div class="actions" inert role="group" aria-label="对战模式">
+        <button class="ghost" id="pvp" aria-haspopup="dialog" aria-controls="modeBrief roomPanel"><svg><use href="#squad"/></svg><span><strong>玩家对战</strong><small>2–8 人联机</small></span></button>
+        <div class="op-pick">
+          <div id="difficulty" role="group" aria-label="人机难度">
+            <button id="normal" aria-pressed="true">普通</button>
+            <button id="hard" aria-pressed="false">困难</button>
+          </div>
+          <button class="primary" id="start" aria-haspopup="dialog" aria-controls="modeBrief" disabled><span><strong>人机对战</strong><small id="soloCount">正在加载</small></span><svg class="go"><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.24.9</span></footer>
+</main>
+<header id="head">
+  <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
+  <nav aria-label="游戏工具">
+    <button id="about" aria-label="游戏说明" title="游戏说明" hidden><svg><use href="#book"/></svg><span>游戏说明</span></button>
+    <button inert class="home-guide" data-open="guide" aria-label="操作指南" title="操作指南" aria-haspopup="dialog"><svg><use href="#keys"/></svg><span>操作指南</span></button>
+    <button inert id="prefs" aria-label="设置" data-open="options" title="设置" aria-haspopup="dialog"><svg><use href="#gear"/></svg><span>设置</span></button>
+    <i aria-hidden="true"></i>
+    <button inert id="mute" aria-label="静音" title="静音"><svg><use href="#soundOn"/></svg></button>
+    <button inert id="full" aria-label="全屏" title="全屏"><svg><use href="#expand"/></svg></button>
+  </nav>
+</header>
+<script src="src/lobby.js"></script>
+<section id="layer" hidden>
+  <article id="pause" hidden>
+    <h2>行动暂停</h2>
+    <p id="objective"></p>
+    <button class="primary" id="resume"><strong>继续行动</strong><svg><use href="#arrow"/></svg></button>
+    <div class="row"><button class="ghost" data-open="guide">操作指南</button><button class="ghost" data-open="options">设置</button><button class="ghost" data-home>返回大厅</button></div>
+  </article>
+  <article id="result" hidden>
+    <h2 id="resultTitle"></h2><div id="resultEn"></div>
+    <div id="stats"></div>
+    <button class="primary" id="retry"><strong>再次行动</strong><svg><use href="#arrow"/></svg></button><button class="quiet" data-home>返回大厅</button>
+  </article>
+</section>
+<dialog id="panel" aria-labelledby="guideTitle">
+  <button class="close" aria-label="关闭"><svg><use href="#close"/></svg></button>
+  <div id="guide" hidden>
+    <div class="guide-heading"><h2 id="guideTitle">操作指南</h2><button class="quiet" data-mode-help="solo">人机说明</button><button class="quiet" data-mode-help="team">联机说明</button><button id="guideKeys" class="quiet"><svg><use href="#keys"/></svg>自定义键位<svg><use href="#arrow"/></svg></button></div>
+    <p>普通模式共 26 名守卫。室外屋顶有 3 名狙击兵，总裁室 5 人，浮力 6 人，黑室、离心、蓝室各 4 人。沿总裁室两侧连廊前往浮力和黑室。浮力实验池南门通离心，北广场通蓝室。蓝室一楼沿橙线可进入黑室。绿色补给箱可恢复生命和弹药。</p>
+    <div id="bindings"></div>
+    <div class="tip"></div>
+  </div>
+  <div id="options" hidden>
+    <h2 id="settingsTitle">设置</h2>
+    <div class="prefs-nav" role="group" aria-label="设置类别">
+      <button id="generalTab" aria-pressed="true" aria-controls="generalPrefs"><svg><use href="#gear"/></svg>常规设置</button>
+      <button id="keysTab" aria-pressed="false" aria-controls="keyPrefs"><svg><use href="#keys"/></svg>自定义键位</button>
+    </div>
+    <div id="generalPrefs">
+      <label>主音量<input id="volume" type="range" min="0" max="100"><output></output></label>
+      <label>鼠标灵敏度<input id="sens" type="range" min="15" max="200"><output></output></label>
+      <label>水平视野<input id="fov" type="range" min="60" max="90"><output></output></label>
+      <label>开镜方式<select id="aimMode"><option value="0">右键按住开镜</option><option value="1">右键点击开镜</option></select></label>
+      <label>渲染精度<select id="quality"><option value="0.7">流畅</option><option value="1">标准</option><option value="1.5">精细</option></select></label>
+      <label>M14 外观<select id="skin"><option value="2">冰霜巨龙</option><option value="1">白金玫瑰</option><option value="0">黑金蝶翼</option></select></label>
+      <label>AWM 外观<select id="awmSkin"><option value="1">动能弧光</option><option value="0">原版（关闭）</option></select></label>
+    <button class="ghost" id="reset">恢复常规设置</button>
+    </div>
+    <div id="keyPrefs" hidden>
+      <div class="key-note" id="keyNote" role="status" aria-live="polite">
+        <span id="keyHint"></span>
+        <button id="swapKeys" hidden>交换</button><button id="cancelKey" hidden>取消</button>
+      </div>
+      <div id="keyGroups"></div>
+      <div class="key-foot">
+        <span>Esc 暂停 / 取消　·　滚轮切枪 / 变倍 / 切层</span>
+        <button class="ghost" id="resetKeys">恢复默认键位</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<dialog id="modeBrief" aria-labelledby="modeTitle" aria-describedby="modeGoal">
+  <div id="modeScroll" tabindex="0">
+    <div class="mode-banner">
+      <img id="modeArt" alt="" draggable="false">
+      <div class="mode-place"><i></i><span id="modePlace"></span></div>
+      <h2 id="modeTitle"></h2><p id="modeGoal"></p>
+    </div>
+    <div class="mode-columns">
+      <section><h3 id="modeLeft"></h3><div id="modeBasics"></div></section>
+      <section><h3 id="modeRight"></h3><div id="modeRules"></div></section>
+    </div>
+    <div id="modeKeys" aria-label="基础操作"></div>
+  </div>
+  <button class="close" id="modeClose" aria-label="关闭说明"><svg><use href="#close"/></svg></button>
+  <div class="mode-footer">
+    <label><input type="checkbox" id="skipMode"><span>下次跳过本模式说明</span></label>
+    <div id="opConfig" hidden>
+      <label for="opStart" class="entry-choice"><span>出发位置</span>
+        <select id="opStart"><option value="fixed">总裁室</option><option value="random">随机出生</option></select>
+      </label>
+      <label for="opHp"><span>玩家</span>血量上限<small id="opLimit">1–9999 HP</small></label>
+      <div>
+        <button id="opLess" type="button" aria-label="减少玩家血量上限">−</button>
+        <input id="opHp" type="number" min="1" max="9999" step="1" value="150" inputmode="numeric" autocomplete="off" aria-describedby="opLimit">
+        <button id="opMore" type="button" aria-label="增加玩家血量上限">+</button>
+      </div>
+    </div>
+    <button id="coopStart" type="button" class="ghost" aria-haspopup="dialog" aria-controls="roomPanel" hidden><svg><use href="#squad"/></svg>好友合作</button>
+    <button id="modeContinue" class="primary" autofocus><strong></strong><svg><use href="#arrow"/></svg></button>
+  </div>
+</dialog>
+<dialog id="roomPanel" aria-labelledby="roomTitle" data-phase="form">
+  <button class="close" id="roomClose" aria-label="关闭"><svg><use href="#close"/></svg></button>
+  <h2 id="roomTitle" tabindex="-1">玩家对战</h2>
+  <div class="room-rules" id="roomRules">
+    <span><svg><use href="#squad"/></svg>每队最多 4 人</span>
+    <span><svg><use href="#target"/></svg>房主定规则</span>
+    <span><svg><use href="#watch"/></svg><span id="roomScanKey">G</span> 扫描玩家</span>
+    <span><svg><use href="#respawnIcon"/></svg>3 秒复活</span>
+  </div>
+  <p id="coopRules" hidden>最多 4 人协作，每人一条命。全队清除所有守卫即可获胜。</p>
+  <form id="roomForm" novalidate>
+    <label for="roomName">玩家昵称<small>最多 12 个字符</small></label>
+    <div class="room-field">
+      <input id="roomName" type="text" autocomplete="nickname" maxlength="12" placeholder="输入昵称" spellcheck="false">
+      <button type="button" id="roomRandom" aria-label="随机昵称" title="随机昵称"><svg><use href="#dice"/></svg></button>
+    </div>
+    <button id="roomCreate" disabled type="button" class="primary"><strong>创建房间</strong><svg><use href="#arrow"/></svg></button>
+    <label class="room-divider" for="roomCode">或加入好友的房间</label>
+    <div class="room-join">
+      <input id="roomCode" aria-label="邀请码或邀请链接" placeholder="输入 8 位邀请码或粘贴链接" maxlength="512" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+      <button id="roomJoin" disabled class="ghost" type="submit">加入房间</button>
+    </div>
+  </form>
+  <div id="roomConnected" hidden>
+    <div class="room-invite">
+      <div><span class="direct-tag">P2P 优先</span><b id="roomNumber" dir="ltr"></b><small id="roomNetwork"></small></div>
+      <div id="roomShare" hidden>
+        <button type="button" id="roomCopyCode" title="复制邀请码" aria-label="复制邀请码"><span>邀请码</span><b id="roomKey" dir="ltr"></b><svg><use href="#copyIcon"/></svg></button>
+        <button type="button" id="roomInvite"><svg><use href="#shareIcon"/></svg>复制邀请链接</button>
+      </div>
+    </div>
+    <input id="roomManual" aria-label="手动复制邀请" readonly hidden>
+    <section id="roomOptions" aria-labelledby="roomOptionTitle" hidden>
+      <div class="rule-head"><h3 id="roomOptionTitle">对战规则</h3><select id="roomMap" aria-label="对战地图"><option value="core">航天基地</option><option value="yard">装卸货场</option><option value="duel">斗牛场</option></select><select id="roomStyle" aria-label="对战模式"><option value="normal">标准模式</option><option value="big">大头模式</option></select><small id="ruleOwner"></small></div>
+      <div class="rule-values">
+        <div class="rule" data-jump="1">
+          <label for="roomGoal">获胜分数<small>分</small></label>
+          <div>
+            <button type="button" aria-label="减少获胜分数" data-delta="-1">−</button>
+            <input id="roomGoal" type="number" inputmode="numeric" aria-label="获胜分数" min="1" max="999" step="1" value="15" autocomplete="off" title="1 至 999 分">
+            <button type="button" aria-label="增加获胜分数" data-delta="1">+</button>
+          </div>
+        </div>
+        <div class="rule" data-jump="1">
+          <label for="roomDuration">对局时长<small>分钟</small></label>
+          <div>
+            <button type="button" aria-label="减少对局时长" data-delta="-1">−</button>
+            <input id="roomDuration" type="number" inputmode="numeric" aria-label="对局时长" min="1" max="120" step="1" value="8" autocomplete="off" title="1 至 120 分钟">
+            <button type="button" aria-label="增加对局时长" data-delta="1">+</button>
+          </div>
+        </div>
+        <div class="rule" data-jump="10">
+          <label for="roomMaxHp">血量上限<small>HP</small></label>
+          <div>
+            <button type="button" aria-label="减少血量上限" data-delta="-1">−</button>
+            <input id="roomMaxHp" type="number" inputmode="numeric" aria-label="血量上限" min="1" max="9999" step="1" value="100" autocomplete="off" title="1 至 9999 HP">
+            <button type="button" aria-label="增加血量上限" data-delta="1">+</button>
+          </div>
+        </div>
+      </div>
+      <div id="coopSetup" hidden>
+        <label for="roomEntry" class="entry-choice">出发位置
+          <select id="roomEntry"><option value="fixed">总裁室</option><option value="random">随机出生</option></select>
+        </label>
+        <p id="coopGoal"></p>
+      </div>
+      <div class="rule-info"><kbd id="ruleScanKey">G</kbd><span id="ruleNote">每 30 秒获得 1 次扫描，可隔墙标红其他玩家 4 秒。被扫描时会收到提示。</span></div>
+    </section>
+    <div class="room-teams" id="roomTeams">
+      <section>
+        <h3>橙队<small id="pad0">黑室一楼</small><span id="roomCount0"></span></h3>
+        <ol id="roomRoster0" aria-label="橙队成员"></ol>
+        <button id="roomTeam0" class="ghost">加入橙队</button>
+      </section>
+      <section>
+        <h3>蓝队<small id="pad1">浮力一楼</small><span id="roomCount1"></span></h3>
+        <ol id="roomRoster1" aria-label="蓝队成员"></ol>
+        <button id="roomTeam1" class="ghost">加入蓝队</button>
+      </section>
+    </div>
+  </div>
+  <div id="roomPrep" role="status">正在加载地图…</div>
+  <div id="roomStatus" role="status" aria-live="polite"></div>
+  <p id="roomNote">优先 P2P 直连，连不上时自动使用加密中继。</p>
+  <div class="room-actions" id="roomActions" hidden>
+    <button class="ghost" id="roomLeave">离开房间</button>
+    <button class="primary" id="roomStart" disabled><strong>开始对战</strong><svg><use href="#arrow"/></svg></button>
+  </div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script src="vendor/three.min.js"></script>
+<script src="src/labFloor.js"></script>
+<script src="src/layout.js"></script>
+<script src="src/yardLayout.js"></script>
+<script src="src/yard.js"></script>
+<script src="src/duelLayout.js"></script>
+<script src="src/duel.js"></script>
+<script src="src/navigation.js"></script>
+<script src="src/furnish.js"></script>
+<script src="src/planters.js"></script>
+<script src="src/vista.js"></script>
+<script src="src/world.js"></script>
+<script src="src/guards.js"></script>
+<script src="src/turbine.js"></script>
+<script src="src/induction.js"></script>
+<script src="src/iceSculpt.js"></script>
+<script src="src/frostDragon.js"></script>
+<script src="src/iceFlight.js"></script>
+<script src="src/finishFX.js"></script>
+<script src="src/viewmodel.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/controls.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/campus.js"></script>
+<script src="src/gardens.js"></script>
+<script src="src/southWings.js"></script>
+<script src="src/northWings.js"></script>
+<script src="src/southPlaza.js"></script>
+<script src="src/northPlaza.js"></script>
+<script src="src/billboard.js"></script>
+<script src="src/labExhibits.js"></script>
+<script src="src/buoyancy.js"></script>
+<script src="src/link.js"></script>
+<script src="src/eastGallery.js"></script>
+<script src="src/blackHall.js"></script>
+<script src="src/eastScene.js"></script>
+<script src="src/centrifuge.js"></script>
+<script src="src/blackWing.js"></script>
+<script src="src/blueHall.js"></script>
+<script src="src/details.js"></script>
+<script src="src/court.js"></script>
+<script src="src/expansion.js"></script>
+<script src="src/roomUI.js"></script>
+<script src="vendor/poki-netlib.js"></script>
+<script src="src/roomSignal.js"></script>
+<script src="src/roomRelay.js"></script>
+<script src="src/roomNet.js"></script>
+<script src="src/match.js"></script>
+<script src="src/mission.js"></script>
+<script src="src/raid.js"></script>
+<script src="src/modeGuide.js"></script>
+<script src="src/roundActions.js"></script>
+<script src="src/ballistics.js"></script>
+<script src="src/game.js"></script>
+</body></html>
