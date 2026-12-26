@@ -487,6 +487,8 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
 #roomPanel .room-teams .ghost{width:100%;height:35px;color:var(--team);border-color:currentColor;font-size:13px;backdrop-filter:none}
 #roomPanel .room-teams .ghost:disabled{border-color:var(--line);color:#cbd9e2;background:transparent;opacity:.8;font-weight:400}
 .room-actions{margin-top:18px;justify-content:flex-end}
+#roomPanel[data-phase=lobby] #roomActions #roomNote{margin:0 auto 0 0;min-width:0;color:#ffd29a;line-height:1.4;overflow-wrap:anywhere}
+#roomNote~#roomStart{width:clamp(116px,27vw,202px);flex:none}
 #roomStart{max-width:224px}
 #roomStart:disabled{background:#485968;color:#e7eef3;opacity:.82}
 #roomPanel[data-phase=running] .room-invite{border-block:1px solid var(--line);padding-block:9px}

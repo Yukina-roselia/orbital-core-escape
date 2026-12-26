@@ -29,6 +29,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    panel.dataset.phase=next;
    const host=next==='lobby'&&state?.id===state?.host;
    share.hidden=!host;
+   if(next!=='lobby'&&note.parentNode!==panel)$('roomActions').before(note);
    note.textContent=form?privacy:host?'同一个邀请码可供多人使用。房主离开后，房间解散。':'房主负责对局。房主离开后，房间解散。';
    $('roomTitle').textContent=title;
    const coop=state?!!state.coop:!!coopHp;
@@ -119,10 +120,24 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
      network.textContent=step==='online'?'可邀请':step==='retry'?'邀请重连中':'准备邀请中';
    }
  }
- function quality(key,ms,path){
+ function routeNote(){
+   if(panel.dataset.phase!=='lobby')return;
+   const relay=[...meters.values()].find(item=>item.dataset.route==='relay'&&item.dataset.reason);
+   const hint=relay&&(state.id===state.host?relay.dataset.name+' · ':'')+relay.dataset.reason;
+   // The actions stay visible on short screens even while the roster scrolls.
+   const actions=$('roomActions');
+   if(hint&&note.parentNode!==actions)actions.prepend(note);
+   else if(!hint&&note.parentNode===actions)actions.before(note);
+   const line=hint||note.dataset.normal;
+   if(line&&note.textContent!==line)note.textContent=line;
+ }
+ function quality(key,ms,path,hint=''){
    const item=meters.get(key);if(!item||!panel.open)return;
    item.dataset.slow=ms>=190?'yes':'no';
    item.dataset.route=path||'direct';
+   item.dataset.reason=hint;
+   item.title=hint||'与'+item.dataset.name+'的往返延迟';
+   routeNote();
    item.textContent=(path==='relay'?'中继 ':path==='checking'?'测速 ':'直连 ')+ms+' ms';
  }
  function roster(players,index){
@@ -138,7 +153,8 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
        if(p.id!==state.id&&(state.id===state.host||p.id===state.host)){
          const meter=meters.get(p.id)||document.createElement('span');meter.className='room-rtt';
          if(!meter.textContent)meter.textContent='测速中';
-         meter.title='与'+(p.id===state.host?'房主':p.name)+'的往返延迟';
+         meter.dataset.name=p.id===state.host?'房主':p.name;
+         meter.title=meter.dataset.reason||'与'+meter.dataset.name+'的往返延迟';
          meters.set(p.id,meter);li.append(meter);
        }
        if(p.id===state.host||p.id===state.id){
@@ -254,6 +270,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
      const teams=[0,1].map(i=>state.players.filter(p=>p.team===i));
      for(const key of meters.keys())if(!state.players.some(p=>p.id===key))meters.delete(key);
      teams.forEach(roster);
+     note.dataset.normal=note.textContent;routeNote();
      syncRules(fresh);
      const ready=state.coop||teams.every(t=>t.length>0);
      startButton.disabled=!!state.preparing||!ready||state.host!==state.id;

@@ -74,7 +74,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      }
    }
    $('modeBasics').insertAdjacentHTML('beforeend',row('squad','变身技能',
-     (touch?'点「缩小」':k('KeyO')+' 缩小')+'至 ⅓，移速变为 '+formSkill.shrinkSpeed+' 倍。'+(touch?'点「巨化」':k('KeyP')+' 巨化')+'至 2.5 倍，跳跃高度变为 '+map.jump.giantHeight+' 倍，生命和上限变为 5 倍，移速降低 30%。两种形态持续 '+formSkill.duration+' 秒，发动后共用 '+formSkill.cooldown+' 秒冷却。结束按剩余生命比例还原。'));
+     (touch?'点「缩小」':k('KeyO')+' 缩小')+'至 ⅓，移速变为 '+formSkill.shrinkSpeed+' 倍。'+(touch?'点「巨化」':k('KeyP')+' 巨化')+'至 2.5 倍，跳跃高度变为 '+map.jump.giantHeight+' 倍，生命和上限变为 5 倍，移速降低 30%。每次持续 '+formSkill.duration+' 秒，两种技能从发动起各自冷却 '+formSkill.cooldown+' 秒。变身结束后可使用另一种就绪的技能，巨化结束按剩余生命比例还原。'));
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],
      [k('Space'),'跳跃 / 攀爬'],[k('ShiftLeft')+' → '+k('ControlLeft'),'疾跑滑铲'],team?[k('KeyR'),'换弹']:[k('KeyV'),'切换倍率']];
    $('modeKeys').innerHTML=touch?'<span>左手控制移动</span><span>右侧滑屏瞄准</span><span>按住开火键可拖动压枪</span><span>点齿轮调整键位</span>':bar.map(([buttons,label])=>'<span>'+buttons+' '+label+'</span>').join('');

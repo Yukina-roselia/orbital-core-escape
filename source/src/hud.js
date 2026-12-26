@@ -371,24 +371,20 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    g.restore();
  }
  function formMeter(a){
-   const y=H-156,left=Math.ceil(a.formCd),small=a.form<0;
-   const active=Math.max(0,a.formCd-formSkill.cooldown+formSkill.duration);
-   const ink=a.form?(small?'#72ecff':'#ffbd7f'):green;
+   const y=H-156,active=formTime(a);
    plate(29,y,214,35);
-   if(!left){
-     for(const [x,id,label] of [[40,'KeyO','缩小'],[146,'KeyP','巨化']]){
-       plate(x,y+7,33,21,'#9ad9ea2e',3);
-       text(key(id),x+16.5,y+18,16,white,'center',true,30);
-       text(label,x+43,y+18,14,'#c2e2ed');
-     }
-     rect(135,y+9,1,17,'#aaccde42');
-   }else{
-     const label=a.form?(small?'缩小  ·  移速 ×'+formSkill.shrinkSpeed:'巨化  ·  生命 ×5'):'变身冷却';
-     const color=a.form?ink:soft,progress=a.form?active/formSkill.duration:1-a.formCd/formSkill.cooldown;
-     text(label,43,y+17,14,color);
-     text((a.form?active.toFixed(1):left)+' s',228,y+17,18,color,'right',true);
-     rect(34,y+33,204*progress,2,color);
+   for(const [x,form,id,label] of [[35,-1,'KeyO','缩小'],[141,1,'KeyP','巨化']]){
+     const cd=formWait(a,form),on=a.form===form&&active>0;
+     const color=on?(form<0?'#72ecff':'#ffbd7f'):cd||a.form?soft:green;
+     plate(x,y+7,26,21,on?color:'#9ad9ea2e',3);
+     text(key(id),x+13,y+18,15,on?'#071b21':white,'center',true,24);
+     text(label,x+32,y+18,14,cd&&!on?soft:white);
+     if(cd>0){
+       text((on?active.toFixed(1):Math.ceil(cd))+'s',x+97,y+17,16,color,'right',true,33);
+       rect(x,y+33,97*(on?active/formSkill.duration:1-cd/formSkill.cooldown),2,color);
+     }else if(!a.form)circle(x+89,y+18,2.5,color);
    }
+   rect(135,y+9,1,17,'#aaccde42');
  }
  function scanMeter(v,narrow){
    const active=v.reveal>0,charged=v.scans>0;
@@ -403,12 +399,12 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    rect(x+5,y+39,176*Math.max(0,Math.min(1,active?v.reveal/4:1-v.chargeIn/30)),2,color);
    g.restore();
  }
- function connection(v){
+ function connection(v,yy=147){
    const net=v.network;if(!net||!net.total)return;
    const lost=performance.now()*.001-v.received>.85;
    const ms=net.ms,poor=lost||ms>=190,mid=ms>=95;
    const color=poor?'#ff8662':mid?'#ffd47c':'#7ee5ce';
-   const yy=147,x=W-215;
+   const x=W-215;
    const label=lost?'等待同步':({relay:'中继',mixed:'混合',checking:'测速中'})[net.mode]||'直连';
    const showMax=v.id===v.host&&net.total>1;
    g.save();g.shadowBlur=0;plate(x,yy,186,26);
@@ -919,6 +915,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
          text(b.name,W-230,y+12,13,b.hp?'#acfbff':soft,'left',false,120);
          text(b.hp?b.hp+' HP':'观战',W-39,y+12,13,b.hp?white:soft,'right');
        }
+       connection(a.party,108+a.allies.length*27);
      }
      if(!hp){
        rect(cx-132,H*.74,264,38,'#05151feb');

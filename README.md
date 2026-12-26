@@ -35,7 +35,7 @@
 | 姿态与翻越 | Ctrl 蹲下，Z 趴下，Q / E 探头，空格跳跃或翻越 |
 | 射击与瞄准 | 左键开火，右键开镜，R 换弹，C 切换开火模式或 AWM 战术据枪，V 变倍 |
 | 切换装备 | 1 M14 · 2 P9 · 3 折光刀 · 4 AWM · 5 KRM-262 |
-| 交互与技能 | F 使用梯子、滑索或扑火，G 在玩家对战中扫描，O 缩小，P 巨化 |
+| 交互与技能 | F 使用梯子、滑索或扑火，G 在玩家对战中扫描，O 缩小，P 巨化。变身持续 10 秒，两种技能各自冷却 40 秒，不能叠加 |
 | 地图与设置 | 按住 Tab 查看地图或战绩，Esc 打开菜单。可在设置里改键和调整开镜方式。 |
 
 手机左手移动、右手滑动瞄准。在设置里可以移动按键、调整大小和灵敏度，支持陀螺仪的设备也可以开启体感瞄准。
@@ -87,7 +87,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory source
 | 邀请、联网与对局同步 | [roomSignal.js](source/src/roomSignal.js) · [roomNet.js](source/src/roomNet.js) · [roomRelay.js](source/src/roomRelay.js) · [match.js](source/src/match.js) |
 | 资源、依赖与打包 | [assets](source/assets/) · [vendor](source/vendor/) · [build.py](source/build.py) |
 
-**联机依赖**　房主负责对局。浏览器通过公共信令服务交换进房信息，优先使用 WebRTC 直连，连接失败时尝试 TURN 中继。自部署请使用 HTTPS，并检查外部服务可用性。仓库包含游戏端的完整实现，外部信令和中继服务由各自的运营方提供。
+**联机依赖**　房主负责对局。浏览器通过公共信令服务交换进房信息，优先使用 WebRTC 直连，连接失败的玩家单独使用加密 TURN 中继。双方使用新版时，游戏会在后台重新尝试直连，通过双向测试后自动切换，无需退出房间。自部署请使用 HTTPS，并检查外部服务可用性。仓库包含游戏端的完整实现，外部信令和中继服务由各自的运营方提供。
 
 **第三方许可**　[Three.js](source/vendor/LICENSE.txt) · [Poki Netlib 及其依赖](source/vendor/netlib-LICENSE.txt) · [标题字体](source/vendor/display-OFL.txt) · [窄体字体](source/vendor/condensed-OFL.txt)。这些许可分别适用于对应组件。
 

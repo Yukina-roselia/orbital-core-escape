@@ -225,16 +225,18 @@ function createControls($,panel){
       score.innerHTML=v?'<b></b><span></span><b></b>':'<span>清除守卫</span><b></b><small></small>';
     }
     const [left,mid,right]=score.children;
+    const link=(v||a.party)?.network;
+    const path=link?.mode==='relay'?'中继':link?.mode==='mixed'?'混合':link?.mode==='direct'?'直连':'测速';
+    const timing=link?.ms!=null?' · '+path+' '+Math.round(link.ms)+' ms':'';
     if(v){
       updateText(left,v.scores[0]);updateText(right,v.scores[1]);updateText(mid,clock(Math.ceil(v.remaining)));
-      const ms=v.network?.ms;
-      updateText(net,(v.team?'蓝队':'橙队')+(v.bigHead?' · 大头 ×'+Number(a.headScale.toFixed(2)):' · '+v.kills+' 击败')+(ms!=null?' · '+Math.round(ms)+' ms':''));
+      updateText(net,(v.team?'蓝队':'橙队')+(v.bigHead?' · 大头 ×'+Number(a.headScale.toFixed(2)):' · '+v.kills+' 击败')+timing);
       net.classList.toggle('blue',!!v.team);
     }else{
       updateText(left,a.party?'困难合作':a.hard?'困难清剿':'清除守卫');
       updateText(mid,a.kills+' / '+a.bots.length);updateText(right,clock(a.missionTime??a.t));
       if(a.party){
-        updateText(net,'小队 '+a.party.players.filter(q=>q.hp).length+' / '+a.party.players.length+' 存活 · '+a.party.kills+' 击败');
+        updateText(net,'小队 '+a.party.players.filter(q=>q.hp).length+' / '+a.party.players.length+' 存活 · '+a.party.kills+' 击败'+timing);
         net.classList.add('blue');
       }
     }
@@ -280,11 +282,11 @@ function createControls($,panel){
       lit(k,i===(a.swapT?a.newSlot:a.slot));
       if(!g.melee)updateText(numbers[k],g.mag+'/'+g.stock);
     }
-    const remaining=Math.ceil(a.formCd-formSkill.cooldown+formSkill.duration);
+    const remaining=Math.ceil(formTime(a));
     for(const id of ['shrink','grow']){
-      const on=a.form===(id==='shrink'?-1:1);
+      const form=id==='shrink'?-1:1,on=a.form===form,cd=Math.ceil(formWait(a,form));
       lit(id,on);
-      updateText(captions[id],on?Math.max(0,remaining)+'s':a.formCd>0?Math.ceil(a.formCd)+'s':id==='shrink'?'缩小':'巨化');
+      updateText(captions[id],on?Math.max(1,remaining)+'s':cd>0?cd+'s':id==='shrink'?'缩小':'巨化');
     }
     visible(nodes.scan,!!v);
     if(v){

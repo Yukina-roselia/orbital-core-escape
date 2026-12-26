@@ -497,6 +497,8 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
 #roomPanel .room-teams .ghost{width:100%;height:35px;color:var(--team);border-color:currentColor;font-size:13px;backdrop-filter:none}
 #roomPanel .room-teams .ghost:disabled{border-color:var(--line);color:#cbd9e2;background:transparent;opacity:.8;font-weight:400}
 .room-actions{margin-top:18px;justify-content:flex-end}
+#roomPanel[data-phase=lobby] #roomActions #roomNote{margin:0 auto 0 0;min-width:0;color:#ffd29a;line-height:1.4;overflow-wrap:anywhere}
+#roomNote~#roomStart{width:clamp(116px,27vw,202px);flex:none}
 #roomStart{max-width:224px}
 #roomStart:disabled{background:#485968;color:#e7eef3;opacity:.82}
 #roomPanel[data-phase=running] .room-invite{border-block:1px solid var(--line);padding-block:9px}
@@ -1308,7 +1310,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.9</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><div></div><span id="version" class="mono">VER. 0.26.10</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -13010,16 +13012,18 @@ function createControls($,panel){
       score.innerHTML=v?'<b></b><span></span><b></b>':'<span>清除守卫</span><b></b><small></small>';
     }
     const [left,mid,right]=score.children;
+    const link=(v||a.party)?.network;
+    const path=link?.mode==='relay'?'中继':link?.mode==='mixed'?'混合':link?.mode==='direct'?'直连':'测速';
+    const timing=link?.ms!=null?' · '+path+' '+Math.round(link.ms)+' ms':'';
     if(v){
       updateText(left,v.scores[0]);updateText(right,v.scores[1]);updateText(mid,clock(Math.ceil(v.remaining)));
-      const ms=v.network?.ms;
-      updateText(net,(v.team?'蓝队':'橙队')+(v.bigHead?' · 大头 ×'+Number(a.headScale.toFixed(2)):' · '+v.kills+' 击败')+(ms!=null?' · '+Math.round(ms)+' ms':''));
+      updateText(net,(v.team?'蓝队':'橙队')+(v.bigHead?' · 大头 ×'+Number(a.headScale.toFixed(2)):' · '+v.kills+' 击败')+timing);
       net.classList.toggle('blue',!!v.team);
     }else{
       updateText(left,a.party?'困难合作':a.hard?'困难清剿':'清除守卫');
       updateText(mid,a.kills+' / '+a.bots.length);updateText(right,clock(a.missionTime??a.t));
       if(a.party){
-        updateText(net,'小队 '+a.party.players.filter(q=>q.hp).length+' / '+a.party.players.length+' 存活 · '+a.party.kills+' 击败');
+        updateText(net,'小队 '+a.party.players.filter(q=>q.hp).length+' / '+a.party.players.length+' 存活 · '+a.party.kills+' 击败'+timing);
         net.classList.add('blue');
       }
     }
@@ -13065,11 +13069,11 @@ function createControls($,panel){
       lit(k,i===(a.swapT?a.newSlot:a.slot));
       if(!g.melee)updateText(numbers[k],g.mag+'/'+g.stock);
     }
-    const remaining=Math.ceil(a.formCd-formSkill.cooldown+formSkill.duration);
+    const remaining=Math.ceil(formTime(a));
     for(const id of ['shrink','grow']){
-      const on=a.form===(id==='shrink'?-1:1);
+      const form=id==='shrink'?-1:1,on=a.form===form,cd=Math.ceil(formWait(a,form));
       lit(id,on);
-      updateText(captions[id],on?Math.max(0,remaining)+'s':a.formCd>0?Math.ceil(a.formCd)+'s':id==='shrink'?'缩小':'巨化');
+      updateText(captions[id],on?Math.max(1,remaining)+'s':cd>0?cd+'s':id==='shrink'?'缩小':'巨化');
     }
     visible(nodes.scan,!!v);
     if(v){
@@ -13478,24 +13482,20 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    g.restore();
  }
  function formMeter(a){
-   const y=H-156,left=Math.ceil(a.formCd),small=a.form<0;
-   const active=Math.max(0,a.formCd-formSkill.cooldown+formSkill.duration);
-   const ink=a.form?(small?'#72ecff':'#ffbd7f'):green;
+   const y=H-156,active=formTime(a);
    plate(29,y,214,35);
-   if(!left){
-     for(const [x,id,label] of [[40,'KeyO','缩小'],[146,'KeyP','巨化']]){
-       plate(x,y+7,33,21,'#9ad9ea2e',3);
-       text(key(id),x+16.5,y+18,16,white,'center',true,30);
-       text(label,x+43,y+18,14,'#c2e2ed');
-     }
-     rect(135,y+9,1,17,'#aaccde42');
-   }else{
-     const label=a.form?(small?'缩小  ·  移速 ×'+formSkill.shrinkSpeed:'巨化  ·  生命 ×5'):'变身冷却';
-     const color=a.form?ink:soft,progress=a.form?active/formSkill.duration:1-a.formCd/formSkill.cooldown;
-     text(label,43,y+17,14,color);
-     text((a.form?active.toFixed(1):left)+' s',228,y+17,18,color,'right',true);
-     rect(34,y+33,204*progress,2,color);
+   for(const [x,form,id,label] of [[35,-1,'KeyO','缩小'],[141,1,'KeyP','巨化']]){
+     const cd=formWait(a,form),on=a.form===form&&active>0;
+     const color=on?(form<0?'#72ecff':'#ffbd7f'):cd||a.form?soft:green;
+     plate(x,y+7,26,21,on?color:'#9ad9ea2e',3);
+     text(key(id),x+13,y+18,15,on?'#071b21':white,'center',true,24);
+     text(label,x+32,y+18,14,cd&&!on?soft:white);
+     if(cd>0){
+       text((on?active.toFixed(1):Math.ceil(cd))+'s',x+97,y+17,16,color,'right',true,33);
+       rect(x,y+33,97*(on?active/formSkill.duration:1-cd/formSkill.cooldown),2,color);
+     }else if(!a.form)circle(x+89,y+18,2.5,color);
    }
+   rect(135,y+9,1,17,'#aaccde42');
  }
  function scanMeter(v,narrow){
    const active=v.reveal>0,charged=v.scans>0;
@@ -13510,12 +13510,12 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    rect(x+5,y+39,176*Math.max(0,Math.min(1,active?v.reveal/4:1-v.chargeIn/30)),2,color);
    g.restore();
  }
- function connection(v){
+ function connection(v,yy=147){
    const net=v.network;if(!net||!net.total)return;
    const lost=performance.now()*.001-v.received>.85;
    const ms=net.ms,poor=lost||ms>=190,mid=ms>=95;
    const color=poor?'#ff8662':mid?'#ffd47c':'#7ee5ce';
-   const yy=147,x=W-215;
+   const x=W-215;
    const label=lost?'等待同步':({relay:'中继',mixed:'混合',checking:'测速中'})[net.mode]||'直连';
    const showMax=v.id===v.host&&net.total>1;
    g.save();g.shadowBlur=0;plate(x,yy,186,26);
@@ -14026,6 +14026,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
          text(b.name,W-230,y+12,13,b.hp?'#acfbff':soft,'left',false,120);
          text(b.hp?b.hp+' HP':'观战',W-39,y+12,13,b.hp?white:soft,'right');
        }
+       connection(a.party,108+a.allies.length*27);
      }
      if(!hp){
        rect(cx-132,H*.74,264,38,'#05151feb');
@@ -21331,6 +21332,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    panel.dataset.phase=next;
    const host=next==='lobby'&&state?.id===state?.host;
    share.hidden=!host;
+   if(next!=='lobby'&&note.parentNode!==panel)$('roomActions').before(note);
    note.textContent=form?privacy:host?'同一个邀请码可供多人使用。房主离开后，房间解散。':'房主负责对局。房主离开后，房间解散。';
    $('roomTitle').textContent=title;
    const coop=state?!!state.coop:!!coopHp;
@@ -21421,10 +21423,24 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
      network.textContent=step==='online'?'可邀请':step==='retry'?'邀请重连中':'准备邀请中';
    }
  }
- function quality(key,ms,path){
+ function routeNote(){
+   if(panel.dataset.phase!=='lobby')return;
+   const relay=[...meters.values()].find(item=>item.dataset.route==='relay'&&item.dataset.reason);
+   const hint=relay&&(state.id===state.host?relay.dataset.name+' · ':'')+relay.dataset.reason;
+   // The actions stay visible on short screens even while the roster scrolls.
+   const actions=$('roomActions');
+   if(hint&&note.parentNode!==actions)actions.prepend(note);
+   else if(!hint&&note.parentNode===actions)actions.before(note);
+   const line=hint||note.dataset.normal;
+   if(line&&note.textContent!==line)note.textContent=line;
+ }
+ function quality(key,ms,path,hint=''){
    const item=meters.get(key);if(!item||!panel.open)return;
    item.dataset.slow=ms>=190?'yes':'no';
    item.dataset.route=path||'direct';
+   item.dataset.reason=hint;
+   item.title=hint||'与'+item.dataset.name+'的往返延迟';
+   routeNote();
    item.textContent=(path==='relay'?'中继 ':path==='checking'?'测速 ':'直连 ')+ms+' ms';
  }
  function roster(players,index){
@@ -21440,7 +21456,8 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
        if(p.id!==state.id&&(state.id===state.host||p.id===state.host)){
          const meter=meters.get(p.id)||document.createElement('span');meter.className='room-rtt';
          if(!meter.textContent)meter.textContent='测速中';
-         meter.title='与'+(p.id===state.host?'房主':p.name)+'的往返延迟';
+         meter.dataset.name=p.id===state.host?'房主':p.name;
+         meter.title=meter.dataset.reason||'与'+meter.dataset.name+'的往返延迟';
          meters.set(p.id,meter);li.append(meter);
        }
        if(p.id===state.host||p.id===state.id){
@@ -21556,6 +21573,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
      const teams=[0,1].map(i=>state.players.filter(p=>p.team===i));
      for(const key of meters.keys())if(!state.players.some(p=>p.id===key))meters.delete(key);
      teams.forEach(roster);
+     note.dataset.normal=note.textContent;routeNote();
      syncRules(fresh);
      const ready=state.coop||teams.every(t=>t.length>0);
      startButton.disabled=!!state.preparing||!ready||state.host!==state.id;
@@ -22049,7 +22067,14 @@ const directRoom=(()=>{
    }
    return {external:mapped||publicHost,variable};
  }
- return {encode,decode,profile};
+ function socket(){
+   const pc=new RTCPeerConnection({iceServers:[
+     {urls:'stun:stun.cloudflare.com:3478'},
+     {urls:'stun:global.stun.twilio.com:3478'}
+   ]});
+   return pc;
+ }
+ return {encode,decode,profile,socket};
 })();
 
 function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,quality}){
@@ -22068,6 +22093,16 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      }
    }
    return '已找到房间，直连没有响应。可换用手机热点，或让第三位朋友开房。';
+ }
+ // Give a route-specific diagnosis without disclosing addresses or ports.
+ function routeNote(p){
+   if(p.path!=='relay')return '';
+   const a=p.localInfo,b=p.remoteInfo;
+   const side=(x,y)=>x&&y?'双方':x?'本机':host?'对方':'房主';
+   let hint='直连未响应';
+   if(a?.external===false||b?.external===false)hint=side(a?.external===false,b?.external===false)+'未获取外网地址';
+   else if(a?.variable||b?.variable)hint=side(a?.variable,b?.variable)+'测到多个外网端口';
+   return hint+(p.recovery?.pending()?'，已用加密中继，后台重试直连。':'，已用加密中继。可换个网络再试。');
  }
  let closed=false,signal=null,lookupEnd=0,retryAt=0,foundService=false;
  const retired=new Set();
@@ -22091,7 +22126,12 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
          Math.ceil(b.spawnIn*1000),Math.ceil(b.shield*1000),b.used,b.scanLeft,b.at,b.ack];
        if(b.spinPitch!==undefined)row.push(b.spinPitch);
        if(b.formCd||d.bigHead){row[18]=b.form||0;row[19]=Math.round((b.formCd||0)*1000)}
-       if(d.bigHead)row[20]=Math.round(b.headScale*1000);
+       if(d.bigHead||b.formCd)row[20]=d.bigHead?Math.round(b.headScale*1000):1000;
+       // Append both clocks without reusing the head scale or the old animation field.
+       if(b.formCd){
+         row[21]=Math.round((b.shrinkCd??b.formCd)*1000);
+         row[22]=Math.round((b.growCd??b.formCd)*1000);
+       }
        return row;
      }),
      d.fx?.map(e=>[e.seq,e.slot,e.source,e.target,(e.head?1:0)|(e.kill?2:0)|(e.fresh?4:0)|(e.themed?8:0)|((e.refills||0)<<4)|(e.tight?128:0)|((e.intercepted||0)<<8),e.origin.map(v=>+v.toFixed(3)),
@@ -22114,9 +22154,9 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    const [,seq,round,goal,duration,maxHp,scores,remaining,rows]=d;
    const poses=Number.isInteger(d[11])?d[11]:0;
    const extras=Number.isInteger(d[12])?d[12]:0;
-   const players=rows.map(([id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawn,guard,used,scanLeft,at,ack,spinPitch,form=0,cd=0,helmet=1000],i)=>
+   const players=rows.map(([id,name,team,hp,kills,deaths,life,pos,slot,lean,pull,spawn,guard,used,scanLeft,at,ack,spinPitch,form=0,cd=0,helmet=1000,shrink=cd,grow=cd],i)=>
       ({id,name,team,hp,kills,deaths,life,pos,slot:extras&(1<<i)?4:slot,lean,pull,spawnIn:spawn/1000,shield:guard/1000,used,scanLeft,at,ack,spinPitch:spinPitch??undefined,
-        form,formCd:cd/1000,headScale:helmet/1000,
+        form,formCd:cd/1000,shrinkCd:shrink/1000,growCd:grow/1000,headScale:helmet/1000,
         sliding:!!(poses&(1<<i)),canted:!!(poses&(256<<i)),inspecting:!!(extras&(256<<i)),themed:!!(extras&(65536<<i))}));
    const fx=Array.isArray(d[9])&&d[9].length<=6?d[9].map(([seq,slot,source,target,flags,origin,dir,dist,also])=>
      ({kind:'effect',round,seq,slot,source,target,head:!!(flags&1),kill:!!(flags&2),fresh:!!(flags&4),themed:!!(flags&8),refills:(flags>>4)&7,tight:!!(flags&128),intercepted:flags>>>8,origin,dir,dist,also})):undefined;
@@ -22135,7 +22175,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      retired.add(key);
      if(retired.size>128)retired.delete(retired.values().next().value);
    }
-   peer.endGather?.();
+   peer.endGather?.();peer.recovery?.close();
    if(peer.bridge)peer.bridge.close();
    else{peer.ch?.close();peer.motion?.close();peer.pc?.close()}
  }
@@ -22152,11 +22192,18 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      const t=now(),fast=transient&&peer.motion?.readyState==='open'&&t>=peer.orderedUntil&&t-peer.anchor<155;
      const ch=fast?peer.motion:peer.ch;
      if(transient&&ch.bufferedAmount>2304)return;
-     if(ch.readyState!=='open'||ch.bufferedAmount>65536){queueMicrotask(()=>lost(peer));return}
+     if(ch.readyState!=='open'||ch.bufferedAmount>65536){
+       if(peer.recovery?.restore())transmit(peer,body,transient);
+       else queueMicrotask(()=>lost(peer));
+       return;
+     }
      ch.send(body);
      if(fast)peer.tx++;
      else if(transient)peer.anchor=t;
-   }catch{queueMicrotask(()=>lost(peer))}
+   }catch{
+     if(peer.recovery?.restore())transmit(peer,body,transient);
+     else queueMicrotask(()=>lost(peer));
+   }
  }
  function send(to,data){
    transmit(peers.get(to),JSON.stringify(compact(data)),data.transient);
@@ -22178,7 +22225,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      if(t>=0&&t<8000)peer.rtt=peer.rtt===null?t:peer.rtt*.56+t*.44;
      if(data.motion===peer.remoteRx&&peer.tx-peer.checked>=5)peer.orderedUntil=now()+2800;
      peer.remoteRx=data.motion;peer.checked=peer.tx;peer.ping=0;
-     if(peer.rtt!==null)quality?.(peer.key,Math.max(1,Math.round(peer.rtt)),peer.path);
+     if(peer.rtt!==null)quality?.(peer.key,Math.max(1,Math.round(peer.rtt)),peer.path,routeNote(peer));
    }else receive(peer.key,data);
  }
  function opened(peer){
@@ -22202,10 +22249,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    };
  }
  function connection(key,attempt=0,ticket=''){
-   const pc=new RTCPeerConnection({iceServers:[
-     {urls:'stun:stun.cloudflare.com:3478'},
-     {urls:'stun:global.stun.twilio.com:3478'}
-   ]});
+   const pc=directRoom.socket();
    const peer=make(key);peer.pc=pc;peer.attempt=attempt;peer.path='direct';
    peer.ticket=ticket||(host?roomToken():'');
    pc.onconnectionstatechange=()=>{
@@ -22218,9 +22262,164 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    }else pc.ondatachannel=e=>attach(peer,e.channel);
    return peer;
  }
+ // The fallback peer is already authenticated. A new direct-only attempt
+ // uses its reliable channel for ICE exchange, never a second invitation.
+ // Old versions ignore the capability marker and keep their original link.
+ function watchRelay(p){
+   const base=p.ch,baseMotion=p.motion;
+   let trial=null,number=0,supported=false,retired=false;
+   const schedule=[6000,30000,90000],start=now();
+   const fresh=c=>active(p)&&trial===c;
+   function control(body){
+     if(!retired&&base.readyState==='open'&&base.bufferedAmount<65536){
+       try{base.send('~'+body);return true}catch{}
+     }
+     return false;
+   }
+   function lanes(play,motion,path){
+     p.ch=play;p.motion=motion;p.path=path;
+     p.rtt=null;p.ping=p.probeAt=p.anchor=p.orderedUntil=0;
+     p.tx=p.rx=p.remoteRx=p.checked=0;
+   }
+   function cancel(c,notify=true){
+     if(!c||c!==trial)return;
+     trial=null;clearTimeout(c.timer);
+     if(notify&&active(p))control('X'+c.n);
+     if(c.switched&&!retired)lanes(base,baseMotion,p.basePath);
+     c.pc.close();
+   }
+   function restore(){
+     if(!trial?.switched||retired||base.readyState!=='open')return false;
+     cancel(trial);return true;
+   }
+   // The last reliable message on the old channel is the hand-off marker.
+   // A faster direct packet can overtake it. Hold those reliable packets
+   // until earlier controls have arrived, never replay stale motion frames.
+   function switchTo(c){
+     if(c.play.readyState!=='open'||c.motion.readyState!=='open'||!control('S'+c.n)){
+       cancel(c);return;
+     }
+     c.switched=true;c.expires=now()+6500;
+     lanes(c.play,c.motion,'direct');
+   }
+   function receiveNew(c,body,fast){
+     if(!fresh(c)||typeof body!=='string'||body.length>16384)return;
+     if(!fast&&body[0]==='~'){
+       const seq=c.times.length;
+       if(!host&&/^~[0-2]$/.test(body)){
+         try{c.play.send(body)}catch{cancel(c)}
+       }else if(host&&c.sent&&body==='~'+seq){
+         c.times.push(now()-c.sent);c.sent=0;
+         if(c.times.length===3){
+           const median=c.times.sort((a,b)=>a-b)[1];
+           if(p.rtt!==null&&median>p.rtt*1.1+10){cancel(c);return}
+           switchTo(c);
+         }
+       }
+       return;
+     }
+     if(!c.confirmed){
+       if(fast)return;
+       if(c.queue.length>=128||(c.bytes+=body.length)>65536){cancel(c);return}
+       c.queue.push(body);return;
+     }
+     if(fast)p.rx++;
+     route(p,body);
+   }
+   async function prepare(c,offer){
+     const pc=c.pc;
+     if(offer)await pc.setRemoteDescription(offer);
+     if(!fresh(c))return;
+     await pc.setLocalDescription(await (host?pc.createOffer():pc.createAnswer()));
+     if(!fresh(c))return;
+     function publish(){
+       if(!fresh(c))return;
+       clearTimeout(c.timer);pc.onicegatheringstatechange=null;
+       try{
+         const body=directRoom.encode(pc.localDescription);
+         if(!body||!control((host?'O':'A')+c.n+body))cancel(c);
+       }catch{cancel(c)}
+     }
+     if(pc.iceGatheringState==='complete')publish();
+     else{
+       c.timer=setTimeout(publish,2400);
+       pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')publish()};
+     }
+   }
+   function startTrial(n,offer){
+     number=n;
+     try{
+       const pc=directRoom.socket();
+       const c=trial={pc,n,queue:[],bytes:0,times:[],expires:now()+14500};
+       const fail=()=>{if(fresh(c)){if(retired)lost(p);else cancel(c)}};
+       c.play=pc.createDataChannel('play',{negotiated:true,id:0});
+       c.motion=pc.createDataChannel('motion',{negotiated:true,id:1,ordered:false,maxRetransmits:0});
+       c.play.onmessage=e=>receiveNew(c,e.data,false);
+       c.motion.onmessage=e=>receiveNew(c,e.data,true);
+       c.play.onclose=fail;
+       pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed')fail()};
+       prepare(c,offer).catch(()=>cancel(c));
+     }catch{cancel(trial)}
+   }
+   function packet(body,fast){
+     if(!active(p)||retired)return;
+     const c=trial;
+     if(body[0]!=='~'){
+       if(c?.confirmed)return;
+       if(fast)p.rx++;
+       route(p,body);return;
+     }
+     if(fast||body.length>4096)return;
+     if(body==='~R'){if(host&&!supported)control('R');supported=true;return}
+     const op=body[1],n=+body[2];
+     if(!Number.isInteger(n)||n<1||n>schedule.length)return;
+     if(op==='X'&&!host&&!c&&n>number){number=n;return}
+     if(op==='O'&&!host&&!c&&n>number){
+       try{startTrial(n,directRoom.decode(body.slice(3),false))}catch{}
+       return;
+     }
+     if(!c||c.n!==n)return;
+     if(op==='X'){cancel(c,false);return}
+     if(op==='A'&&host&&!c.answered){
+       c.answered=true;
+       try{c.pc.setRemoteDescription(directRoom.decode(body.slice(3),true)).catch(()=>cancel(c))}
+       catch{cancel(c)}
+     }
+     if(op==='S'&&!c.confirmed&&(host?c.switched:!c.switched)){
+       if(!host)switchTo(c);
+       if(!fresh(c))return;
+       c.confirmed=true;c.since=now();
+       for(const value of c.queue)route(p,value);
+       c.queue.length=0;
+     }
+   }
+   function retire(){
+     if(!trial?.confirmed)return false;
+     if(!retired){retired=true;p.bridge.close()}
+     return true;
+   }
+   function tick(t){
+     if(retired)return;
+     const c=trial;
+     if(!c){
+       if(host&&supported&&p.path==='relay'&&number<schedule.length&&t-start>=schedule[number])startTrial(number+1);
+     }else if(c.confirmed){
+       if(t-p.heard>3800)restore();
+       else if(t-c.since>=10000&&p.rtt!==null)retire();
+     }else if(t>=c.expires||(!c.switched&&p.basePath==='direct'))cancel(c);
+     else if(host&&!c.switched&&!c.sent&&c.play.readyState==='open'&&c.motion.readyState==='open'){
+       c.sent=t;
+       try{c.play.send('~'+c.times.length)}catch{cancel(c)}
+     }
+   }
+   if(!host)control('R');
+   return {tick,packet,retire,restore,close(){cancel(trial,false)},
+     basePath(value){if(!trial?.switched)p.path=value},
+     pending:()=>!retired&&supported&&(!!trial||number<schedule.length)};
+ }
  function bridgeFailure(p){
    if(!active(p))return;
-   if(p.open){lost(p);return}
+   if(p.open){if(!p.recovery?.retire())lost(p);return}
    if(!host&&p.pass===0&&signal){fallback(p,1);return}
    if(host){
      signal?.post('failed',p.key,p.tag);
@@ -22243,8 +22442,9 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    // A single fresh allocation, on the same seat, recovers a stalled TURN
    // handshake. The attempt suffix makes every late setup message harmless.
    p.ticket=ticket;p.pass=pass;p.tag=ticket+pass;
+   p.localInfo=old.localInfo||(old.noIce?{external:false}:null);p.remoteInfo=old.remoteInfo;
    p.confirming=host;
-   p.path='checking';p.expiry=now()+(host?23500:pass?17000:13200);
+   p.basePath=p.path='checking';p.expiry=now()+(host?23500:pass?17000:13200);
    if(!host){
      reach?.(pass?'relayAgain':'relay');
      retryAt=now()+1700;signal.post('rescue',id,p.tag);
@@ -22254,10 +22454,14 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
        invite(value){if(active(p)&&!p.open)signal?.post('bridge',key,value)},
        connected(ch,motion){
          if(!active(p))return;
-         p.ch=ch;p.motion=motion;opened(p);
+         p.ch=ch;p.motion=motion;p.recovery=watchRelay(p);opened(p);
        },
-       packet(body,fast){if(fast)p.rx++;route(p,body)},
-       path(value){if(active(p))p.path=value},
+       packet(body,fast){p.recovery?.packet(body,fast)},
+       path(value){
+         if(!active(p))return;
+         p.basePath=value;
+         if(p.recovery)p.recovery.basePath(value);else p.path=value;
+       },
        failed(){bridgeFailure(p)}
      });
    }catch{bridgeFailure(p)}
@@ -22268,6 +22472,10 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    if(!active(p))return;
    if(p.open){lost(p);return}
    if(p.tag){if(timeout)bridgeFailure(p);return}
+   // Avoid throwing away a nominated ICE pair while DTLS is still opening.
+   if(timeout&&!p.restarting&&!p.grace&&['connected','completed'].includes(p.pc?.iceConnectionState)){
+     p.grace=true;p.expiry=now()+3000;return;
+   }
    if(p.restarting){if(timeout){if(p.ticket)fallback(p);else lost(p)}return}
    // Both endpoints have already confirmed destination-dependent mappings.
    // Retry with TURN candidates included instead of repeating identical checks.
@@ -22295,7 +22503,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
      stopped=true;clearTimeout(timer);pc.onicecandidate=pc.onicegatheringstatechange=null;p.endGather=null;
    };
    const unavailable=()=>{
-     stop();
+     stop();p.localInfo={external:false};
      if(host){
        p.noIce=true;p.expiry=now()+19000;
        signal.post('relayOnly',p.key,p.ticket,p.via);
@@ -22434,7 +22642,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    if(kind==='relayOnly'){
      if(p&&p.ticket!==body)return;
      if(!p){p=make('host');p.ticket=body}
-     fallback(p);return;
+     p.remoteInfo={external:false};fallback(p);return;
    }
    if(kind==='full'&&!p){stopSignal();problem('房间已满，请等有人离开再加入。');return}
    if(kind==='unavailable'&&+body===(p?.restarting?1:p?.attempt||0)){
@@ -22522,6 +22730,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
        if(t>=p.expiry)stalled(p,true);
        continue;
      }
+     p.recovery?.tick(t);
      if(t-p.heard>12000){lost(p);continue}
      if(t>=p.probeAt&&(!p.ping||t-p.ping>2500)){
        p.ping=t;p.probeAt=t+690;
@@ -22556,7 +22765,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
 const evadeSpeedFactor=5;
 const guerrilla={duration:3,speed:1.5,chance:.2};
 const killHeal=5;
-// One clock for both skills. Keep damage fractional until it reaches the HUD.
+// Each cast starts its own clock. Only one body can be active at a time.
 const formSkill={duration:10,cooldown:40,blend:.45,shrinkSpeed:1.4};
 function bodyScaleAt(form,cd){
  if(!form||!cd)return 1;
@@ -22566,8 +22775,17 @@ function bodyScaleAt(form,cd){
 }
 function bodySpeed(form){return form<0?formSkill.shrinkSpeed:form>0?0.7:1}
 function healthLimit(unit,base){return base*(unit?.form===1?5:1)}
+function formWait(unit,form){return (form<0?unit.shrinkCd:unit.growCd)??unit.formCd??0}
+function formTime(unit){return Math.max(0,unit.formCd-formSkill.cooldown+formSkill.duration)}
+function resetForms(unit){
+ unit.form=unit.shrinkReady=unit.growReady=unit.shrinkCd=unit.growCd=unit.formCd=0;
+ unit.size=1;
+}
 function advanceForm(unit,now){
- unit.formCd=Math.max(0,(unit.formReady||0)-now);
+ unit.shrinkCd=Math.max(0,(unit.shrinkReady||0)-now);
+ unit.growCd=Math.max(0,(unit.growReady||0)-now);
+ // The newest cast drives the visual transition and the legacy wire field.
+ unit.formCd=Math.max(unit.shrinkCd,unit.growCd);
  if(unit.form&&(!unit.hp||unit.formCd<=formSkill.cooldown-formSkill.duration)){
    if(unit.form===1)unit.hp/=5;
    unit.form=0;
@@ -22575,9 +22793,12 @@ function advanceForm(unit,now){
  unit.size=bodyScaleAt(unit.form,unit.formCd);
 }
 function beginForm(unit,form,now){
- if((form!==-1&&form!==1)||!(unit.hp>0)||(unit.formReady||0)>now)return false;
+ if((form!==-1&&form!==1)||!(unit.hp>0))return false;
  advanceForm(unit,now);
- unit.form=form;unit.formReady=now+formSkill.cooldown;unit.formCd=formSkill.cooldown;
+ if(unit.form||formWait(unit,form)>0)return false;
+ if(form<0){unit.shrinkReady=now+formSkill.cooldown;unit.shrinkCd=formSkill.cooldown}
+ else{unit.growReady=now+formSkill.cooldown;unit.growCd=formSkill.cooldown}
+ unit.form=form;unit.formCd=formSkill.cooldown;
  if(form===1)unit.hp*=5;
  return true;
 }
@@ -22813,6 +23034,7 @@ function createMatch(L,name,invitation,events,operation=null){
    const players=Array.from(roster.values(),b=>({
      id:b.id,name:b.name,team:b.team,hp:Math.ceil(b.hp),kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
      form:b.form||0,formCd:Math.round((b.formCd||0)*1000)/1000,
+     shrinkCd:Math.round((b.shrinkCd||0)*1000)/1000,growCd:Math.round((b.growCd||0)*1000)/1000,
      headScale:bigHead&&phase!=='lobby'?Math.round(headScaleAt(b,now)*1000)/1000:1,
      spinPitch:running&&b.hp?b.spinPitch:undefined,
      sliding:!!(running&&b.hp&&b.sliding&&now-b.last<.8),
@@ -22891,7 +23113,7 @@ function createMatch(L,name,invitation,events,operation=null){
    const elapsed=m.duration-m.remaining,earned=Math.floor((elapsed+1e-7)/30);
    if(!m.players.every(b=>b&&typeof b.id==='string'&&typeof b.name==='string'&&b.name.length<=12&&
       [b.hp,b.life,b.kills,b.deaths,b.spawnIn,b.shield,b.scanLeft].every(n=>Number.isFinite(n)&&n>=0)&&
-       [-1,0,1].includes(b.form??0)&&Number.isFinite(b.formCd??0)&&(b.formCd??0)>=0&&(b.formCd??0)<=formSkill.cooldown&&
+       [-1,0,1].includes(b.form??0)&&[b.formCd,b.shrinkCd,b.growCd].every(v=>v===undefined||Number.isFinite(v)&&v>=0&&v<=formSkill.cooldown)&&
        Number.isFinite(b.headScale??1)&&(b.headScale??1)>=1&&(b.headScale??1)<=(m.bigHead?headRules.initial+headRules.step*b.kills:1)&&
        Number.isInteger(b.hp)&&b.hp<=healthLimit(b,m.maxHp)&&b.scanLeft<=4.000001&&Number.isInteger(b.used)&&b.used>=0&&b.used<=earned&&
       (b.team===0||b.team===1)&&
@@ -22933,7 +23155,7 @@ function createMatch(L,name,invitation,events,operation=null){
    net.cancelInvites?.();
    receipts.length=0;phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
    for(const b of roster.values()){
-     b.kills=b.deaths=b.slot=b.scanUntil=b.used=b.formReady=b.formCd=b.morphId=0;b.pos=null;
+     b.kills=b.deaths=b.slot=b.scanUntil=b.used=b.morphId=0;resetForms(b);b.pos=null;
      b.headBase=headRules.initial;b.headFrom=clock()+headRules.grace;
    }
    if(coop){
@@ -22974,7 +23196,7 @@ function createMatch(L,name,invitation,events,operation=null){
      net.resumeInvites?.();
      for(const b of roster.values()){
        b.used=b.scanUntil=b.kills=b.deaths=b.spawn=b.shield=b.pull=0;
-       b.hp=maxHp;b.form=b.formReady=b.formCd=0;b.size=1;b.pos=null;b.peek=null;
+       b.hp=maxHp;resetForms(b);b.pos=null;b.peek=null;
      }
      publish(true);
    }
@@ -23304,7 +23526,7 @@ function createMatch(L,name,invitation,events,operation=null){
      let revived=false;
      for(const b of roster.values()){
        if(b.id!==id&&now-b.seen>16){leavePlayer(b.id);continue}
-       if(phase==='play'&&b.formReady){
+       if(phase==='play'&&(b.form||b.shrinkCd||b.growCd)){
          const prev=b.size;
          advanceForm(b,now);
          if(prev!==b.size){
@@ -23334,7 +23556,7 @@ function createMatch(L,name,invitation,events,operation=null){
  const net=createRoomNet(code,id,{
    ready(){started=true;seen=clock();lastPulse=-Infinity;if(isHost)publish(true);else pulse()},
    receive,problem:events.error,notice:events.notice,reach:events.reach,
-   quality(other,ms,path){if(!closed&&phase==='lobby')events.quality?.(other,ms,path)},
+   quality(other,ms,path,hint){if(!closed&&phase==='lobby')events.quality?.(other,ms,path,hint)},
    disconnected(other){if(!closed&&isHost&&roster.has(other))leavePlayer(other)}
  });
  function leave(){
@@ -24290,7 +24512,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      }
    }
    $('modeBasics').insertAdjacentHTML('beforeend',row('squad','变身技能',
-     (touch?'点「缩小」':k('KeyO')+' 缩小')+'至 ⅓，移速变为 '+formSkill.shrinkSpeed+' 倍。'+(touch?'点「巨化」':k('KeyP')+' 巨化')+'至 2.5 倍，跳跃高度变为 '+map.jump.giantHeight+' 倍，生命和上限变为 5 倍，移速降低 30%。两种形态持续 '+formSkill.duration+' 秒，发动后共用 '+formSkill.cooldown+' 秒冷却。结束按剩余生命比例还原。'));
+     (touch?'点「缩小」':k('KeyO')+' 缩小')+'至 ⅓，移速变为 '+formSkill.shrinkSpeed+' 倍。'+(touch?'点「巨化」':k('KeyP')+' 巨化')+'至 2.5 倍，跳跃高度变为 '+map.jump.giantHeight+' 倍，生命和上限变为 5 倍，移速降低 30%。每次持续 '+formSkill.duration+' 秒，两种技能从发动起各自冷却 '+formSkill.cooldown+' 秒。变身结束后可使用另一种就绪的技能，巨化结束按剩余生命比例还原。'));
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],
      [k('Space'),'跳跃 / 攀爬'],[k('ShiftLeft')+' → '+k('ControlLeft'),'疾跑滑铲'],team?[k('KeyR'),'换弹']:[k('KeyV'),'切换倍率']];
    $('modeKeys').innerHTML=touch?'<span>左手控制移动</span><span>右侧滑屏瞄准</span><span>按住开火键可拖动压枪</span><span>点齿轮调整键位</span>':bar.map(([buttons,label])=>'<span>'+buttons+' '+label+'</span>').join('');
@@ -25251,7 +25473,7 @@ function initRound(options=null){
  for(const list of avatars)for(const actor of list)actor.root.visible=false;
  for(const f of fx)if(f.m)flashPool.push(f.m);
  for(let m of flashPool)m.visible=false;fx=[];
- a={p,bots,hard,randomStart,operator,wave,baseHp:maxHp,maxHp,hp:maxHp,form:0,formCd:0,headScale:1,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,running:false,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
+ a={p,bots,hard,randomStart,operator,wave,baseHp:maxHp,maxHp,hp:maxHp,form:0,formCd:0,shrinkCd:0,growCd:0,headScale:1,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,running:false,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
    weapons:createGameLoadout(),actions:createRoundActions(L),zoom:3.5,lens:3.5,scopePower:3.5,cant:0,focus:null,zoomTip:0,beam:null,
    opticView:{open:0,radius:0,u:0,v:0},swing:0,contact:0,cycle:0,handed:1,inspect:0,inspectQueued:false,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1},
@@ -25510,6 +25732,7 @@ function syncRoom(state,me){
  a.baseHp=state.maxHp;a.maxHp=healthLimit(me,state.maxHp);
  if(me.form&&me.form!==a.form&&me.hp)showForm(me.form);
  a.form=me.form||0;a.formCd=me.formCd||0;a.headScale=me.headScale||1;
+ a.shrinkCd=formWait(me,-1);a.growCd=formWait(me,1);
  p.size=bodyScaleAt(a.form,a.formCd);
  a.hp=me.hp;
  const next=[],used=[0,0];
@@ -26013,8 +26236,12 @@ function showForm(form){
 }
 function useForm(form){
  if(a.complete||!a.hp)return;
- if(a.formCd>0){
-   tip('变身冷却中  ·  '+Math.ceil(a.formCd)+' 秒后可用',1.2);return;
+ const cd=formWait(a,form);
+ if(cd>0){
+   tip((form<0?'缩小':'巨化')+'冷却中  ·  '+Math.ceil(cd)+' 秒后可用',1.2);return;
+ }
+ if(a.form&&formTime(a)>0){
+   tip('当前变身结束后可用  ·  剩余 '+Math.ceil(formTime(a))+' 秒',1.2);return;
  }
  if(a.pvp||a.party){match?.morph(form);return}
  const owner=a.operator||a;
@@ -26025,11 +26252,14 @@ function updateForm(dt){
  if(a.pvp||a.party){
    // Interpolate only visual time. The host owns health, duration and cooldown.
    a.formCd=Math.max(0,a.formCd-dt);
+   a.shrinkCd=Math.max(0,formWait(a,-1)-dt);
+   a.growCd=Math.max(0,formWait(a,1)-dt);
    p.size=bodyScaleAt(a.form,a.formCd);
  }else{
    const owner=a.operator||a;
    advanceForm(owner,a.t);
    a.form=owner.form||0;a.formCd=owner.formCd;p.size=owner.size;
+   a.shrinkCd=owner.shrinkCd;a.growCd=owner.growCd;
    if(a.operator)a.hp=owner.hp;
    a.maxHp=healthLimit(owner,a.baseHp);
  }

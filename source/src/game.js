@@ -453,7 +453,7 @@ function initRound(options=null){
  for(const list of avatars)for(const actor of list)actor.root.visible=false;
  for(const f of fx)if(f.m)flashPool.push(f.m);
  for(let m of flashPool)m.visible=false;fx=[];
- a={p,bots,hard,randomStart,operator,wave,baseHp:maxHp,maxHp,hp:maxHp,form:0,formCd:0,headScale:1,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,running:false,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
+ a={p,bots,hard,randomStart,operator,wave,baseHp:maxHp,maxHp,hp:maxHp,form:0,formCd:0,shrinkCd:0,growCd:0,headScale:1,allies:[],raidSeen:new Set(),serial:0,st:station,t:0,rushEnd:0,rushShells:0,burn:null,douse:0,kills:0,zone:L.zoneAt(p.x,p.z,p.y),ads:0,sprint:0,running:false,move:0,phase:0,slot:0,swap:0,swapT:0,reload:-1,
    weapons:createGameLoadout(),actions:createRoundActions(L),zoom:3.5,lens:3.5,scopePower:3.5,cant:0,focus:null,zoomTip:0,beam:null,
    opticView:{open:0,radius:0,u:0,v:0},swing:0,contact:0,cycle:0,handed:1,inspect:0,inspectQueued:false,
    recoil:{pitch:{value:0,speed:0},yaw:{value:0,speed:0},lift:0,drift:0,idle:1},
@@ -712,6 +712,7 @@ function syncRoom(state,me){
  a.baseHp=state.maxHp;a.maxHp=healthLimit(me,state.maxHp);
  if(me.form&&me.form!==a.form&&me.hp)showForm(me.form);
  a.form=me.form||0;a.formCd=me.formCd||0;a.headScale=me.headScale||1;
+ a.shrinkCd=formWait(me,-1);a.growCd=formWait(me,1);
  p.size=bodyScaleAt(a.form,a.formCd);
  a.hp=me.hp;
  const next=[],used=[0,0];
@@ -1215,8 +1216,12 @@ function showForm(form){
 }
 function useForm(form){
  if(a.complete||!a.hp)return;
- if(a.formCd>0){
-   tip('变身冷却中  ·  '+Math.ceil(a.formCd)+' 秒后可用',1.2);return;
+ const cd=formWait(a,form);
+ if(cd>0){
+   tip((form<0?'缩小':'巨化')+'冷却中  ·  '+Math.ceil(cd)+' 秒后可用',1.2);return;
+ }
+ if(a.form&&formTime(a)>0){
+   tip('当前变身结束后可用  ·  剩余 '+Math.ceil(formTime(a))+' 秒',1.2);return;
  }
  if(a.pvp||a.party){match?.morph(form);return}
  const owner=a.operator||a;
@@ -1227,11 +1232,14 @@ function updateForm(dt){
  if(a.pvp||a.party){
    // Interpolate only visual time. The host owns health, duration and cooldown.
    a.formCd=Math.max(0,a.formCd-dt);
+   a.shrinkCd=Math.max(0,formWait(a,-1)-dt);
+   a.growCd=Math.max(0,formWait(a,1)-dt);
    p.size=bodyScaleAt(a.form,a.formCd);
  }else{
    const owner=a.operator||a;
    advanceForm(owner,a.t);
    a.form=owner.form||0;a.formCd=owner.formCd;p.size=owner.size;
+   a.shrinkCd=owner.shrinkCd;a.growCd=owner.growCd;
    if(a.operator)a.hp=owner.hp;
    a.maxHp=healthLimit(owner,a.baseHp);
  }

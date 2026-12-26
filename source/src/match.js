@@ -3,7 +3,7 @@
 const evadeSpeedFactor=5;
 const guerrilla={duration:3,speed:1.5,chance:.2};
 const killHeal=5;
-// One clock for both skills. Keep damage fractional until it reaches the HUD.
+// Each cast starts its own clock. Only one body can be active at a time.
 const formSkill={duration:10,cooldown:40,blend:.45,shrinkSpeed:1.4};
 function bodyScaleAt(form,cd){
  if(!form||!cd)return 1;
@@ -13,8 +13,17 @@ function bodyScaleAt(form,cd){
 }
 function bodySpeed(form){return form<0?formSkill.shrinkSpeed:form>0?0.7:1}
 function healthLimit(unit,base){return base*(unit?.form===1?5:1)}
+function formWait(unit,form){return (form<0?unit.shrinkCd:unit.growCd)??unit.formCd??0}
+function formTime(unit){return Math.max(0,unit.formCd-formSkill.cooldown+formSkill.duration)}
+function resetForms(unit){
+ unit.form=unit.shrinkReady=unit.growReady=unit.shrinkCd=unit.growCd=unit.formCd=0;
+ unit.size=1;
+}
 function advanceForm(unit,now){
- unit.formCd=Math.max(0,(unit.formReady||0)-now);
+ unit.shrinkCd=Math.max(0,(unit.shrinkReady||0)-now);
+ unit.growCd=Math.max(0,(unit.growReady||0)-now);
+ // The newest cast drives the visual transition and the legacy wire field.
+ unit.formCd=Math.max(unit.shrinkCd,unit.growCd);
  if(unit.form&&(!unit.hp||unit.formCd<=formSkill.cooldown-formSkill.duration)){
    if(unit.form===1)unit.hp/=5;
    unit.form=0;
@@ -22,9 +31,12 @@ function advanceForm(unit,now){
  unit.size=bodyScaleAt(unit.form,unit.formCd);
 }
 function beginForm(unit,form,now){
- if((form!==-1&&form!==1)||!(unit.hp>0)||(unit.formReady||0)>now)return false;
+ if((form!==-1&&form!==1)||!(unit.hp>0))return false;
  advanceForm(unit,now);
- unit.form=form;unit.formReady=now+formSkill.cooldown;unit.formCd=formSkill.cooldown;
+ if(unit.form||formWait(unit,form)>0)return false;
+ if(form<0){unit.shrinkReady=now+formSkill.cooldown;unit.shrinkCd=formSkill.cooldown}
+ else{unit.growReady=now+formSkill.cooldown;unit.growCd=formSkill.cooldown}
+ unit.form=form;unit.formCd=formSkill.cooldown;
  if(form===1)unit.hp*=5;
  return true;
 }
@@ -260,6 +272,7 @@ function createMatch(L,name,invitation,events,operation=null){
    const players=Array.from(roster.values(),b=>({
      id:b.id,name:b.name,team:b.team,hp:Math.ceil(b.hp),kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
      form:b.form||0,formCd:Math.round((b.formCd||0)*1000)/1000,
+     shrinkCd:Math.round((b.shrinkCd||0)*1000)/1000,growCd:Math.round((b.growCd||0)*1000)/1000,
      headScale:bigHead&&phase!=='lobby'?Math.round(headScaleAt(b,now)*1000)/1000:1,
      spinPitch:running&&b.hp?b.spinPitch:undefined,
      sliding:!!(running&&b.hp&&b.sliding&&now-b.last<.8),
@@ -338,7 +351,7 @@ function createMatch(L,name,invitation,events,operation=null){
    const elapsed=m.duration-m.remaining,earned=Math.floor((elapsed+1e-7)/30);
    if(!m.players.every(b=>b&&typeof b.id==='string'&&typeof b.name==='string'&&b.name.length<=12&&
       [b.hp,b.life,b.kills,b.deaths,b.spawnIn,b.shield,b.scanLeft].every(n=>Number.isFinite(n)&&n>=0)&&
-       [-1,0,1].includes(b.form??0)&&Number.isFinite(b.formCd??0)&&(b.formCd??0)>=0&&(b.formCd??0)<=formSkill.cooldown&&
+       [-1,0,1].includes(b.form??0)&&[b.formCd,b.shrinkCd,b.growCd].every(v=>v===undefined||Number.isFinite(v)&&v>=0&&v<=formSkill.cooldown)&&
        Number.isFinite(b.headScale??1)&&(b.headScale??1)>=1&&(b.headScale??1)<=(m.bigHead?headRules.initial+headRules.step*b.kills:1)&&
        Number.isInteger(b.hp)&&b.hp<=healthLimit(b,m.maxHp)&&b.scanLeft<=4.000001&&Number.isInteger(b.used)&&b.used>=0&&b.used<=earned&&
       (b.team===0||b.team===1)&&
@@ -380,7 +393,7 @@ function createMatch(L,name,invitation,events,operation=null){
    net.cancelInvites?.();
    receipts.length=0;phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
    for(const b of roster.values()){
-     b.kills=b.deaths=b.slot=b.scanUntil=b.used=b.formReady=b.formCd=b.morphId=0;b.pos=null;
+     b.kills=b.deaths=b.slot=b.scanUntil=b.used=b.morphId=0;resetForms(b);b.pos=null;
      b.headBase=headRules.initial;b.headFrom=clock()+headRules.grace;
    }
    if(coop){
@@ -421,7 +434,7 @@ function createMatch(L,name,invitation,events,operation=null){
      net.resumeInvites?.();
      for(const b of roster.values()){
        b.used=b.scanUntil=b.kills=b.deaths=b.spawn=b.shield=b.pull=0;
-       b.hp=maxHp;b.form=b.formReady=b.formCd=0;b.size=1;b.pos=null;b.peek=null;
+       b.hp=maxHp;resetForms(b);b.pos=null;b.peek=null;
      }
      publish(true);
    }
@@ -751,7 +764,7 @@ function createMatch(L,name,invitation,events,operation=null){
      let revived=false;
      for(const b of roster.values()){
        if(b.id!==id&&now-b.seen>16){leavePlayer(b.id);continue}
-       if(phase==='play'&&b.formReady){
+       if(phase==='play'&&(b.form||b.shrinkCd||b.growCd)){
          const prev=b.size;
          advanceForm(b,now);
          if(prev!==b.size){
@@ -781,7 +794,7 @@ function createMatch(L,name,invitation,events,operation=null){
  const net=createRoomNet(code,id,{
    ready(){started=true;seen=clock();lastPulse=-Infinity;if(isHost)publish(true);else pulse()},
    receive,problem:events.error,notice:events.notice,reach:events.reach,
-   quality(other,ms,path){if(!closed&&phase==='lobby')events.quality?.(other,ms,path)},
+   quality(other,ms,path,hint){if(!closed&&phase==='lobby')events.quality?.(other,ms,path,hint)},
    disconnected(other){if(!closed&&isHost&&roster.has(other))leavePlayer(other)}
  });
  function leave(){
