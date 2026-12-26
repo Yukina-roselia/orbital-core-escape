@@ -79,6 +79,15 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      links:[[-33,-38],[30.4,6.5],[54,7]]}];
  const buildingIds={蓝室:'H1',浮力:'H2',离心:'H3',黑室:'H4'};
  const charts=new Map(),E=L.extra;
+ if(E.north){
+   Object.assign(plans[1],{title:'核心区与北区',mx:4.6,mz:-43,spanX:134,spanZ:155});
+   plans[1].labels.push(['宿舍楼',-41,-99],['宿舍沙地',-16,-92.8],['中控门厅',0,-110],
+     ['中控桥',0,-71],['东沙地',22,-99],['二员',45,-97]);
+   plans[1].links.push([-34.8,-91.7],[-34.8,-106.3]);
+   Object.assign(plans[2],{title:'宿舍二楼与实验池',mx:0,mz:-42,spanX:126,spanZ:151});
+   plans[2].labels.push(['宿舍楼',-46,-99]);
+   plans[2].links.push([-34.8,-91.7],[-34.8,-106.3]);
+ }
  if(arena){
    plans.length=2;
    plans[1]={title:arena.name+'   /   '+arena.w+' × '+arena.d+' m',mx:0,mz:0,spanX:arena.w+4,spanZ:arena.d+4,links:[],rooms:L.footprint,
@@ -105,7 +114,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  for(const r of E.floors){
    const n=E.level(r.group,r.x,r.z,r.h+r.rise/2);
    plans[n].rooms.push(r);
-   if(r.rise&&(r.style==='stair'||r.style==='foyer')){
+   if(r.rise&&(r.style==='stair'||r.style==='foyer'||r.style==='northStep')){
      const a=E.level(r.group,r.x,r.z,r.h),b=E.level(r.group,r.x,r.z,r.h+r.rise);
      if(a!==n)plans[a].rooms.push(r);
      if(b!==n&&b!==a)plans[b].rooms.push(r);
@@ -176,13 +185,13 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const x1=X(r.x-r.w/2),z1=Z(r.z-r.d/2);
      if(!expanded&&(x1>w||z1>h||x1+r.w*k<0||z1+r.d*k<0))continue;
      const outdoor=r.group==='road'||r.group==='court'||r.group==='south'&&r.z>15;
-     const building=r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
+     const building=r.group==='north'?({sand:'#947453',trench:'#254b59',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
        L.east.inside(r.x,r.z)||r.group==='fold'?'#346361':r.group==='court'&&Math.abs(r.z)<=16?'#546875':
        outdoor?'#42606b':'#455c70';
      rect(x1,z1,r.w*k+.32,r.d*k+.32,r.style==='ring'?'#546d7e':r.style==='pit'&&!r.rise?'#1b3656':
        r.rise&&r.style!=='grade'&&r.style!=='ramp'?'#987038':building);
    }
-   for(let j=-65;j<=70;j+=5){rect(X(j),0,1,h,'#ffffff0e');rect(0,Z(j),w,1,'#ffffff0e')}
+   for(let j=E.north&&level!==3?-120:-65;j<=70;j+=5){rect(X(j),0,1,h,'#ffffff0e');rect(0,Z(j),w,1,'#ffffff0e')}
    if(duel){
      for(const t of [-1,1])rect(X(-11.92),Z(t>0?9.8:-13.88),23.84*k,4.08*k,t>0?'#ff842940':'#27afff47');
      circle(X(0),Z(0),3.33*k,'#f8c785bb',expanded?2:1);circle(X(0),Z(0),1.87*k,'#9bcfc8ac',1);
@@ -199,7 +208,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      g.restore();
    }
    for(let b of expanded?plan.edges:plan.edgesAt(mx,mz)){
-     if(b.kind==='beam'||b.kind==='deck'||b.kind==='planter'&&b.base>0||b.style==='h1array'||b.style==='h1dishes')continue;
+     if(b.kind==='beam'||b.kind==='deck'||b.group==='north'&&b.z===-60&&b.style==='pier'||b.kind==='planter'&&b.base>0||b.style==='h1array'||b.style==='h1dishes')continue;
      if(!expanded&&(X(b.x1)>w||Z(b.z1)>h||X(b.x2)<0||Z(b.z2)<0))continue;
      if(b.kind==='step'){
        if(b.style==='ramp')continue;
@@ -211,7 +220,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    }
    if(level===1&&expanded&&!arena){
      // Mark the two walk-through portals below the executive floor.
-     for(const [u,v,d] of [[0,-45,0],[0,18,0],[-24,25.9,1],[27,24.4,1]]){
+     for(const [u,v,d] of [...(E.north?[[-30,-60,0],[0,-60,0],[49.5,-60,0]]:[]),[0,-45,0],[0,18,0],[-24,25.9,1],[27,24.4,1]]){
        g.save();g.translate(X(u),Z(v));g.rotate(d*PI*.5);
        for(const dir of [-1,1])path([[-3,dir*2],[0,dir*4],[3,dir*2]],'#8de1e7',1.55);
        g.restore();
@@ -243,7 +252,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const half=Math.ceil(g.measureText(title).width*.5)+4;
      const posX=Math.min(w-half-3,Math.max(half+3,X(u)));
      rect(posX-half,Z(v)-font*.77,2*half,font*1.54,'#081825ea');
-     const color=name==='南闸'||name==='南庭'?'#ffac68':name==='北闸'||name==='北庭'?'#79d3ff':name.endsWith('梯')||name==='滑索'?'#ffc462':name.includes('广场')||name==='中庭'||name==='北阶花园'?'#9fe2eb':white;
+     const color=v< -60?(name.includes('沙地')?'#ffd190':'#98f6e9'):name==='南闸'||name==='南庭'?'#ffac68':name==='北闸'||name==='北庭'?'#79d3ff':name.endsWith('梯')||name==='滑索'?'#ffc462':name.includes('广场')||name==='中庭'||name==='北阶花园'?'#9fe2eb':white;
      text(title,posX,Z(v),font,color,'center');
    }
    }

@@ -112,7 +112,7 @@ function bindings(){
  ]:null;
  const guide=v?teamGuide:duel?duelGuide:yard?yardGuide:campusGuide;
  if(hard&&!v)guide[0]='困难模式有 '+mission.count(worlds[selected].L)+' 名守卫，每局随机巡逻。小心在拐角埋伏的忍者，横移躲开太刀突刺。随机刷新 '+mission.supplyCount(worlds[selected].L)+' 个补给箱，每个最多回复 '+mission.supplyHp+' 血，补满弹匣和备弹。组队时全员阵亡即失败。';
- if(v?.bigHead)guide[0]+=' 大头模式下，击杀长大，阵亡或久未击杀会缩小。';
+ if(v?.bigHead)guide[0]+=' 大头超过 2.5 倍后，每长大 0.5 倍生命 +3%，最多 +30%。阵亡或久未击杀会缩小。';
  guideParts.forEach((el,i)=>el.textContent=guide[i]);
  $('bindings').replaceChildren();
  const rows=[
@@ -277,7 +277,10 @@ async function buildCore(w){
    await bootProgress(52);
    east=createEastLink(T,renderer,L.east);
    await bootProgress(57);
-   expansion=createExpansionScene(T,renderer,L.extra);
+   // Share the GPU scene. Separate immutable layouts keep the open passages
+   // out of PvP, ordinary rounds and their bullet tests and minimaps.
+   w.hardL=createLayout(true);
+   expansion=createExpansionScene(T,renderer,L.extra,w.hardL.extra.north);
    if(touch)for(const {scene:wing} of [west,east,expansion]){
      // Static groups have their final local transforms after construction.
      // The sky, lights and climbing hands continue to follow the player.
@@ -290,7 +293,7 @@ async function buildCore(w){
    await bootProgress(65);
    w.surfaces=createImpactSurfaces(T,[scene,west.scene,east.scene,expansion.scene],
      new Set([vm.grips,vm.brace,...station.supplies.map(s=>s.mesh)]));
-   Object.assign(w,await createNavigation(L,t=>bootProgress(65+Math.floor(t*6))));
+   Object.assign(w,await createNavigation(w.hardL,t=>bootProgress(65+Math.floor(t*6))));
    w.actors=L.spawns.map((s,i)=>addActor(createGuard(s[2],undefined,posts[i]),scene));
    w.station=station;
 }
@@ -427,6 +430,10 @@ function placeSupplies(locations){
  }
 }
 function initRound(options=null){
+ const w=worlds[L.id];
+ L=options&&w.hardL?w.hardL:w.L;
+ const nextHud=L===w.hardL?(w.hardHud??=createHUD($('hud'),L,key,touch)):w.hud;
+ if(hud!==nextHud){hud=nextHud;hud.resize()}
  const hard=!!options,maxHp=hard?(options.maxHp??mission.defaultHp):100;
  audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(worlds[L.id].surfaces);autoLoad=0;
  p={...L.spawn,size:1,radius:.36,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
@@ -598,7 +605,8 @@ function connectRoom(name,code,operation=null){
  if(!ready)makeScene();
  if(!ready){roomUI.error('无法启动游戏，请检查浏览器硬件加速');return}
  warmRoom();
- match=createMatch(L,name,code,{
+ match=createMatch(worlds[L.id].L,name,code,{
+   coopLayout:id=>worlds[id].hardL||worlds[id].L,
    selectMap:chooseMap,prepared:id=>ready&&L.id===id,
    lobby(state){
      if(mode!=='home'){
@@ -2239,7 +2247,7 @@ function render(dt){
  const section=L.extra.section(v.x,v.z,v.y);
  camera.updateMatrixWorld();
  cameraFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
- const visible=L.arena?{}:expansion.prepare(section,v,cameraFrustum);
+ const visible=L.arena?{}:expansion.prepare(section,v,cameraFrustum,!!L.extra.north);
  const behindEastBend=!L.arena&&(v.x>=28||v.x>20&&!cameraFrustum.intersectsBox(east.door)&&!cameraFrustum.intersectsBox(east.courtyard));
  camera.layers.mask=L.arena||section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
  for(let b of a.party?a.bots.concat(a.allies):a.bots){
@@ -2248,7 +2256,7 @@ function render(dt){
    if(b.vaporized&&!b.hp){b.actor.root.visible=false;continue}
    const region=L.extra.section(bx,bz,by);
    b.actor.root.visible=L.arena?true:region?expansion.shows(region,bz):bx>=19.7?visible.east:L.inLab(bx,bz)
-     ? visible.west&&(v.x< -14&&v.z< -12||v.x<=-23||section==='road')
+     ? visible.west&&(v.x< -14&&v.z< -12||v.x<=-23||section==='road'||section==='north')
      : (camera.layers.mask&2)!==0||bx< -11.7&&v.x> -23;
    const mark=scanning&&b.hp>0;
    if(!b.actor.root.visible&&!mark)continue;

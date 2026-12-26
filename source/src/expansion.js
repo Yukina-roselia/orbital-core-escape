@@ -96,7 +96,7 @@ function labLighting(plan){
 
 // Shared, batched material library. The doors in each building line up with
 // the collision cuts in createExpansion, including the stacked stair landings.
-function createExpansionScene(T,renderer,plan){
+function createExpansionScene(T,renderer,plan,north=null){
  const scene=new T.Scene(),K=campusBuilder(T,scene,labLighting(plan)),G=createGardens(K);
  const {box,beam,mesh,sign,rod,tile,stamp,mat,layer,groups}=K;
  const pi=Math.PI,tau=pi*2,half=pi/2,{sin,cos}=Math;
@@ -356,7 +356,7 @@ function createExpansionScene(T,renderer,plan){
      group==='road'&&z===-45&&x<=-35.9?'foyerFront':
      group==='spin'&&x===-24?'spinEdge':
      group==='south'&&x===27?'apronEdge':'');
-   layer(edge||(group==='court'?courtyard(z):group==='blue'&&z===-45?'front':group==='blue'&&z===-23?'back':group));
+   layer(b.sealed?'closedGates':edge||(group==='court'?courtyard(z):group==='blue'&&z===-45?'front':group==='blue'&&z===-23?'back':group));
    if(kind==='wall'||kind==='beam'){panel(b);return}
    if(kind==='step'){
      if(s==='ramp'||s==='h1red'||s==='pit')return;
@@ -879,7 +879,7 @@ function createExpansionScene(T,renderer,plan){
    patch(x,y,-45.43,14.1,8.45);
    layer('road');
  }
- for(const x of [-43,-30,-13,0,14,28,40]){
+ for(const x of [-43,-33.52,-13,5.63,14,28,40]){
    const y=roadY(x);
    cyl(x,y+3.8,-59.862,.083,7.6,steel,9);
    for(const q of [-1,1]){
@@ -894,6 +894,7 @@ function createExpansionScene(T,renderer,plan){
  detailLaboratories(K,G,plan,{patch,pool,hot,shade,cyl,frame,iron,silver,ice,navy,steel,white,blue,acid,amber,red,gold,
    plate,signpost,fixture,hazard,screen,monitor,drinks,glass,etched,fade});
  buildCourt(K,G,plan,{patch,pool,shade,cyl,signpost,fixture,hazard,white,blue,acid,amber,deck});
+ const district=north&&buildNorthDistrict(K,G,north,{crate,patch,pool,shade,cyl,white,amber,blue,screen,hazard});
  K.flush();
  groups.horizon.position.y=-10;
 
@@ -914,6 +915,7 @@ function createExpansionScene(T,renderer,plan){
  // A fixed light count avoids material recompilation at the thresholds.
  const lights=Array.from({length:5},()=>{const p=new T.PointLight(0xffffff,0,12,1.85);scene.add(p);return p});
  const rigs={
+   district:district?.lamps||[],
    spin:[[-39,-1.35,14,0xc2eaff,14],[-39,-5.56,14,0x58baff,29],[-56.61,-3.25,17.03,0xffe6cf,17],[-50.58,-4.95,14.44,0x97cdff,8],[-50.87,-4.678,-2.44,0xa1b3e7,14],
      [-39,-4.3,25.45,0x72cfff,8],[-40,-4.7,-3,0xffeecc,20],[-50.94,-4.87,21.35,0xff100c,22],[-28.41,-4.87,21.35,0xff1011,16],[-51.1,-4.71,27.2,0x52ccff,8],
      [-22.35,-3.46,8,0xfff8d8,28],[-18.92,-.89,12.51,0xfff0ce,17],[-19,-4.5,16.39,0xb4deff,16],
@@ -996,13 +998,44 @@ function createExpansionScene(T,renderer,plan){
    underNorth=opening(-12,12,-16,-16,-5.65,.2),underSouth=opening(-12,12,16,16,-5.65,.2),
    westEntry=opening(-24,-24,24,27.8,C,C+3.22),eastEntry=opening(27,27,20.55,28.25,-5,9),
    apronFront=opening(26.7,27,10.2,29.2,-7.35,8.08),galleryBase=opening(32.45,43.55,7.55,8.5,H,.2);
+ // The north approach is much longer than the original plaza. Cull a
+ // distant interior only if a solid face covers the entire projected entry.
+ // Glass and the three removable wall sections never qualify.
+ const plazaBounds=new T.Box3().setFromObject(groups.road).expandByScalar(4);
+ const blockers=north?[...north.art,...plan.pieces.road.blocks].filter(b=>
+   b.kind==='wall'&&!b.sealed&&b.z< -45.3&&!/glass/i.test(b.style)):[];
+ const blueBend=opening(34.35,37.51,-36,-36,B,B+3);
+ function openSight(p,gate,top){
+   const {x,z,eye}=p;
+   if(z>=-60||!Number.isFinite(eye))return true;
+   const left=gate.min.x,right=gate.max.x,feet=gate.min.y;
+   for(const b of blockers){
+     let near,far;
+     if(b.w>b.d){
+       if(b.z<=z+.14)continue;
+       near=far=(b.z-z)/(-45-z);
+       if(x+(left-x)*near<b.x1+.02||x+(right-x)*near>b.x2-.02)continue;
+     }else{
+       if(!(x+.14<b.x&&b.x<left||x-.14>b.x&&b.x>right))continue;
+       const u=(b.x-x)/(left-x),v=(b.x-x)/(right-x);
+       near=Math.min(u,v);far=Math.max(u,v);
+       if(!(near>0&&far<1)||z+(-45-z)*near<b.z1+.02||z+(-45-z)*far>b.z2-.02)continue;
+     }
+     const bottom=eye+(feet-eye)*(feet>eye?near:far);
+     const high=eye+(top-eye)*(top>eye?far:near);
+     if((bottom>=b.base+.02||b.style==='fence'&&b.z===-60)&&high<b.h-.035)return false;
+   }
+   return true;
+ }
  const view={};
- function prepare(k,p,f){
+ function prepare(k,p,f,open=false){
    const {x,y,z}=p;
-   const inCourt=k==='court',outside=k==='road',inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
+   const districtView=k==='north',inCourt=k==='court',outside=k==='road'||districtView&&f.intersectsBox(plazaBounds),inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
      inStair=k==='fold',inSouth=k==='south',inLab=!k&&x<=-19&&z< -18;
    const blueStair=inBlue&&x<27&&z> -39&&z< -36;
-   const labFront=outside&&f.intersectsBox(labGate),pool=k==='spin'&&y< -3.4&&f.intersectsBox(poolGate)&&(z<2.5||f.intersectsBox(spinGate)&&through(x,z,spinGate,poolGate));
+   const blueFront=outside&&f.intersectsBox(blueGate)&&openSight(p,blueGate,B+3.36);
+   const labFront=outside&&f.intersectsBox(labGate)&&openSight(p,labGate,-7.14);
+   const pool=k==='spin'&&y< -3.4&&f.intersectsBox(poolGate)&&(z<2.5||f.intersectsBox(spinGate)&&through(x,z,spinGate,poolGate));
    view.west=!k&&x<24||labFront||pool;
    const stairWindow=f.intersectsBox(sideGate)||f.intersectsBox(observation)||f.intersectsBox(upperGate);
    // Two perpendicular apertures connect the south apron to the east
@@ -1027,18 +1060,25 @@ function createExpansionScene(T,renderer,plan){
    // The catwalk looks down through the southwest bay doorway into
    // cargo. Height alone cannot hide the space behind the threshold.
    const dock=groups.dock.visible=inDock||inBlue&&!blueStair&&f.intersectsBox(blueBack)||
-     outside&&f.intersectsBox(blueGate)&&f.intersectsBox(blueBack)&&through(x,z,blueGate,blueBack)||
+     blueFront&&f.intersectsBox(blueBack)&&through(x,z,blueGate,blueBack)||
      hall&&f.intersectsBox(dockGate)&&(!inSouth||through(x,z,southGate,dockGate));
-   const blue=groups.blue.visible=inBlue||outside&&f.intersectsBox(blueGate)||
+   const blue=groups.blue.visible=inBlue||blueFront||
      dock&&f.intersectsBox(blueBack)&&(inDock||through(x,z,dockGate,blueBack));
    // Neither north door has a direct view into the plaza behind its own
    // wall. Rendering its tower here would protrude into the pool ceiling.
    const garden=groups.garden.visible=toNorth||outside&&f.intersectsBox(northEntry);
    const avenue=groups.avenue.visible=toSouth||fromWest||fromEast||outside&&f.intersectsBox(underSouth);
    groups.court.visible=inCourt||garden||avenue;
+   groups.closedGates.visible=road&&!open;
+   if(district)district.prepare(f,p,(road||districtView)&&open);
+   // The new north bank sits beyond the old ring of distant mountains.
+   const span=open?1.72:1;
+   if(groups.horizon.scale.x!==span){
+     groups.horizon.scale.set(span,1,span);groups.horizon.updateMatrix();
+   }
    groups.front.visible=blue||road;
    groups.back.visible=blue||dock;
-   groups.chamber.visible=blue&&!blueStair&&(inBlue&&x>=37.65&&z>=-39.4||f.intersectsBox(chamberDoors));
+   groups.chamber.visible=blue&&!blueStair&&(!districtView||through(x,z,blueGate,blueBend))&&(inBlue&&x>=37.65&&z>=-39.4||f.intersectsBox(chamberDoors));
    const visitor=inStair&&x>57.42&&f.intersectsBox(lobbyGate);
    const south=groups.south.visible=inSouth||visitor||eastBound||fromWest&&f.intersectsBox(eastEntry)&&seePastSide(x,z,westEntry,eastEntry)||hall&&f.intersectsBox(southGate)&&
      (!inDock||through(x,z,dockGate,southGate));
@@ -1047,8 +1087,8 @@ function createExpansionScene(T,renderer,plan){
    groups.spinEdge.visible=spin||avenue;
    groups.apronEdge.visible=south||avenue;
    const foyer=groups.foyerFront.visible=road||inLab&&x< -29.75&&(z< -30.3||x< -45.8&&f.intersectsBox(foyerStair))&&y< -5.38&&f.intersectsBox(foyerFront);
-   view.active=foyer||spin||blue||dock||south||fold||inCourt;
-   sky.visible=groups.horizon.visible=road||south||garden||avenue;
+   view.active=districtView||foyer||spin||blue||dock||south||fold||inCourt;
+   sky.visible=groups.horizon.visible=districtView||road||south||garden||avenue;
    return view;
  }
  function render(camera,p,k){
@@ -1057,5 +1097,5 @@ function createExpansionScene(T,renderer,plan){
    illuminate(p);
    renderer.render(scene,camera);
  }
- return {scene,render,prepare,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>groups[k==='court'?courtyard(z):k].visible};
+ return {scene,render,prepare,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>k==='north'?district?.active:groups[k==='court'?courtyard(z):k].visible};
 }

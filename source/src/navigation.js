@@ -4,15 +4,18 @@
 async function createNavigation(L,progress){
  // A 30 cm stride also fits the steepest service stairs (18 cm rise).
  const step=.30,arena=L.arena;
- const W=arena?Math.ceil(arena.w/step):424,H=arena?Math.ceil(arena.d/step):305;
- const left=arena?-arena.w/2:-59.1,top=arena?-arena.d/2:-60.3;
+ // Preserve the old 30 cm grid and the phase of its 90 cm patrol samples.
+ const extraRows=L.extra.north?Math.ceil((-60-L.extra.north.top)/(.9))*3:0;
+ const W=arena?Math.ceil(arena.w/step):424,H=arena?Math.ceil(arena.d/step):305+extraRows;
+ const left=arena?-arena.w/2:-59.1,top=arena?-arena.d/2:-60.3-extraRows*step;
  const cells=new Array(W*H);
  let count=0;
  const seeds=[0,-2.8,-5.6,-7.34,-8.1,-10.6],normal=[0],none=[];
  const outside=[-6],overlap=[0,-6];
- const bands={road:outside,dock:outside,blue:[-7.92,-5.4,-3.4,-1.4,.47],spin:[-7.34,-5.34,-3.34],fold:[-5,-2.1,0],south:[-5,0]};
+ const bands={north:[-10.6,-8,-4.4],road:outside,dock:outside,blue:[-7.92,-5.4,-3.4,-1.4,.47],spin:[-7.34,-5.34,-3.34],fold:[-5,-2.1,0],south:[-5,0]};
  function floors(x,z){
    const k=L.extra.section(x,z);
+   if(k==='north'&&z<=-82&&(x< -52||x> -33.3||z< -112||z> -86))return outside;
    if(k)return bands[k]||none;
    // Two walkable layers share the bridge footprint. Keep the outdoor
    // court below its ceiling and the executive rooms on the upper layer.

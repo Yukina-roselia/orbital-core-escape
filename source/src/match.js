@@ -12,7 +12,14 @@ function bodyScaleAt(form,cd){
  return 1+(form<0?-2/3:1.5)*t*t*(3-2*t);
 }
 function bodySpeed(form){return form<0?formSkill.shrinkSpeed:form>0?0.7:1}
-function healthLimit(unit,base){return base*(unit?.form===1?5:1)}
+// The same quantized head size drives the host, remote HUD and HP validation.
+function headBonus(scale=1){
+ return Math.min(headRules.maxBonus,Math.max(0,scale-headRules.initial)*headRules.bonus/headRules.step);
+}
+function healthLimit(unit,base){
+ const gain=Math.round(base*headBonus(unit?.headScale));
+ return (base+gain)*(unit?.form===1?5:1);
+}
 function formWait(unit,form){return (form<0?unit.shrinkCd:unit.growCd)??unit.formCd??0}
 function formTime(unit){return Math.max(0,unit.formCd-formSkill.cooldown+formSkill.duration)}
 function resetForms(unit){
@@ -41,13 +48,23 @@ function beginForm(unit,form,now){
  return true;
 }
 // A kill restarts the grace period. Death reduces size but never resets the timer.
-const headRules={initial:2.5,step:.5,grace:20,decay:.05};
+const headRules={initial:2.5,step:.5,grace:20,decay:.05,bonus:.03,maxBonus:.30};
 function headScaleAt(unit,now){
  return Math.max(1,(unit.headBase??headRules.initial)-Math.max(0,now-(unit.headFrom??now))*headRules.decay);
 }
-function changeHead(unit,sign,now){
+function syncHead(unit,now,base){
+ unit.headScale=Math.round(headScaleAt(unit,now)*1000)/1000;
+ // Decay can trim surplus HP. It must never inflict damage below the new limit.
+ if(unit.hp>0)unit.hp=Math.min(unit.hp,healthLimit(unit,base));
+}
+function changeHead(unit,sign,now,base){
+ syncHead(unit,now,base);
+ const before=healthLimit(unit,base);
  unit.headBase=Math.max(1,headScaleAt(unit,now)+sign*headRules.step);
  unit.headFrom=sign>0?now+headRules.grace:Math.max(now,unit.headFrom||0);
+ syncHead(unit,now,base);
+ // Award the new capacity once, independently of the weapon's kill heal.
+ if(sign>0&&unit.hp>0)unit.hp+=healthLimit(unit,base)-before;
 }
 // The animated character and the rewind ray test use the same local helmet pivot.
 function avatarHelmet(low,flat,lean,scale){
@@ -201,16 +218,20 @@ function createMatch(L,name,invitation,events,operation=null){
    L=level;mapId=next;return true;
  }
  const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
+ // Older tabs would silently reject an over-base HP frame, or walk into a
+ // closed gate. Keep mixed versions playable on the unaffected rule sets.
+ const needsUpdate=(next,heads,party)=>heads||party&&next==='core';
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
    const next=m.mapId??mapId,changed=next!==mapId;
-   if(changed&&Array.from(roster.values()).some(p=>p.id!==id&&(next==='yard'&&p.legacy||next==='duel'&&!p.duel))){
+   const nextHead=!coop&&(m.bigHead??bigHead)===true;
+   if(Array.from(roster.values()).some(p=>p.id!==id&&(
+     needsUpdate(next,nextHead,coop)&&!p.northRules||changed&&(next==='yard'&&p.legacy||next==='duel'&&!p.duel)))){
      events.notice?.('房间里有旧版本玩家，请刷新游戏后重新加入。');return false;
    }
    if(!selectMap(next))return false;
    if(changed)for(const b of roster.values())b.loaded='';
-   const nextHead=!coop&&(m.bigHead??bigHead)===true;
    const nextStart=coop&&(m.randomStart??randomStart)===true;
    if(!changed&&goal===m.goal&&duration===m.duration&&maxHp===m.maxHp&&nextStart===randomStart&&nextHead===bigHead)return true;
    bigHead=nextHead;
@@ -244,7 +265,9 @@ function createMatch(L,name,invitation,events,operation=null){
    const free=spots.find(([x,z])=>occupied.every(q=>Math.hypot(q.pos[0]-x,q.pos[2]-z)>1.15));
    const [x,z,y,angle]=free||spots[b.deaths%spots.length],s=override||{x,y,z,angle};
    b.pos=[s.x,s.y,s.z,s.angle,0,0,0];b.peek=null;b.pull=0;b.spinPitch=undefined;b.slot=override?0:b.slot??0;b.readyAt=kit.map(()=>0);
-   b.life++;b.form=0;b.highUntil=0;b.size=1;b.squeeze=false;b.hp=maxHp;b.rushEnd=0;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
+   b.life++;b.form=0;b.highUntil=0;b.size=1;b.squeeze=false;
+   if(bigHead)syncHead(b,clock(),maxHp);
+   b.hp=healthLimit(b,maxHp);b.rushEnd=0;b.spawn=0;b.shield=clock()+2;b.last=clock();b.fireAt=0;b.seq=-1;b.latest=-1;b.credit=.75;b.sent=null;
    b.held=null;b.fast=b.sliding=b.canted=b.inspecting=b.themed=false;b.lastAction=null;b.scheduled=0;b.slotTimes=kit.map(()=>null);
  }
  // Match test hook
@@ -268,12 +291,13 @@ function createMatch(L,name,invitation,events,operation=null){
    // Idle rooms only need clock updates and a periodic reliable keyframe.
    if(!force&&now-frameAt<(running?(dirty?.020:raid?.pending?.026:raid?.061:.18):1.7))return;
    frameAt=now;dirty=false;
+   if(bigHead&&phase!=='lobby')for(const b of roster.values())syncHead(b,now,maxHp);
    // Only the display snapshot uses whole HP. Keep fractional hits on the host.
    const players=Array.from(roster.values(),b=>({
      id:b.id,name:b.name,team:b.team,hp:Math.ceil(b.hp),kills:b.kills,deaths:b.deaths,life:b.life,pos:b.pos,at:b.sent,ack:b.seq,slot:b.slot??0,lean:b.peek?.lean||0,pull:b.hp?b.pull||0:0,
      form:b.form||0,formCd:Math.round((b.formCd||0)*1000)/1000,
      shrinkCd:Math.round((b.shrinkCd||0)*1000)/1000,growCd:Math.round((b.growCd||0)*1000)/1000,
-     headScale:bigHead&&phase!=='lobby'?Math.round(headScaleAt(b,now)*1000)/1000:1,
+     headScale:bigHead&&phase!=='lobby'?b.headScale:1,
      spinPitch:running&&b.hp?b.spinPitch:undefined,
      sliding:!!(running&&b.hp&&b.sliding&&now-b.last<.8),
      canted:running&&b.hp&&b.canted?true:undefined,
@@ -295,7 +319,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;
+     m.armory=kit.length;m.northRules=1;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -364,6 +388,9 @@ function createMatch(L,name,invitation,events,operation=null){
       (m.phase==='lobby'||Array.isArray(b.pos)&&b.pos.length===7&&b.pos.every(Number.isFinite))))return;
    const me=m.players.find(b=>b.id===id);
    if(!me){if(joined)events.error('已离开房间，请重新加入');return}
+   if(!isHost&&m.phase==='lobby'&&needsUpdate(m.mapId,m.bigHead,m.coop)&&m.northRules!==1){
+     events.error('房主还在使用旧版，请房主刷新游戏后重新开房。');return;
+   }
    if(!isHost&&m.phase==='lobby')armory=m.armory===kit.length?kit.length:4;
    const next=m.mapId??'core';
    if(m.phase==='play'&&phase==='play'&&m.round===round&&next!==mapId)return;
@@ -394,9 +421,12 @@ function createMatch(L,name,invitation,events,operation=null){
    receipts.length=0;phase='play';scores=[0,0];round++;deadline=clock()+duration;winner=null;reason='';
    for(const b of roster.values()){
      b.kills=b.deaths=b.slot=b.scanUntil=b.used=b.morphId=0;resetForms(b);b.pos=null;
-     b.headBase=headRules.initial;b.headFrom=clock()+headRules.grace;
+     b.headBase=headRules.initial;b.headFrom=clock()+headRules.grace;b.headScale=bigHead?headRules.initial:1;
    }
    if(coop){
+     // Select the same hard-only geometry used by the first client frame,
+     // before producing any spawn points, bot paths or movement checks.
+     L=events.coopLayout?.(mapId)||L;
      const seed=mission.newSeed(L,randomStart),pads=mission.pads(L,seed,randomStart);let i=0;
      for(const b of roster.values()){
        const [x,z,y,angle]=pads[i++];
@@ -434,7 +464,7 @@ function createMatch(L,name,invitation,events,operation=null){
      net.resumeInvites?.();
      for(const b of roster.values()){
        b.used=b.scanUntil=b.kills=b.deaths=b.spawn=b.shield=b.pull=0;
-       b.hp=maxHp;resetForms(b);b.pos=null;b.peek=null;
+       b.hp=maxHp;b.headScale=1;resetForms(b);b.pos=null;b.peek=null;
      }
      publish(true);
    }
@@ -650,6 +680,7 @@ function createMatch(L,name,invitation,events,operation=null){
    if(intercepted)event.intercepted=intercepted;
    if(b.themed)event.themed=true;
    for(const [victim,{damage,head}] of hits){
+     if(bigHead)syncHead(victim,now,maxHp);
      const fresh=victim.hp===healthLimit(victim,maxHp);
      victim.hp=Math.max(0,Math.round((victim.hp-damage)*1e4)/1e4);
      const kill=!victim.hp;
@@ -663,7 +694,7 @@ function createMatch(L,name,invitation,events,operation=null){
        }
        victim.deaths++;victim.spawn=now+3;victim.shield=0;
        advanceForm(victim,now);
-       if(bigHead){changeHead(b,1,now);changeHead(victim,-1,now)}
+       if(bigHead){changeHead(b,1,now,maxHp);changeHead(victim,-1,now,maxHp)}
        creditKill(b,item,healthLimit(b,maxHp));
        scores[b.team]=Math.min(goal,scores[b.team]+1);
      }
@@ -723,12 +754,12 @@ function createMatch(L,name,invitation,events,operation=null){
        if(phase!=='lobby'||roster.size>=limit){
          net.send(other,{kind:'reject',full:roster.size>=limit});return;
        }
-       // A previous co-op client expects exactly 42 guards and drops the new row set.
-       if(coop&&m.coop!==2||mapId==='yard'&&m.maps!==1||mapId==='duel'&&(m.maps!==1||m.duel!==1)){
+       if(needsUpdate(mapId,bigHead,coop)&&m.northRules!==1||
+          coop&&m.coop!==2||mapId==='yard'&&m.maps!==1||mapId==='duel'&&(m.maps!==1||m.duel!==1)){
          net.send(other,{kind:'reject',update:true});
          events.notice?.('有玩家使用旧版，请把新版邀请链接发给对方。');return;
        }
-       b=member(other,m.name,coop||count(0)<=count(1)?0:1);b.legacy=m.maps!==1;b.duel=!b.legacy&&m.duel===1;b.loaded=m.mapId===mapId?mapId:'';
+       b=member(other,m.name,coop||count(0)<=count(1)?0:1);b.northRules=m.northRules===1;b.legacy=m.maps!==1;b.duel=!b.legacy&&m.duel===1;b.loaded=m.mapId===mapId?mapId:'';
        publish(true);return;
      }
      if(!b)return;
@@ -786,7 +817,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1});
      }
    }
  }

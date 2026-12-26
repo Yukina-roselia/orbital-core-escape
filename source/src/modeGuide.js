@@ -39,7 +39,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      $('modeBasics').innerHTML=
        row('squad',guest?'已加入房间':'和朋友开一局',guest?'选择橙队或蓝队，等待房主开始。房主可调整地图、目标分数、时长和生命上限。':
         '房主可设置地图、分数、时长和生命上限。发邀请链接或 8 位邀请码，双方各有一人就能开局。')+
-       row('target','可选 · 大头模式','双方以 2.5 倍大头开局。击杀加 0.5 倍，阵亡减 0.5 倍。连续 20 秒没有击杀后，每秒缩小 0.05 倍。最小为正常大小，增长无上限，爆头范围同步变化。')+
+       row('target','可选 · 大头模式','头部初始 2.5 倍，击杀 +0.5，阵亡 −0.5。超过初始后每长大 0.5 倍，当前生命和上限增加基础值的 3%，最多加 30%。20 秒无击杀后每秒缩小 0.05 倍，额外上限随之回落。头部最小 1 倍，增长无上限。')+
        row('respawnIcon','复活与保护','阵亡 3 秒后满血复活，保护持续 2 秒，开火会提前解除。打开菜单时对局继续。')+
        row('mapIcon','出生点与战绩','橙队从'+(map.arena?.bases[0]||'黑室一楼')+'出发，蓝队从'+(map.arena?.bases[1]||'浮力一楼')+'出发。'+chart+'和战绩。');
      $('modeRules').innerHTML=
@@ -52,7 +52,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      if(hard){
        $('modeBasics').innerHTML=
          row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'可设血量和出发位置。选「好友合作」后发链接或邀请码，全队从同一区域出发。阵亡后可观战，全队阵亡则失败。')+
-         supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'室外也有巡逻队，别漏掉屋顶。':'留意身后和两翼。'))+
+         supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'北广场向北，西路通宿舍楼，中路过中控桥，东路进二员。两侧沙地可以绕行，注意屋顶狙击兵。':'留意身后和两翼。'))+
          row('keys','武器切换',touch?'点武器栏切刀或换枪，AWM 支持三档倍率。':k('Digit3')+' 切刀，'+k('Digit4')+' AWM，'+k('Digit5')+' 霰弹枪。'+k('KeyV')+' 切换倍率。'+wheel);
      }
      if(base){

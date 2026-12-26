@@ -52,6 +52,14 @@ const mission=(()=>{
    n=>n.z>21&&n.x>=0&&n.x<27, n=>n.z>17&&n.x>27,
    n=>n.z< -45&&Math.abs(n.x)<14, n=>n.x>30&&n.z> -23&&n.z< -12, n=>n.z>21&&n.x< -3
  ];
+ // Use six of the existing outdoor patrols for the new approaches. Keeping
+ // the roster length and slot order fixed also preserves the co-op packet budget.
+ const districtPosts=[
+   n=>n.z> -60&&n.z< -45, n=>n.z> -22&&n.z<16, n=>n.z>21,
+   n=>n.x< -34&&n.y> -5, n=>n.x< -23&&n.z< -82&&n.y< -7,
+   n=>n.x> -23&&n.x< -10&&n.z< -82, n=>Math.abs(n.x)<4.8&&n.z< -61&&n.z> -82&&n.y> -8.3,
+   n=>n.x>11&&n.x<33&&n.z< -82, n=>n.x>34&&n.z< -82
+ ];
  const totals={core:23+3+4+exterior.length+6,yard:15,duel:8};
  const count=L=>totals[L.id];
  const ninjaCount=L=>L.arena?(L.yard?3:2):6;
@@ -63,10 +71,14 @@ const mission=(()=>{
    yard:[[-11.55,9.15,0,0],[15.45,-5.25,0,-2],null],
    duel:[[-9.15,-.35,0,2],[7.05,6.85,0,-1],null]
  };
+ const districtEntries=entries.core.concat([
+   [-30,-85.5,-8,0],[.45,-101,-8,4],[20.4,-97.35,-8,2],[49.5,-88.45,-8,0]
+ ]);
+ const entryList=L=>L.extra?.north?districtEntries:entries[L.id];
  function startLabel(id){return id==='core'?'总裁室':id==='yard'?'南闸':'南庭'}
  function pads(L,seed,randomStart=false){
    if(!randomStart)return L.teamPads?.[0]||[0,-1.33,1.33,-2.66].map(d=>[L.spawn.x+d,L.spawn.z,0,L.spawn.angle]);
-   const options=entries[L.id],entry=options[seed%options.length];
+   const options=entryList(L),entry=options[seed%options.length];
    if(!entry)return L.teamPads[1];
    const [x,z,y,turn]=entry,angle=turn*Math.PI/4,u=Math.sin(angle),v=-Math.cos(angle);
    return [[0,0],[1.5,0],[-1.5,0],[0,1.5]].map(([side,back])=>[x-v*side-u*back,z+u*side-v*back,y,angle]);
@@ -76,7 +88,7 @@ const mission=(()=>{
  function newSeed(L,randomStart=false){
    const prior=lastCases.get(L.id);
    let seed=Math.floor(Math.random()*0x7ffffffe)+1,points=drops(L,seed);
-   const options=entries[L.id].length;
+   const options=entryList(L).length;
    for(let i=0;i<64;i++){
      if((!randomStart||lastEntry.get(L.id)!==seed%options)&&!points.some(p=>prior?.includes(p)))break;
      seed=(seed+104728)%0x7ffffffe+1;
@@ -110,11 +122,17 @@ const mission=(()=>{
      [[-1.05,-1.25,0],[9.75,13.15,0],[-10.05,13.15,0],[10.65,-12.95,0],[-10.95,-12.95,0],[10.65,-0.35,0],[-0.15,-12.95,0],[-10.95,-3.05,0],[4.35,5.95,0],[-8.25,5.05,0],[6.15,-6.65,0],[-5.55,-7.55,0]]
    ]
  };
+ const districtDrops=[
+   [-41.53,-105.59,-4.4],[-46.05,-99,-8],[-30,-99.25,-8],[-14.89,-91.56,-8],
+   [2.98,-108.71,-8],[-7.75,-68,-10.6],[19,-105,-8],[38.52,-92.73,-8],[49.4,-106.42,-8]
+ ];
  const supplyCount=L=>Math.max(1,L.supply.length-2);
  function drops(L,seed){
    const rand=rng(seed^0x2d71bb53),zones=supplyZones[L.id].slice();
    const count=supplyCount(L),out=[];
+   const north=L.extra?.north?Math.floor(rand()*count):-1;
    for(let i=0;i<count;i++){
+     if(i===north){out.push(districtDrops[Math.floor(rand()*districtDrops.length)]);continue}
      const zone=zones.splice(Math.floor(rand()*zones.length),1)[0];
      out.push(zone[Math.floor(rand()*zone.length)]);
    }
@@ -128,8 +146,8 @@ const mission=(()=>{
    });
    if(hard){
      // Reinforcements along the approaches, not all on the main bridge.
-     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,...exterior.map(()=>5)];
-     for(const [i,sector] of extra.entries())rows.push({type:1+i%2,sector,role:'',post:sector===5?i-4:-1});
+     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,...exterior.map((_,i)=>L.extra?.north&&i>=3?6:5)];
+     for(const [i,sector] of extra.entries())rows.push({type:1+i%2,sector,role:'',post:sector>=5?i-4:-1});
      for(let i=0;i<ninjaCount(L);i++)rows.push({type:2,sector:L.arena?0:i,role:'ninja'});
    }
    return rows;
@@ -151,21 +169,21 @@ const mission=(()=>{
    const danger=L.arena?10:12;
    const unsafe=(x,z)=>starts.some(([u,w])=>(u-x)**2+(w-z)**2<danger**2);
    // Ignore disconnected loading platforms in the eastern freight yard.
-   const outdoorIsland=L.arena?null:points[5].find(n=>n.z< -45)?.island;
+   const outdoorIsland=L.arena?null:points[5].find(n=>n.z< -45&&Math.abs(n.x)<7)?.island;
    for(const [idx,row] of roster.entries()){
      const {sector,role,roof,post}=row;
      let chosen=null;
      if(roof)chosen={x:roof.x+(rand()-.5)*6.2,z:roof.z,y:roof.y};
      else{
        const list=points[sector],ambush=role==='ninja',large=role==='heavy';
-       const preferred=sector===5&&post>=0?exterior[post]:null;
+       const preferred=sector>=5&&post>=0?(L.extra?.north?districtPosts:exterior)[post]:null;
        let top=-Infinity;
        // Score independent samples. Separate floors by height, keep spawns
        // clear, and reserve corner cover for ambushers.
        const offset=Math.floor(rand()*list.length);
        for(let i=0;i<list.length;i++){
          const n=list[(offset+i)%list.length],{x,z,y}=n;
-         if(sector===5&&n.island!==outdoorIsland||large&&!n.large||unsafe(x,z))continue;
+         if(sector>=5&&n.island!==outdoorIsland||large&&!n.large||unsafe(x,z))continue;
          if(cases.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<2.56))continue;
          let d=1000;
          for(const b of out)d=Math.min(d,(b.x-x)**2+(b.z-z)**2+1.6*(b.y-y)**2);

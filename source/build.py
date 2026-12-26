@@ -20,7 +20,7 @@ if mobile:
     replace('<title>航天基地 · 核心区突围 | 单人挑战与好友联机</title>',
             '<title>核心区突围 · 手机版 | 航天基地</title>\n<meta name="mobile-web-app-capable" content="yes">')
     replace('电脑浏览器里的第一人称射击游戏','支持触控、陀螺仪瞄准和自定义键位的手机射击游戏')
-    page,count=re.subn(r'(?<=id="version" class="mono">VER\. )\d+\.\d+\.\d+', '0.26.10',page)
+    page,count=re.subn(r'(?<=id="version" class="mono">VER\. )\d+\.\d+\.\d+', '0.27.0',page)
     assert count==1
     replace('CORE ESCAPE','CORE ESCAPE · MOBILE')
     page=page.replace('use href="#keys"','use href="#padHand"')

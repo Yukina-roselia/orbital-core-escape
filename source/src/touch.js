@@ -268,7 +268,7 @@ function createControls($,panel){
       nodes.health.dataset.max=a.maxHp||100;
       nodes.health.classList.toggle('low',fraction<.35);updateText(numbers.health,Math.ceil(a.hp));
     }
-    updateText(hpTitle,v?.shield>0?'保护 '+Math.ceil(v.shield)+'s':p.slide?'滑铲':p.prone?'卧倒':p.low>.6?'蹲伏':'HP');
+    updateText(hpTitle,v?.shield>0?'保护 '+Math.ceil(v.shield)+'s':p.slide?'滑铲':p.prone?'卧倒':p.low>.6?'蹲伏':v?.bigHead?'/ '+a.maxHp:'HP');
     lit('aim',api.aim());lit('run',a.sprint>.5||cruise);
     lit('left',held.has('KeyQ'));lit('right',held.has('KeyE'));
     lit('crouch',held.has('ControlLeft')||!!p.slide);lit('prone',p.prone);lit('jump',a.mantleHint);

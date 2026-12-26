@@ -201,7 +201,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    const style=$('roomStyle');
    style.hidden=!!state.coop;style.disabled=!host||!!state.coop;
    style.value=state.bigHead?'big':'normal';
-   $('ruleNote').textContent=state.bigHead?'双方头部初始 2.5 倍，击杀 +0.5，阵亡 −0.5。20 秒无击杀后逐渐缩小，最低 1 倍，上不封顶。':standardNote;
+   $('ruleNote').textContent=state.bigHead?'初始 2.5 倍，击杀 +0.5，阵亡 −0.5。超过初始后每长大 0.5 倍，生命 +3%，最多 +30%。20 秒无击杀开始缩小。':standardNote;
    $('roomOptions').classList.toggle('big-head',!!state.bigHead);
    $('roomOptionTitle').textContent=state.coop?'行动设置':'对战规则';
    $('roomStart').querySelector('strong').textContent=state.coop?'开始行动':'开始对战';
@@ -229,7 +229,11 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    const error=ruleError();
    if(error){startButton.disabled=true;say(error,'error');copyTimer=0;return}
    const [goal,minutes,maxHp]=fields.map(f=>f.valueAsNumber);
-   if(configure({goal,duration:minutes*60,maxHp,bigHead:$('roomStyle').value==='big',mapId:$('roomMap').value,randomStart:$('roomEntry').value==='random'})===false){$('roomMap').value=state.mapId;return}
+   if(configure({goal,duration:minutes*60,maxHp,bigHead:$('roomStyle').value==='big',mapId:$('roomMap').value,randomStart:$('roomEntry').value==='random'})===false){
+     // An older guest may lack the selected health rules or the north map.
+     // Restore all controls to the room's last accepted settings immediately.
+     syncRules(true);return;
+   }
    startButton.disabled=!!state.preparing||!state.coop&&!state.players.some(q=>q.team!==state.team);
    if(!copyTimer)say(message,'ready');
  }

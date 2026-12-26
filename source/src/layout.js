@@ -77,7 +77,7 @@ function dockCells(x,z,visit){
 function planterInset(w,d){
   return [Math.min(.34,w*.044),d*.113];
 }
-function createLayout(){
+function createLayout(hard=false){
   // North is -Z. The two links are aligned to the supplied overhead plan.
   const zones=[{x:0,z:0,w:24,d:32,name:'总裁室',en:'EXECUTIVE',tone:'#ff8a39'}];
   const gates=[{x:-15.85,z:-6.55,w:7.7,d:5.1,to:'浮力室'},{x:15.85,z:-6.55,w:7.7,d:5.1,to:'黑室'}];
@@ -90,7 +90,7 @@ function createLayout(){
     {name:'浮力 · 实验池',tone:'#5ce2de'},{name:'浮力 · 大厅',tone:'#6bacff'},{name:'浮力 · 楼梯',tone:'#eac476'});
   zones.push({name:'总裁室 · 东廊',tone:'#66daba'},{name:'黑室 · 观景廊',tone:'#ffa848'},
     {name:'黑室 · 实验厅',tone:'#85de79'});
-  const extra=createExpansion(zones);
+  const extra=createExpansion(zones,hard);
   const inLab=(x,z)=>z> -45&&(x<=-19&&z< -14.4||x<=-23&&z< -8);
   const ceiling=6.35,hall=4.86,landing=1.05,office=1.65,suite=1.35;
   function add(kind,x,z,w,d,h,base=0,rot=0){
@@ -248,9 +248,11 @@ function createLayout(){
   // approaches. The front of each building is flush with the perimeter wall.
   const roofs=extra.roofs;
   sectors.push({name:'室外',posts:roofs.map(q=>[q.x,q.z,2,q.y])});
+  if(extra.north)sectors.push({name:'北区',posts:[]});
   const spawns=sectors.flatMap(({posts},id)=>posts.map(([x,z,t,y])=>[x,z,t,y,id]));
   function sectorAt(x,z,y){
     const group=extra.section(x,z,y);
+    if(group==='north')return 6;
     if(group==='blue')return 4;
     if(group==='spin')return 3;
     if(group==='fold'||group==='south'&&z<=15||!group&&x>=28)return 2;
@@ -334,7 +336,7 @@ function attachMovement(layout){
   const arenaTop=arena?Math.max(...tops.map(b=>b.h)):0;
   for(const b of lab.solids)if(b.caseTop)markTop(b);
   for(const b of east.solids)if(b.caseTop)markTop(b);
-  for(const b of extra.solids)if(['crate','h1cases','h1cargo','cases','cleanCase','cart','worktop'].includes(b.style))markTop(b);
+  for(const b of extra.solids)if(b.caseTop||['crate','h1cases','h1cargo','cases','cleanCase','cart','worktop'].includes(b.style))markTop(b);
   // Low guards have finite tops. Keep ordinary walking, bullets and
   // lean tests on their original shapes, including curved and raked runs.
   const rails=lab.solids.concat(east.solids).filter(b=>b.rail);
@@ -917,7 +919,7 @@ function createEastPlan(jambs=[]){
 
 // Survey coordinates use real world height. Render meshes, footsteps, ray tests
 // and both clients' map overlays are generated from this one set of surfaces.
-function createExpansion(zones){
+function createExpansion(zones,hard=false){
  const first=zones.length;
  for(const [name,tone] of [
    ['北广场','#f6c568'],['离心 · 货运廊','#ffad53'],['离心 · 实验厅','#63cbff'],
@@ -932,6 +934,7 @@ function createExpansion(zones){
  const rope={x:49.86,z:-37.5,end:52,bottom:-5.4,top:-1.4,duration:1.72};
 
  function section(x,z,y=0){
+   if(north&&z< -60&&z>=north.top&&x>=-55&&x<=56)return 'north';
    if(z<=-45&&z>=-60&&x>=-53&&x<=55)return 'road';
    if(z>=30.35&&z<=31&&x>=-1.35&&x<=8.55)return 'court';
    if(x>=-58.8&&x< -54&&z>=11&&z<=21||x<=-24&&x>=-54&&z>=-8&&z<=29||x> -24&&x<=-15&&z>=2&&z<=20.65)return 'spin';
@@ -950,12 +953,14 @@ function createExpansion(zones){
    return '';
  }
  function level(group,x,z,y){
+   if(group==='north')return north.level(x,z,y);
    if(group==='blue')return y>=-2.96?2:1;
    if(group==='spin')return z<2&&!(x> -38.15&&z> -1.9)?2:y>=-5.28?2:1;
    if(group==='fold')return y>=-1.03?3:y>=-3.24?2:1;
    return 1;
  }
  function zone(group,x,z,y){
+   if(group==='north')return north.zone(x,z,y);
    if(group==='court')return first+(z< -16?14:z>16?16:15);
    if(group==='blue'){
      if(y< -6.02)return first+22;
@@ -1074,10 +1079,16 @@ function createExpansion(zones){
  }
  wx(-45,17,24,B,3,'facade');wx(-45,54,55,B,3,'facade');
  wz(-53,-60,-45,lo,lo+3,'fence');wz(55,-60,-45,B,B+3,'fence');
- wx(-60,-53,-17,lo,lo+2.45,'fence');wx(-60,17,55,B,B+2.45,'fence');
+ // Separate the three closable spans from the permanent wall. The normal
+ // scene keeps them as one switchable batch, including their end caps.
+ function barrier(l,r,b,h,gate=false){
+   if(!gate||!hard)wx(-60,l,r,b,h,'fence').sealed=gate;
+ }
+ for(const [l,r,y] of [[-53,-33,lo],[-27,-17,lo],[17,46.5,B],[52.5,55,B]])barrier(l,r,y,y+2.45);
+ barrier(-33,-27,lo,lo+2.45,true);barrier(46.5,52.5,B,B+2.45,true);
  for(let i=0;i<17;i++){
-   const y=roadY(-16+i*2);
-   wx(-60,-17+i*2,-15+i*2,y-.4,y+2.38,'fence');
+   const x=-16+i*2,y=roadY(x);
+   barrier(x-1,x+1,y-.4,y+2.38,Math.abs(x)<5);
  }
  for(const [x,z,w,d,h,y,c] of [
    [-48,-48,5,2.65,2.55,lo],[-36,-57.5,6,2.7,2.7,lo],[-31,-47.3,5.4,2.6,2.6,lo],
@@ -1621,6 +1632,13 @@ function createExpansion(zones){
  prop(-12.41,29,4.19,2.23,C,1.87);
  prop(-3.18,29.32,3.21,2.87,C,.82,'palm');
  prop(8.86,28.73,3.41,2.71,C,.78,'palm');
+ const north=hard?createNorthDistrict(zones,{begin,solid,surface,flight,roadY}):null;
+ if(north){
+   const seam=b=>b.z2>=-61&&b.z1<=-59;
+   const ends=pieces.road.blocks.filter(seam);
+   pieces.road.blocks.push(...pieces.north.blocks.filter(seam));
+   pieces.north.blocks.push(...ends);
+ }
  // Door jambs are shared on both sides, even if the aperture is oblique.
  for(const [id,axis,edge] of [['road','z',-45],['south','x',27],['spin','x',-24]]){
    const near=b=>b.kind==='wall'&&b[axis+'1']<=edge+.1&&b[axis+'2']>=edge-.1;
@@ -1706,5 +1724,5 @@ function createExpansion(zones){
    p.y=B+(U-B)*ease((t-.34)/.86);
    if(t===rope.duration||t===0){p.ride=null;p.onGround=true}
  }
- return {roadY,roofs,section,zone,level,can,support,overhead,overShaft,nearRope,mountRope,ascend,rope,art,solids,floors,stairs,pieces};
+ return {north,roadY,roofs,section,zone,level,can,support,overhead,overShaft,nearRope,mountRope,ascend,rope,art,solids,floors,stairs,pieces};
 }
