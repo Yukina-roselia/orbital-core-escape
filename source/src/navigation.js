@@ -1,7 +1,7 @@
 'use strict';
 // Keep distinct graph nodes for coincident floors. Only neighbouring surfaces
 // that a character can actually step between get connected.
-async function createNavigation(L,progress){
+async function createNavigation(L,progress,collect){
  // A 30 cm stride also fits the steepest service stairs (18 cm rise).
  const step=.30,arena=L.arena;
  // Preserve the old 30 cm grid and the phase of its 90 cm patrol samples.
@@ -9,8 +9,6 @@ async function createNavigation(L,progress){
  const extraCols=L.extra.north?Math.ceil((L.extra.north.right-68)/step)+1:0;
  const W=arena?Math.ceil(arena.w/step):424+extraCols,H=arena?Math.ceil(arena.d/step):305+extraRows;
  const left=arena?-arena.w/2:-59.1,top=arena?-arena.d/2:-60.3-extraRows*step;
- const cells=new Array(W*H);
- let count=0;
  const seeds=[0,-2.8,-5.6,-7.34,-8.1,-10.6],normal=[0],none=[];
  const outside=[-6],overlap=[0,-6];
  const bands={north:[-10.6,-8,-4.4],road:outside,dock:outside,blue:[-7.92,-5.4,-3.4,-1.4,.47],spin:[-7.34,-5.34,-3.34],fold:[-5,-2.1,0],south:[-5,0]};
@@ -27,43 +25,107 @@ async function createNavigation(L,progress){
    if(x>=28&&z>=8&&z<=15)return bands.south;
    return normal;
  }
- function connect(a,b){
-   if(Math.abs(a.y-b.y)>.185)return;
-   const x=(a.x+b.x)*.5,z=(a.z+b.z)*.5;
-   if(!L.can(x,z,Math.min(a.y,b.y),.35))return;
-   a.neighbors.push(b);b.neighbors.push(a);
+ // The build tool probes the static base once. Small arenas and builds without
+ // Node use the identical survey at runtime. A cell may have several floors.
+ const baked=!collect&&L.id==='core'&&L.extra.north&&typeof coreNavigationData==='function'
+   ?coreNavigationData():null;
+ const first=new Uint32Array(W*H+1);
+ const table=()=>baked?new Uint32Array(baked.count+1):null;
+ let island=table(),local=table(),lane=table();
+ const coord=()=>baked?new Float64Array(baked.count+1):[0];
+ const X=coord(),Y=coord(),Z=coord(),sampleBits=baked?.samples;
+ let floorInfo=baked?new Uint32Array(baked.count+1):[0];
+ let count=0;
+ // Each word records sector, heavy clearance, index into floors(), and two
+ // eight-bit masks of links to the preceding cells (west first, then north).
+ const WIDE=1<<3,LEVEL=4,WEST=8,NORTH=16;
+ function add(x,y,z,word){
+   count++;X[count]=x;Y[count]=y;Z[count]=z;floorInfo[count]=word;
  }
- // Keep the UI responsive while joining floors. An empty cell needs no array.
+ function links(cell,x,y,z){
+   let bits=0;
+   for(let q=first[cell];q<first[cell+1];q++){
+     if(Math.abs(y-Y[q])<=.185&&L.can((x+X[q])*.5,(z+Z[q])*.5,Math.min(y,Y[q]),.35))
+       bits|=1<<(q-first[cell]);
+   }
+   return bits;
+ }
+ function survey(cell,x,z,levels){
+   next:for(let k=0;k<levels.length;k++){
+     const y=L.floorY(x,z,levels[k]);
+     if(!Number.isFinite(y)||Math.abs(L.floorY(x,z,y)-y)>.01)continue;
+     for(let q=first[cell];q<=count;q++)if(Math.abs(Y[q]-y)<.17)continue next;
+     if(!L.can(x,z,y,.375))continue;
+     const sector=L.sectorAt(x,z,y);
+     if(sector<0)continue;
+     if(sector>7||k>7)throw new RangeError('Navigation cell exceeds packed sectors or floors');
+     if(sector===4&&Math.abs(z-L.extra.rope.z)<.25&&x>49.6&&x<50.42&&y> -4.39)continue;
+     const west=cell%W?links(cell-1,x,y,z):0,north=cell>=W?links(cell-W,x,y,z):0;
+     add(x,y,z,sector|(k<<LEVEL)|(west<<WEST)|(north<<NORTH));
+   }
+ }
+ const rowsPerSlice=baked?Math.ceil(H/5):15;
+ let run=0,remaining=0,column;
  for(let iz=0;iz<H;iz++){
-   if(progress&&iz&&iz%15===0)await progress(iz/H);
+   if(progress&&iz&&iz%rowsPerSlice===0)await progress(iz/H);
+   const z=top+(iz+.5)*step;
    for(let ix=0;ix<W;ix++){
-     const x=left+(ix+.5)*step,z=top+(iz+.5)*step,idx=iz*W+ix;
-     const levels=floors(x,z);
-     for(const level of levels){
-       const y=L.floorY(x,z,level);
-       if(!Number.isFinite(y)||Math.abs(L.floorY(x,z,y)-y)>.01||cells[idx]?.some(n=>Math.abs(n.y-y)<.17)||!L.can(x,z,y,.375))continue;
-       const sector=L.sectorAt(x,z,y);
-       if(sector<0)continue;
-       // The lift line is only valid during an automatic player ascent.
-       if(sector===4&&Math.abs(z-L.extra.rope.z)<.25&&x>49.6&&x<50.42&&y> -4.39)continue;
-       const n={x,y,z,sector,neighbors:[],parent:null,visit:0,island:0,local:0};
-       (cells[idx]??=[]).push(n);count++;
-       if(ix&&cells[idx-1])for(const other of cells[idx-1])connect(n,other);
-       if(iz&&cells[idx-W])for(const other of cells[idx-W])connect(n,other);
+     const x=left+(ix+.5)*step,cell=iz*W+ix;
+     first[cell]=count+1;
+     if(!baked){survey(cell,x,z,floors(x,z));continue}
+     if(!remaining){
+       column=baked.columns[baked.runs[run++]];
+       remaining=baked.runs[run++];
+     }
+     remaining--;
+     if(!column.length)continue;
+     // Flat decks share their exact height. Recompute uncommon ramp and
+     // stair heights from the layout instead of downloading thousands.
+     let levels;
+     for(let i=0;i<column.length;i+=5){
+       const word=column[i],y=column[i+4]??L.floorY(x,z,(levels??=floors(x,z))[(word>>LEVEL)&7]);
+       add(x,y,z,word);
+       island[count]=column[i+1];local[count]=column[i+2];lane[count]=column[i+3];
      }
    }
  }
- function fitsHeavy(n){
-   return n.wide??=L.can(n.x,n.z,n.y,.5)&&L.overhead(n.x,n.z,.5,n.y)-n.y>=2.19;
+ first[W*H]=count+1;
+ if(progress&&baked)await progress(.95);
+ // Store neighbours consecutively by node ID. Node zero is a sentinel.
+ // A two-pass fill also handles split stairs with more than four neighbours.
+ const sector=new Uint8Array(count+1),wide=new Int8Array(count+1);
+ for(let n=1;n<=count;n++){
+   sector[n]=floorInfo[n]&7;
+   if(baked)wide[n]=floorInfo[n]&WIDE?1:-1;
  }
- function closest(x,y,z,sector,local=false,heavy=false){
+ function pairs(append){
+   for(let cell=0;cell<W*H;cell++)for(let n=first[cell];n<first[cell+1];n++){
+     let bits=floorInfo[n]>>WEST;
+     while(bits){
+       const bit=31-Math.clz32(bits&-bits);
+       append(n,first[cell-(bit<8?1:W)]+(bit&7));
+       bits&=bits-1;
+     }
+   }
+ }
+ const offset=new Uint32Array(count+2);
+ pairs((a,b)=>{offset[a+1]++;offset[b+1]++});
+ for(let i=1;i<offset.length;i++)offset[i]+=offset[i-1];
+ const adjacent=new Uint32Array(offset[count+1]),cursor=offset.slice();
+ pairs((a,b)=>{adjacent[cursor[a]++]=b;adjacent[cursor[b]++]=a});
+ if(!collect)floorInfo=null;
+ function fitsHeavy(n){
+   if(!wide[n])wide[n]=L.can(X[n],Z[n],Y[n],.5)&&L.overhead(X[n],Z[n],.5,Y[n])-Y[n]>=2.19?1:-1;
+   return wide[n]>0;
+ }
+ function closest(x,y,z,area,local=false,heavy=false){
    const i=Math.floor((x-left)/step),j=Math.floor((z-top)/step);
-   let nearest=null,distance=Infinity;
-   for(let xx=i-3;xx<=i+3;xx++)for(let zz=j-3;zz<=j+3;zz++){
-     if(xx<0||xx>=W||zz<0||zz>=H||!cells[zz*W+xx])continue;
-     for(const n of cells[zz*W+xx]){
-       if((local||sector>=2)&&n.sector!==sector||heavy&&!fitsHeavy(n))continue;
-       const d=(n.x-x)**2+(n.z-z)**2+2*(y-n.y)**2;
+   let nearest=0,distance=Infinity;
+   for(let xx=Math.max(i-3,0);xx<=Math.min(W-1,i+3);xx++)for(let zz=Math.max(0,j-3);zz<=Math.min(j+3,H-1);zz++){
+     const c=zz*W+xx;
+     for(let n=first[c];n<first[c+1];n++){
+       if((local||area>=2)&&sector[n]!==area||heavy&&!fitsHeavy(n))continue;
+       const d=(X[n]-x)**2+(Z[n]-z)**2+2*(y-Y[n])**2;
        if(d<distance){nearest=n;distance=d}
      }
    }
@@ -81,85 +143,145 @@ async function createNavigation(L,progress){
    }
    return targetY===undefined||Math.abs(targetY-y)<.4;
  }
- let visit=0;
- const queue=new Array(count);
- // Keep the original inter-building paths. Only the three new squads
- // have a patrol boundary. Cache both sets of reachable floor components.
- function label(key,local,wide=false){
-   let component=0;
-   for(const bin of cells)if(bin)for(const node of bin)if(!node[key]&&(!wide||fitsHeavy(node))){
-     queue[0]=node;node[key]=++component;
+ const ids=()=>new Uint32Array(count+1);
+ const queue=ids(),parent=ids(),seen=ids();
+ // Keep the original inter-building paths. Only the newer squads have a
+ // patrol boundary. Component IDs retain the survey's row-major order.
+ function label(local,heavy=false){
+   const component=ids();
+   let group=0;
+   for(let n=1;n<=count;n++)if(!component[n]&&(!heavy||fitsHeavy(n))){
+     queue[0]=n;component[n]=++group;
      let tail=1;
-     for(let i=0;i<tail;i++)for(const n of queue[i].neighbors){
-       if(n[key]||local&&n.sector!==node.sector||wide&&!fitsHeavy(n))continue;
-       n[key]=component;queue[tail++]=n;
+     for(let i=0;i<tail;i++){
+       const at=queue[i];
+       for(let k=offset[at];k<offset[at+1];k++){
+         const q=adjacent[k];
+         if(component[q]||local&&sector[q]!==sector[n]||heavy&&!fitsHeavy(q))continue;
+         component[q]=group;queue[tail++]=q;
+       }
+     }
+   }
+   return component;
+ }
+ if(!baked){island=label(false);local=label(true)}
+ // In the wide exterior, search part of the way back from the goal first.
+ // Half the Manhattan distance is a lower bound on half the route length.
+ // The reverse pass stores distances, not parents, to preserve route ties.
+ function fromGoal(src,dst,heavy,mark){
+   const depth=Math.floor((Math.abs(X[src]-X[dst])+Math.abs(Z[src]-Z[dst]))/(step*2));
+   queue[0]=dst;
+   let head=0,tail=1;
+   for(let d=1;d<=depth&&head<tail;d++){
+     const end=tail;
+     for(;head<end;head++){
+       const at=queue[head];
+       for(let k=offset[at];k<offset[at+1];k++){
+         const q=adjacent[k];
+         if(seen[q]===mark||sector[q]!==sector[src]||heavy&&!fitsHeavy(q))continue;
+         parent[q]=d;seen[q]=mark;queue[tail++]=q;
+       }
      }
    }
  }
- label('island',false);label('local',true);
+ // Walk downhill in the original neighbour order (west, north, east, south).
+ function join(prev,n,dst,mark){
+   while(n!==dst){
+     const distance=parent[n]-1;
+     parent[n]=prev;seen[n]=visit;prev=n;
+     for(let k=offset[n];k<offset[n+1];k++){
+       const q=adjacent[k];
+       if(seen[q]===mark&&parent[q]===distance){n=q;break}
+     }
+     if(n===prev)return false;
+   }
+   parent[dst]=prev;
+   return true;
+ }
+ let visit=0;
+ function search(src,dst,restricted,heavy){
+   if((visit+=2)>0xffffffff){seen.fill(0);visit=2}
+   const reverse=visit-1,area=sector[src];
+   seen[dst]=reverse;parent[dst]=0;
+   if(restricted&&area>=5)fromGoal(src,dst,heavy,reverse);
+   queue[0]=src;seen[src]=visit;parent[src]=0;
+   let head=0,tail=1;
+   while(head<tail){
+     const at=queue[head++];
+     for(let k=offset[at];k<offset[at+1];k++){
+       const q=adjacent[k],tag=seen[q];
+       if(tag===visit)continue;
+       if(tag===reverse)return join(at,q,dst,reverse);
+       if(restricted&&sector[q]!==area||heavy&&!fitsHeavy(q))continue;
+       parent[q]=at;seen[q]=visit;queue[tail++]=q;
+     }
+   }
+   return false;
+ }
+ function point(n){return {x:X[n],y:Y[n],z:Z[n]}}
  function route(b,x,z,y){
-   const local=b.sector>=2,key=local?'local':'island';
+   const restricted=b.sector>=2,group=restricted?local:island;
    const src=closest(b.x,b.y,b.z,b.sector);
-   let dst=closest(x,y,z,b.sector);
    if(!src)return {x:b.homeX,y:b.homeY,z:b.homeZ};
-   if(!dst||src[key]!==dst[key]||Math.abs(dst.y-y)>1.3||local&&L.sectorAt(x,z,y)!==b.sector){
+   let dst=closest(x,y,z,b.sector);
+   if(!dst||group[src]!==group[dst]||Math.abs(Y[dst]-y)>1.3||restricted&&L.sectorAt(x,z,y)!==b.sector){
      dst=closest(b.homeX,b.homeY,b.homeZ,b.sector);
-     if(!dst||dst[key]!==src[key])return src;
-     if(dst===src)return dst;
+     if(!dst||group[dst]!==group[src]||dst===src)return point(src);
    }
    if(src===dst)return {x,y,z};
-   let head=0,tail=1;
-   queue[0]=src;src.visit=++visit;src.parent=src;
-   while(head<tail&&dst.visit!==visit){
-     const i=queue[head++];
-     for(const n of i.neighbors){
-       if(n.visit===visit||local&&n.sector!==b.sector)continue;
-       queue[tail++]=n;n.parent=i;n.visit=visit;
-     }
-   }
-   if(dst.visit!==visit)return src;
+   if(!search(src,dst,restricted,false))return point(src);
    let j=dst;
-   while(j.parent!==src){
-     if(Math.hypot(j.x-b.x,j.z-b.z)<1.4&&clearPath(b,j.x,j.z,j.y))break;
-     j=j.parent;
+   while(parent[j]!==src){
+     if(Math.hypot(X[j]-b.x,Z[j]-b.z)<1.4&&clearPath(b,X[j],Z[j],Y[j]))break;
+     j=parent[j];
    }
-   return {x:j.x,y:j.y,z:j.z};
+   return point(j);
  }
- // Sample the same connected components used by pathfinding, including
- // both floors of the bridge. Keep only roomy, reachable, level starts.
+ // Patrol sample bits: accepted, cover corner, and heavy spawn clearance.
+ function sample(n,sizes,lanes,lane){
+   const x=X[n],y=Y[n],z=Z[n];
+   if(sizes[local[n]]<165||!L.can(x,z,y,.48)||L.overhead(x,z,.44,y)<y+1.95)return 0;
+   if(!arena&&(L.extra.stairs.some(f=>x>f.l-.56&&x<f.r+.56&&z>f.n-.56&&z<f.s+.56&&
+      y>=Math.min(f.h,f.h+f.rise)-.18&&y<=Math.max(f.h,f.h+f.rise)+.18)||
+      sector[n]===4&&Math.hypot(x-L.extra.rope.x,z-L.extra.rope.z)<1.45))return 0;
+   if(L.supply.some(([u,w])=>(u-x)**2+(w-z)**2<2.25))return 0;
+   let walls=0,corners=0;
+   for(let k=0;k<4;k++){
+     const u=[1,0,-1,0][k]*1.35,v=[0,1,0,-1][k]*1.35;
+     if(!L.can(x+u,z+v,y,.25))walls|=1<<k;
+   }
+   for(let k=0;k<4;k++){
+     const u=(k>1?-1:1)*1.03,v=(k===1||k===2?-1:1)*1.03;
+     if(!L.can(x+u,z+v,y,.19)&&L.can(x+u,z,y,.26)&&L.can(x,z+v,y,.26))corners++;
+   }
+   const corner=corners>0||!!((walls&5)&&(walls&10));
+   const large=lanes[lane[n]]>240&&L.can(x,z,y,.57)&&L.overhead(x,z,.52,y)>y+2.86;
+   return 1|(corner?2:0)|(large?4:0);
+ }
  let points;
  function patrolMap(){
    if(points)return points;
    points=L.sectors.map(()=>[]);
    // A door that a rifleman can clear can split a heavy patrol's circuit.
-   label('lane',true,true);
-   const sizes=[],lanes=[];
-   for(const bin of cells)if(bin)for(const n of bin){
-     sizes[n.local]=(sizes[n.local]||0)+1;
-     if(n.lane)lanes[n.lane]=(lanes[n.lane]||0)+1;
+   lane??=label(true,true);
+   const sizes=[],lanes=[],samples=collect?[]:null;
+   if(!sampleBits)for(let n=1;n<=count;n++){
+     sizes[local[n]]=(sizes[local[n]]||0)+1;
+     if(lane[n])lanes[lane[n]]=(lanes[lane[n]]||0)+1;
    }
+   let sampleIndex=0;
    for(let j=0;j<H;j+=3)for(let i=0;i<W;i+=3){
-     const list=cells[j*W+i];if(!list)continue;
-     for(const n of list){
-       const {x,y,z,sector}=n;
-       if(sizes[n.local]<165||!L.can(x,z,y,.48)||L.overhead(x,z,.44,y)<y+1.95)continue;
-       if(!arena&&(L.extra.stairs.some(f=>x>f.l-.56&&x<f.r+.56&&z>f.n-.56&&z<f.s+.56&&
-          y>=Math.min(f.h,f.h+f.rise)-.18&&y<=Math.max(f.h,f.h+f.rise)+.18)||
-          sector===4&&Math.hypot(x-L.extra.rope.x,z-L.extra.rope.z)<1.45))continue;
-       if(L.supply.some(([u,w])=>(u-x)**2+(w-z)**2<2.25))continue;
-       let walls=0,corners=0;
-       for(let k=0;k<4;k++){
-         const u=[1,0,-1,0][k]*1.35,v=[0,1,0,-1][k]*1.35;
-         if(!L.can(x+u,z+v,y,.25))walls|=1<<k;
-       }
-       for(let k=0;k<4;k++){
-         const u=(k>1?-1:1)*1.03,v=(k===1||k===2?-1:1)*1.03;
-         if(!L.can(x+u,z+v,y,.19)&&L.can(x+u,z,y,.26)&&L.can(x,z+v,y,.26))corners++;
-       }
-       const corner=corners>0||!!((walls&5)&&(walls&10));
-       points[sector].push({x,y,z,local:n.local,island:n.island,corner,
-         large:lanes[n.lane]>240&&L.can(x,z,y,.57)&&L.overhead(x,z,.52,y)>y+2.86?n.lane:0});
+     const c=j*W+i;
+     for(let n=first[c];n<first[c+1];n++){
+       const flags=sampleBits?sampleBits.charCodeAt(sampleIndex++)-48:sample(n,sizes,lanes,lane);
+       if(samples)samples.push(flags);
+       if(flags)points[sector[n]].push({x:X[n],y:Y[n],z:Z[n],local:local[n],island:island[n],
+         corner:!!(flags&2),large:flags&4?lane[n]:0});
      }
+   }
+   if(collect){
+     for(let n=1;n<=count;n++)if(wide[n]>0)floorInfo[n]|=WIDE;
+     collect({W,H,count,first,floorInfo,samples,Y,island,local,lane});
    }
    return points;
  }
@@ -168,24 +290,14 @@ async function createNavigation(L,progress){
  function path(b,target){
    const heavy=b.size>1;
    const src=closest(b.x,b.y,b.z,b.sector,true,heavy),dst=closest(target.x,target.y,target.z,b.sector,true,heavy);
-   if(!src||!dst||src.local!==dst.local)return null;
+   if(!src||!dst||local[src]!==local[dst]||heavy&&lane&&lane[src]!==lane[dst])return null;
    if(src===dst)return [target];
-   let head=0,tail=1;
-   queue[0]=src;src.visit=++visit;src.parent=null;
-   while(head<tail&&dst.visit!==visit){
-     const i=queue[head++];
-     for(const n of i.neighbors){
-       if(n.visit===visit||n.sector!==b.sector||heavy&&!fitsHeavy(n))continue;
-       n.visit=visit;n.parent=i;queue[tail++]=n;
-     }
-   }
-   if(dst.visit!==visit)return null;
+   if(!search(src,dst,true,heavy))return null;
    const result=[target];
-   for(let n=dst;n.parent;n=n.parent){
-     const a=n.parent,c=a.parent;
-     if(!c)break;
-     if(Math.abs(n.x+c.x-2*a.x)+Math.abs(n.z+c.z-2*a.z)>.05||Math.abs(n.y+c.y-2*a.y)>.05)
-       result.push({x:a.x,y:a.y,z:a.z});
+   for(let n=dst;parent[n];n=parent[n]){
+     const a=parent[n],c=parent[a];if(!c)break;
+     if(Math.abs(X[n]+X[c]-2*X[a])+Math.abs(Z[n]+Z[c]-2*Z[a])>.05||Math.abs(Y[n]+Y[c]-2*Y[a])>.05)
+       result.push(point(a));
    }
    result.reverse();return result;
  }

@@ -23,7 +23,7 @@
     flame:{shell:0xd6341c,plate:0x672317,band:0xff6f27,light:0xff450b,hot:0xffdf79,signal:[1.31,.085,.012]}
   };
 
-  function skin(type,team,item=0,role='') {
+  function skin(type,team,item=0,role='',distant=false) {
     const kit=teamKits[team],paint=kit||variants[role];
     const dark=0x121923, black=0x070d13, rubber=0x242e38, cloth=0x303d48,
       iron=0x485764, steel=0x768798, bone=paint?.shell??[0xaebcc5,0xd2d9d6,0x89969e][type],
@@ -65,8 +65,11 @@
       face(prev,c);
     }
     function panel(c,x,y,z,w,h,d,rx=0,ry=0,rz=0,edge=0) {
+      // At radar distance these bevels and fasteners are subpixel. Keep
+      // the original armor silhouette, colored signals and joint weights.
+      if(distant&&c!==hot&&c!==light&&Math.max(w,h,d)<.054)return;
       const tr=new T.Matrix4().makeRotationFromEuler(new T.Euler(rx,ry,rz)).setPosition(x,y,z);
-      const simple=mobile&&(edge<.009||Math.min(w,h,d)<.056);
+      const simple=distant||mobile&&(edge<.009||Math.min(w,h,d)<.056);
       const hh=h/2, e=simple?0:Math.min(edge,.4*hh,.25*w,.25*d);
       const rows=e ? [[-hh,w-2*e,d-2*e],[-hh+e,w,d],[hh-e,w,d],[hh,w-2*e,d-2*e]] :
         [[-hh,w,d],[hh,w,d]];
@@ -561,9 +564,9 @@
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
     g.setAttribute('color',new T.Float32BufferAttribute(col,3));
-    g.setAttribute('signal',new T.Float32BufferAttribute(signals,1));
-    g.setAttribute('skinIndex',new T.Uint16BufferAttribute(bones,4));
-    g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+    g.setAttribute('signal',new T.Uint8BufferAttribute(signals,1));
+    g.setAttribute('skinIndex',new T.Uint8BufferAttribute(bones,4));
+    g.setAttribute('skinWeight',new T.Uint8BufferAttribute(weights,4));
     g.setIndex(ix);
     return g;
   }
@@ -788,7 +791,10 @@
   }
   function createGuard(type=0,team,role='') {
     const kit=teamKits[team],key=kit?3+team*3+type:role?role+type:type;
-    if (!forms[key]) forms[key]=skin(type,team,0,role);
+    if (!forms[key]){
+      forms[key]=skin(type,team,0,role);
+      if(!kit)forms[key].far=skin(type,team,0,role,true);
+    }
     if (!shadowMap) {shadowMap=spriteMap(false);flashMap=spriteMap(true);}
     const options=kit?[forms[key],forms[key],...[2,3,4,5,6].map(slot=>{
       const code=key+slot*9;
@@ -803,8 +809,8 @@
       shader.vertexShader='attribute float signal; varying float vSignal;\n'+
         shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvSignal = signal;');
       // Every vertex above has exactly one joint and weight 1. Fetch one
-      // matrix per vertex instead of blending four on the phone GPU.
-      if(mobile)shader.vertexShader=shader.vertexShader
+      // matrix per vertex instead of blending four on every device.
+      shader.vertexShader=shader.vertexShader
         .replace('#include <skinbase_vertex>','mat4 rigidBone=bindMatrixInverse * getBoneMatrix(skinIndex.x) * bindMatrix;')
         .replace('#include <skinnormal_vertex>','objectNormal=mat3(rigidBone)*objectNormal;')
         .replace('#include <skinning_vertex>','transformed=(rigidBone*vec4(transformed,1.0)).xyz;');
@@ -857,6 +863,7 @@
       const {time=0,phase=0,move=0,alert=0,hit=0,dead=0,flash=0}=state;
       const slot=kit?(state.slot??0):0;
       if(kit)suit.geometry=options[state.themed&&slot===3?5:state.themed&&!slot?6:slot]||forms[key];
+      else suit.geometry=state.distant?forms[key].far:forms[key];
       const falling=smooth(dead,0,.82), drop=smooth(dead,.14,.89);
       const live=1-falling, aim=alert*live;
       const slide=kit?Math.min(state.slide||0,state.low||0)*live:0;
@@ -1100,7 +1107,7 @@
       }
     }
     update(0,{});
-    return {root,update,muzzle:flare,dispose(){
+    return {root,wake,update,muzzle:flare,dispose(){
       field?.dispose();stream?.material.dispose();wake?.material.dispose();
       suit.skeleton.dispose(); material.dispose(); shade.material.dispose(); flare.material.dispose();shieldIcon?.material.dispose();scopeLight?.material.dispose();
     }};

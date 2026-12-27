@@ -186,16 +186,31 @@ function createControls($,panel){
     else nodes[key].classList.add('pressed');
     command(f,a);
   }
-  function move(e){
-    const f=fingers.get(e.pointerId);if(!active||!f||e.timeStamp<f.time)return;
-    // Raw and frame-aligned events can describe the same sample. Use the
-    // latest absolute position exactly once, also on a quick swipe's lift.
-    f.time=e.timeStamp;
+  function sample(f,e,now){
+    const dt=e.timeStamp-f.time;
+    if(!(dt>=0)||dt===0&&f.raw&&e.type==='pointermove')return;
     const pt=point(e);
+    if(!Number.isFinite(pt.x+pt.y))return;
+    f.time=e.timeStamp;f.raw=e.type==='pointerrawupdate';
     if(pt.x===f.x&&pt.y===f.y)return;
     if(stick?.id===e.pointerId)joystick(pt);
-    else if(f.turn)look(pt.x-f.x,pt.y-f.y);
+    else if(f.turn){
+      // A cancelled contact can report the screen origin on lift. A
+      // discontinuity or a backlog must rebase the finger, not spin aim.
+      const dx=pt.x-f.x,dy=pt.y-f.y;
+      if(now-f.time<150&&Math.max(Math.abs(dx),Math.abs(dy))<m.width*(dt<12 ? .21 : .36)&&
+         !(e.type==='pointerup'&&e.clientX===0&&e.clientY===0))look(dx,dy);
+    }
     f.x=pt.x;f.y=pt.y;
+  }
+  function move(e){
+    const f=fingers.get(e.pointerId);if(!active||!f||e.timeStamp<f.time)return;
+    // Retain fast swipes during slow frames. A second frame-aligned event
+    // must never replay the raw samples that have already been integrated.
+    const now=performance.now(),batch=f.turn&&e.type!=='pointerup'&&e.getCoalescedEvents?.();
+    if(batch?.length>1){
+      for(const part of batch)sample(f,part,now);
+    }else sample(f,e,now);
   }
   function end(e){
     if(e.type==='lostpointercapture'&&e.target!==surface)return;

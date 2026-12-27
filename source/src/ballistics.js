@@ -12,7 +12,7 @@ function createImpactSurfaces(T,levels,omit){
    if(o.isMesh&&!o.isInstancedMesh&&o.material.depthWrite!==false&&o.material.side!==T.BackSide){
      const g=o.geometry,pos=g.attributes.position,index=g.index?.array;
      if(pos?.itemSize===3&&!pos.isInterleavedBufferAttribute){
-       const xyz=pos.array,n=index?index.length:pos.count;
+       const xyz=pos.array,n=index?Math.min(index.length,g.drawRange.count):pos.count;
        const leaves=Math.ceil(n/leaf),groups=Math.ceil(leaves/branch);
        const boxes=new Float32Array(6*(groups+leaves));
        for(let k=0;k<boxes.length;k+=6){

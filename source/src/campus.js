@@ -31,15 +31,66 @@ function pavingAtlas(T){
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=4;
  return tex;
 }
+// Group coplanar, axis-facing triangles in compass order once. The repeated
+// prefix lets a camera outside a batch skip its far faces with one contiguous
+// draw, no buffer edits, extra draw calls or per-frame allocations. Sloped,
+// double-sided and transparent faces always retain their original coverage.
+function bindStaticIndex(T,g,indices,material){
+ const p=g.attributes.position.array,n=indices.length;
+ const Index=p.length/3>65535?Uint32Array:Uint16Array;
+ g.computeBoundingBox();
+ if(n<1250||material.transparent||material.side!==T.FrontSide){
+   g.setIndex(new T.BufferAttribute(new Index(indices),1));return;
+ }
+ const axis=new Uint8Array(n/3),counts=[0,0,0,0,0];
+ for(let i=0;i<n;i+=3){
+   const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
+   let d=4;
+   if(p[a]===p[b]&&p[a]===p[c]){
+     const f=(p[b+1]-p[a+1])*(p[c+2]-p[a+2])-(p[b+2]-p[a+2])*(p[c+1]-p[a+1]);
+     d=f>0?0:2;
+   }else if(p[a+2]===p[b+2]&&p[a+2]===p[c+2]){
+     const f=(p[b]-p[a])*(p[c+1]-p[a+1])-(p[b+1]-p[a+1])*(p[c]-p[a]);
+     d=f>0?1:3;
+   }
+   axis[i/3]=d;counts[d]+=3;
+ }
+ if(n-counts[4]<480){
+   g.setIndex(new T.BufferAttribute(new Index(indices),1));return;
+ }
+ const starts=[0];for(const len of counts)starts.push(starts.at(-1)+len);
+ const cursor=starts.slice(),index=new Index(n+starts[3]);
+ for(let i=0;i<n;i+=3){
+   const d=axis[i/3],j=cursor[d];cursor[d]+=3;
+   index[j]=indices[i];index[j+1]=indices[i+1];index[j+2]=indices[i+2];
+ }
+ index.set(index.subarray(0,starts[3]),n);
+ g.setIndex(new T.BufferAttribute(index,1));g.setDrawRange(0,n);
+ g.userData.faces=starts;
+}
+function faceCamera(g,{x,z}){
+ const offsets=g.userData.faces;
+ if(!offsets)return;
+ const {min,max}=g.boundingBox;
+ const u=x<min.x-.08?0:x>max.x+.08?2:-1,v=z<min.z-.08?1:z>max.z+.08?3:-1;
+ if(u<0&&v<0){g.setDrawRange(0,offsets[5]);return}
+ let first=u<0?v:v<0?u:Math.min(u,v),last=Math.max(u,v);
+ // The non-axis triangles separate north and east. Retain the smaller bin.
+ if(last-first===3){
+   if(offsets[1]>offsets[4]-offsets[3])last=0;else first=3;
+ }
+ g.setDrawRange(offsets[last+1],offsets[5]-offsets[last+1]+offsets[first]);
+}
 function campusBuilder(T,scene,interior=null){
  const mobile=typeof document!=='undefined'&&document.documentElement?.dataset?.edition==='mobile';
  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,mobile?7:10);
  const mat=(color,opts={})=>new T.MeshLambertMaterial({color,...opts});
  const basic=mat(0xffffff,{vertexColors:true}),tiles=new Map(),groups={},batches=new Map();
- const flat=mobile?new T.MeshBasicMaterial({vertexColors:true}):null;
+ const flat=new T.MeshBasicMaterial({vertexColors:true});
  const paving=mat(0xffffff,{vertexColors:true,map:pavingAtlas(T)});
  const v=new T.Vector3(),n=new T.Vector3(),color=new T.Color(),q=new T.Quaternion(),eu=new T.Euler();
  const model=new T.Matrix4(),normal=new T.Matrix3(),unit=new T.Vector3(1,1,1);
+ const pos=new T.Vector3(),size=new T.Vector3();
  const panels=new Map();
  let group,lighting;
  function layer(id){
@@ -52,7 +103,7 @@ function campusBuilder(T,scene,interior=null){
    const grid=solid?null:m.userData.grid;
    if(solid){color.set(m);m=basic}
    else if(grid&&!m.emissive.r&&!m.emissive.g&&!m.emissive.b){color.copy(m.color);m=paving}
-   else if(mobile&&!m.map&&!m.transparent&&!m.vertexColors&&m.side===T.FrontSide&&m.depthTest&&m.depthWrite&&m.opacity===1&&m.fog&&!m.alphaMap&&!m.polygonOffset){
+   else if(!m.map&&!m.transparent&&!m.vertexColors&&m.side===T.FrontSide&&m.depthTest&&m.depthWrite&&m.opacity===1&&m.fog&&!m.alphaMap&&!m.envMap&&!m.polygonOffset){
      // A differently coloured strip of light need not cost another draw.
      if(m.isMeshBasicMaterial){color.copy(m.color);m=flat}
      else if(m.isMeshLambertMaterial&&!m.emissive.r&&!m.emissive.g&&!m.emissive.b){color.copy(m.color);m=basic}
@@ -73,17 +124,27 @@ function campusBuilder(T,scene,interior=null){
    const batch=batches.get(group);
    if(!batch.has(m))batch.set(m,{p:[],uv:[],n:[],c:[],i:[]});
    const b=batch.get(m),off=b.p.length/3;
-   model.compose(p,rotation,scale);normal.getNormalMatrix(model);
-   if(!g.attributes.normal)g.computeVertexNormals();
+   const lit=!m.isMeshBasicMaterial||m.envMap,texture=m.map||m.isShaderMaterial;
+   model.compose(p,rotation,scale);
+   if(lit){
+     normal.getNormalMatrix(model);
+     if(!g.attributes.normal)g.computeVertexNormals();
+   }
    const {position,uv,normal:norm,color:tint}=g.attributes,idx=g.index;
    for(let i=0;i<position.count;i++){
-     v.fromBufferAttribute(position,i).applyMatrix4(model);n.fromBufferAttribute(norm,i).applyMatrix3(normal).normalize();
-     b.p.push(v.x,v.y,v.z);b.n.push(n.x,n.y,n.z);
-     if(grid&&grid.space){
-       const y=Math.abs(n.y)>.6;
-       b.uv.push((y||Math.abs(n.z)>.6?v.x:v.z)/grid.space,(y?-v.z:v.y)/grid.space);
-     }else if(uv)b.uv.push(uv.getX(i)*(grid?grid.u*.5:1),uv.getY(i)*(grid?grid.v*.5:1));
-     else b.uv.push(0,0);
+     v.fromBufferAttribute(position,i).applyMatrix4(model);
+     b.p.push(v.x,v.y,v.z);
+     if(lit){
+       n.fromBufferAttribute(norm,i).applyMatrix3(normal).normalize();
+       b.n.push(n.x,n.y,n.z);
+     }
+     if(texture){
+       if(grid&&grid.space){
+         const y=Math.abs(n.y)>.6;
+         b.uv.push((y||Math.abs(n.z)>.6?v.x:v.z)/grid.space,(y?-v.z:v.y)/grid.space);
+       }else if(uv)b.uv.push(uv.getX(i)*(grid?grid.u*.5:1),uv.getY(i)*(grid?grid.v*.5:1));
+       else b.uv.push(0,0);
+     }
      if(m.vertexColors){
        if(tint)b.c.push(tint.getX(i),tint.getY(i),tint.getZ(i));
        else if(shade)lighting(v,n,color,b.c);
@@ -96,7 +157,7 @@ function campusBuilder(T,scene,interior=null){
    for(const [parent,batch] of batches)for(const [m,b] of batch){
      const g=new T.BufferGeometry();
      for(const [key,a,dim] of [['position',b.p,3],['normal',b.n,3],['uv',b.uv,2],['color',b.c,3]])if(a.length)g.setAttribute(key,new T.Float32BufferAttribute(a,dim));
-     g.setIndex(b.i);g.computeBoundingSphere();const obj=new T.Mesh(g,m);
+     bindStaticIndex(T,g,b.i,m);g.computeBoundingSphere();const obj=new T.Mesh(g,m);
      obj.castShadow=!m.transparent&&!m.isMeshBasicMaterial;
      obj.receiveShadow=!m.isMeshBasicMaterial;
      obj.matrixAutoUpdate=false;parent.add(obj);
@@ -105,10 +166,22 @@ function campusBuilder(T,scene,interior=null){
    panels.clear();lighting=null;interior=null;
  }
  function geom(g,m,x,y,z,ry,rz,rx,w,h,d){
-   add(g,m,new T.Vector3(x,y,z),q.setFromEuler(eu.set(rx,ry,rz,'YXZ')),new T.Vector3(w,h,d));
+   add(g,m,pos.set(x,y,z),q.setFromEuler(eu.set(rx,ry,rz,'YXZ')),size.set(w,h,d));
  }
  function mesh(g,m,x=0,y=0,z=0,ry=0,rz=0,rx=0){geom(g,m,x,y,z,ry,rz,rx,1,1,1)}
- function box(x,y,z,w,h,d,m,ry=0,rz=0,rx=0){geom(cube,m,x,y,z,ry,rz,rx,w,h,d)}
+ // Only full, opaque, axis-aligned slabs may mask scenery. Record the
+ // drawn dimensions, never collision boxes for railings, doors or glass.
+ const walls=[],nearby=[];
+ function box(x,y,z,w,h,d,m,ry=0,rz=0,rx=0){
+   geom(cube,m,x,y,z,ry,rz,rx,w,h,d);
+   if(interior&&h>=2.3&&Math.max(w,d)>=3&&Math.min(w,d)>.07&&
+      !rx&&!ry&&!rz&&!m.transparent&&!m.alphaTest&&m.depthWrite!==false){
+     const across=w>d;
+     walls.push({group,across,pos:across?z:x,depth:Math.min(w,d)*.5,
+       mid:across?x:z,half:Math.max(w,d)*.5-.08,base:y-h*.5+.08,top:y+h*.5-.08,
+       range:0,sign:0,left:0,right:0,low:0,high:0});
+   }
+ }
  function sign(x,y,z,w,h,m,ry=0){geom(plane,m,x,y,z,ry,0,0,w,h,1)}
  const up=new T.Vector3(0,1,0);
  function beam(a,b,w,m,d=w,shape=cube){
@@ -116,8 +189,9 @@ function campusBuilder(T,scene,interior=null){
    add(shape,m,s.lerp(e,.5),q.setFromUnitVectors(up,dir.clone().normalize()),new T.Vector3(w,dir.length(),d));
  }
  function rod(a,b,r,m){beam(a,b,r,m,r,tube)}
- function stamp(f,w=1024,h=256){
-   let canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;f(canvas.getContext('2d'),w,h);
+ function stamp(f,w=1024,h=256,readPixels=false){
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+   f(canvas.getContext('2d',{willReadFrequently:readPixels}),w,h);
    const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=mobile?2:4;
    // Flat signs and floor decals have no back layer to composite.
    return new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true});
@@ -129,7 +203,50 @@ function campusBuilder(T,scene,interior=null){
    }
    return tiles.get(id);
  }
- return {T,mobile,mat,layer,groups,flush,box,sign,beam,rod,mesh,stamp,tile};
+ const local=new T.Vector3(),translated=new T.Box3(),projected=[];
+ // Project each solid's edges once for the current eye. Scenery checks the
+ // nearby subset. Actor bounds can also be covered by more distant walls.
+ function projectWalls({x,z,eye}){
+   nearby.length=projected.length=0;
+   if(!Number.isFinite(eye))return;
+   for(const w of walls){
+     if(!w.group.visible||w.group===groups.horizon)continue;
+     const d=w.pos-(w.across?z:x),r=Math.abs(d),u=w.mid-(w.across?x:z);
+     if(r<w.depth+.12)continue;
+     w.sign=d>0?1:-1;w.range=r;
+     w.left=(u-w.half)/r;w.right=(u+w.half)/r;
+     w.low=(w.base-eye)/r;w.high=(w.top-eye)/r;
+     projected.push(w);
+     if(r<=12&&Math.abs(u)<=w.half+6)nearby.push(w);
+   }
+ }
+ function covered({min,max},{x,z,eye},list=projected){
+   for(const w of list){
+     const front=w.across?min.z-z:min.x-x,back=w.across?max.z-z:max.x-x;
+     const near=w.sign>0?front:-back;
+     if(near<=w.range+.05)continue;
+     const far=w.sign>0?back:-front;
+     if((w.across?min.x-x:min.z-z)<w.left*(w.left>0?far:near)||
+        (w.across?max.x-x:max.z-z)>w.right*(w.right<0?far:near))continue;
+     if(min.y-eye>w.low*(w.low>0?far:near)&&max.y-eye<w.high*(w.high<0?far:near))return true;
+   }
+   return false;
+ }
+ function cull(f,eye,blocked){
+   if(walls.length)projectWalls(eye);
+   for(const parent of batches.keys()){
+     if(!parent.visible||parent===groups.horizon)continue;
+     const delta=parent.position,offset=delta.x||delta.y||delta.z;
+     local.copy(eye).sub(delta);
+     for(const mesh of parent.children){
+       const g=mesh.geometry;
+       const box=offset?translated.copy(g.boundingBox).translate(delta):g.boundingBox;
+       mesh.visible=f.intersectsBox(box)&&(!blocked||!blocked(box))&&(!nearby.length||!covered(box,eye,nearby));
+       if(mesh.visible)faceCamera(g,local);
+     }
+   }
+ }
+ return {T,mobile,mat,layer,groups,flush,cull,covered,box,sign,beam,rod,mesh,stamp,tile};
 }
 
 // Printed ceramic dot band on the inner face of observation glass.
@@ -425,6 +542,7 @@ function createWestLink(T,renderer,passage,facadeClip){
    lab.intensity=link?(21+inside*3)*(1-smooth(deep,.35,.8)):36*smooth(deep,.8,1);
    ambient.intensity=15+inside*(6*underground-3);
    ambient.position.set(-16.2+inside*(x+16.2),3.15+inside*(player.y-.28),T.MathUtils.lerp(Math.max(-25,Math.min(-13,z)),z,inside));
+   K.cull(frustum,camera.position);
    renderer.render(scene,camera);
  }
  return {scene,render,visibleLayers};

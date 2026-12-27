@@ -11,12 +11,19 @@ const lobbyScreen=(()=>{
     duel:{btn:$('mapDuel'),art:$('duelArt'),en:'SUN COURT',spec:'日晷庭院 · 24 × 28 米',title:'斗牛场 · 日晷庭院 | 核心区突围'}
   };
   const order=Object.keys(maps);
+  function loadArt(art){
+    // The still is inline. Load only the selected full-size cover, after code.
+    if(art.dataset.cover&&!deck.hasAttribute('data-loading')){
+      art.src=art.dataset.cover;delete art.dataset.cover;
+    }
+  }
   function map(id,update=true){
     if(!Object.hasOwn(maps,id))id='core';
     const current=maps[id];
     if(home.dataset.map!==id||!$('still').hasAttribute('src')){
       home.dataset.map=id;
       $('still').src=current.btn.querySelector('img').src;
+      loadArt(current.art);
       for(const name of order){
         maps[name].art.hidden=name!==id;
         maps[name].btn.setAttribute('aria-pressed',String(id===name));
@@ -39,6 +46,7 @@ const lobbyScreen=(()=>{
   // The map strip remains usable while the larger engine scripts download.
   function ready(){
     deck.removeAttribute('data-loading');
+    loadArt(maps[home.dataset.map].art);
     for(const el of document.querySelectorAll('#head [inert],#lobby [inert]'))el.removeAttribute('inert');
   }
   for(const img of document.querySelectorAll('.artwork img:not(#still)')){
@@ -79,6 +87,11 @@ const lobbyScreen=(()=>{
   map(new URLSearchParams(location.search).get('map'),false);
   bindMaps(map);
   show(!invite()&&!skip.checked);
-  return {map,bindMaps,ready,get selected(){return home.dataset.map}};
+  function context(){
+    const canvas=$('view'),antialias=document.documentElement.dataset.edition!=='mobile';
+    return canvas.getContext('webgl2',{antialias,alpha:false,powerPreference:'high-performance'})||
+      canvas.getContext('webgl',{antialias,alpha:false});
+  }
+  return {context,map,bindMaps,ready,get selected(){return home.dataset.map}};
 })();
 

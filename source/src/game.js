@@ -151,22 +151,20 @@ function sizeWorld(){
    renderer.setDrawingBufferSize(w,h,scale);
 }
 function adaptScale(seconds){
- if(seconds<=0)return;
- if(touch&&seconds>.15){frameSeconds=frameCount=slowFrames=fastSeconds=0;return}
- // React quickly to sustained overload on a turn, but ignore a single
- // late frame. Never let a stalled tab inflate the running average.
+ // Track consecutive missed frame deadlines. A pause or a single tab
+ // hitch must not make the image softer for the next five seconds.
+ if(seconds<=0||seconds>.5){frameSeconds=frameCount=slowFrames=fastSeconds=0;return}
  const budget=touch?touch.frames.budget:1/60;
- slowFrames=seconds>1.98*budget?slowFrames+1:0;
- frameSeconds+=Math.min(seconds,.1);frameCount++;
- const networked=!!(a?.pvp||a?.party);
- if(slowFrames<(touch||networked?4:5)&&(frameSeconds<(touch?.34:networked?.46:.8)||frameCount<7))return;
+ slowFrames=seconds>1.75*budget?slowFrames+1:0;
+ frameSeconds+=Math.min(seconds,3*budget);frameCount++;
+ if(slowFrames<4&&(frameSeconds<.34||frameCount<7))return;
  const mean=frameSeconds/frameCount,previous=renderScale;
- if(mean>(touch ? 1.2*budget : networked ? .022 : .024)){
-   const factor=mean>2.4*budget ? .74 : touch&&mean<1.56*budget ? .92 : .86;
+ if(mean>1.16*budget){
+   const factor=mean>2.2*budget?.76:mean>1.45*budget?.86:.93;
    renderScale=Math.max(.56,renderScale*factor);fastSeconds=0;
  }else{
-   fastSeconds=mean<1.068*budget?fastSeconds+frameSeconds:0;
-   if(fastSeconds>5){renderScale=Math.min(1,renderScale+.08);fastSeconds=0}
+   fastSeconds=mean<1.055*budget?fastSeconds+frameSeconds:0;
+   if(fastSeconds>5){renderScale=Math.min(1,renderScale+.06);fastSeconds=0}
  }
  frameSeconds=frameCount=slowFrames=0;
  if(previous!==renderScale)sizeWorld();
@@ -179,13 +177,19 @@ function resize(){
  if(ready&&a&&mode!=='home')render(0);
 }
 window.addEventListener('resize',resize);
-let building=false;
+let building=false,downloaded=$('lobby').hasAttribute('data-meter'),lastProgress=-1;
 function bootProgress(value){
  if(value>=39)audio.primeNext();
- const label=(value<40?'加载地图':value<70?'布置场景':'准备画面')+' '+value+'%';
- $('bootLabel').textContent=label;$('roomPrep').textContent=label;
- $('boot').style.setProperty('--done',value/100);
- return new Promise(resolve=>setTimeout(resolve,0));
+ if(textureQueue.size)uploadSlice();
+ const percent=Math.floor(downloaded?40+.6*value:value);
+ if(percent!==lastProgress){
+   const label=(value<5?'启动引擎':value<65?'加载地图':value<78?'布置场景':'准备画面')+' '+percent+'%';
+   $('bootLabel').textContent=label;$('roomPrep').textContent=label;
+   $('boot').style.setProperty('--done',percent/100);
+   lastProgress=percent;
+ }
+ // Yield between jobs without chained timer throttling on Chromium.
+ return globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0));
 }
 // Render translucent character effects once, after every wing has written
 // its opaque depth. Otherwise the next building pass paints over a jet,
@@ -200,7 +204,7 @@ function updateVisibleWorld(force){
 }
 function addActor(actor,parent=scene){
  const root=actor.root;
- if(touch)root.updateMatrixWorld=updateVisibleWorld;
+ root.updateMatrixWorld=updateVisibleWorld;
  parent.add(root);
  root.traverse(node=>{
    if(!node.material?.transparent)return;
@@ -274,14 +278,16 @@ async function buildCore(w){
    await bootProgress(44);
    west=createWestLink(T,renderer,L.passage,facadeClip);
    scene.add(vm.grips,vm.brace);
+   preparePrograms(west.scene);
    await bootProgress(52);
    east=createEastLink(T,renderer,L.east);
+   preparePrograms(east.scene);
    await bootProgress(57);
    // Share the GPU scene. Separate immutable layouts keep the open passages
    // out of PvP, ordinary rounds and their bullet tests and minimaps.
    w.hardL=createLayout(true);
-   expansion=createExpansionScene(T,renderer,L.extra,w.hardL.extra.north);
-   if(touch)for(const {scene:wing} of [west,east,expansion]){
+   expansion=await createExpansionScene(T,renderer,L.extra,w.hardL.extra.north,t=>bootProgress(57+8*t));
+   for(const {scene:wing} of [west,east,expansion]){
      // Static groups have their final local transforms after construction.
      // The sky, lights and climbing hands continue to follow the player.
      wing.matrixAutoUpdate=false;
@@ -290,6 +296,9 @@ async function buildCore(w){
      }
      wing.updateMatrixWorld(true);
    }
+   // Match activateMap's core lighting before compiling the wing shaders.
+   renderer.shadowMap.enabled=false;
+   preparePrograms(expansion.scene);
    await bootProgress(65);
    w.surfaces=createImpactSurfaces(T,[scene,west.scene,east.scene,expansion.scene],
      new Set([vm.grips,vm.brace,...station.supplies.map(s=>s.mesh)]));
@@ -298,38 +307,64 @@ async function buildCore(w){
    w.station=station;
 }
 async function initGraphics(){
-   const ctx=view.getContext('webgl2',{antialias:!touch,alpha:false,powerPreference:'high-performance'})||view.getContext('webgl',{antialias:!touch,alpha:false});
+   const ctx=lobbyScreen.context();
    if(!ctx)throw new Error('无法启用 WebGL，请开启浏览器的硬件加速后重试');
    renderer=new T.WebGLRenderer({canvas:view,context:ctx});renderer.autoClear=false;
    camera=new T.PerspectiveCamera(71,1,.045,360);
+   renderer.localClippingEnabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+   // Resizing after the first uploads synchronizes the entire WebGL queue.
+   sizeWorld();
    await bootProgress(4);
-   audio.prepare();vm=createViewmodel(!!touch);
+   audio.prepare();await bootProgress(5);
+   vm=createViewmodel(!!touch);
+   preparePrograms(vm.scene,vm.camera);await bootProgress(7);
    turbines=createTurbineFX(T,!!touch,audio);
    finishFX=createFinishFX(T,!!touch,audio);
    ballistics=createBallisticFX(T,!!touch);
    finishColors={arc:new T.MeshBasicMaterial({color:0x69b6ff}),frost:new T.MeshBasicMaterial({color:0x8cfff6})};
-   renderer.localClippingEnabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
    const particle=new T.BoxGeometry(1,1,1),glow=new T.MeshBasicMaterial({color:0xffc377}),ice=new T.MeshBasicMaterial({color:0xfff8d2});
    for(let i=0;i<72;i++){
      let m=new T.Mesh(particle,i%3===0?ice:glow);m.userData.base=m.material;m.visible=false;flashPool.push(m);
-     if(touch)m.updateMatrixWorld=updateVisibleWorld;
+     m.updateMatrixWorld=updateVisibleWorld;
    }
 }
 function levelsForMap(){
  return L.arena?[scene]:[west.scene,east.scene,expansion.scene,scene];
 }
+// Start each program as soon as its lights and materials are known. The
+// driver can finish it while JS builds the next room or its navigation.
+const compiling=[],textureQueue=new Set();
+function uploadSlice(){
+ // Bound the amount of texture data sent between browser paints. Otherwise
+ // the first draw synchronizes hundreds of canvas uploads with the driver.
+ let pixels=0;
+ for(const t of textureQueue){
+   textureQueue.delete(t);
+   renderer.initTexture(t);
+   pixels+=t.image.width*t.image.height;
+   if(pixels>=1800000)break;
+ }
+}
+function preparePrograms(level,sourceCamera=camera){
+ level.traverse(o=>{
+   const t=o.material?.map;
+   if(t?.isTexture&&t.image?.width)textureQueue.add(t);
+ });
+ if(!renderer.compileAsync||!renderer.extensions.has('KHR_parallel_shader_compile'))return;
+ const cam=sourceCamera.clone();cam.layers.enableAll();
+ compiling.push(renderer.compileAsync(level,cam));
+}
 async function warmCurrent(){
    // Prime overlays behind the opaque menu. Use a copy so no map, damage
    // or input state leaks into the round or an incoming invitation.
-   hud.draw({...a,bigMap:true,mapFloor:1,hurt:.52,from:p.angle+.39});
-   // Ask the browser to start shader compilation in parallel and allow
-   // progress, input and paints to continue while the driver is busy.
-   if(renderer.compileAsync&&renderer.extensions.has('KHR_parallel_shader_compile')){
-     const cam=camera.clone();cam.layers.enableAll();
-     const compiling=levelsForMap().map(s=>renderer.compileAsync(s,cam));
-     compiling.push(renderer.compileAsync(vm.scene,vm.camera));
-     await Promise.all(compiling);
-   }
+   hud.draw({...a,bigMap:true,mapFloor:0,hurt:.52,from:p.angle+.39});
+   preparePrograms(scene);
+   await bootProgress(79);
+   // Let parallel compilation finish without blocking the main thread on
+   // a large texture upload. Otherwise the driver waits inside texSubImage2D.
+   await Promise.all(compiling.splice(0));
+   const remaining=textureQueue.size;
+   while(textureQueue.size)await bootProgress(81+2*(1-textureQueue.size/remaining));
    await bootProgress(83);
    await warmLink(true);
    await bootProgress(94);
@@ -351,7 +386,7 @@ async function warmCurrent(){
 // the last selection. A loaded map stays warm for the rest of the session.
 async function makeScene(){
  if(broken||building||ready&&L.id===selected)return;
- building=true;ready=false;
+ building=true;ready=false;lastProgress=-1;
  $('boot').setAttribute('aria-busy','true');$('roomPrep').hidden=false;
  $('roomCreate').disabled=$('roomJoin').disabled=$('start').disabled=true;
  try{
@@ -359,12 +394,14 @@ async function makeScene(){
    do{
      const id=selected,w=worlds[id];
      if(!w.loaded){
+       renderer.shadowMap.enabled=!!w.L.arena;
        w.scene=new T.Scene();
-       if(touch)w.scene.matrixAutoUpdate=false;
+       w.scene.matrixAutoUpdate=false;
        if(w.L.arena)await buildArena(w);else await buildCore(w);
        activateMap(id);await warmCurrent();w.loaded=true;
      }else activateMap(id);
    }while(selected!==L.id);
+   downloaded=false;$('boot').style.setProperty('--done',1);
    building=false;ready=true;$('bootLabel').textContent='系统就绪';$('boot').setAttribute('aria-busy','false');
    $('roomPrep').hidden=true;$('roomCreate').disabled=$('roomJoin').disabled=$('start').disabled=false;
    match?.prepared?.();roomUI.onReady();
@@ -384,7 +421,7 @@ async function warmLink(loading=false){
  cam.layers.enableAll();cam.position.set(0,1.65,0);
  renderer.setViewport(0,0,8,8);
  try{
-   let progress=84;
+   let progress=86;
    // First contact uses the shared guard sprite and both particle
    // materials. Upload them here, never on a stairway during play.
    if(loading)for(const o of flashPool.slice(0,2)){
@@ -398,7 +435,9 @@ async function warmLink(loading=false){
        if((o.isMesh||o.isSprite)&&o.frustumCulled){restore.push(o);o.frustumCulled=false}
      });
      renderer.render(vm.scene,vm.camera);
-     turbines.warm(renderer,cam);finishFX.warm(renderer,cam);ballistics.warm(renderer,cam);
+     await bootProgress(84);
+     turbines.warm(renderer,cam);await bootProgress(85);
+     finishFX.warm(renderer,cam);ballistics.warm(renderer,cam);await bootProgress(86);
    }
    for(const level of levelsForMap()){
      level.traverse(o=>{
@@ -429,8 +468,34 @@ function placeSupplies(locations){
    }
  }
 }
+// The additional guards and sword effect are exclusive to hard rounds.
+// Prepare them once at difficulty selection, with a join-in-progress fallback.
+function prepareHard(w){
+ if(w.hardReady)return;
+ const layout=w.hardL||w.L,roster=mission.lineup(layout,true);
+ for(let i=w.actors.length;i<roster.length;i++){
+   const {type,role}=roster[i];
+   const actor=addActor(createGuard(type,undefined,role),w.scene);
+   actor.root.visible=false;w.actors.push(actor);
+ }
+ w.patrolMap();
+ if(w.hardL&&!w.hardHud){
+   w.hardHud=createHUD($('hud'),layout,key,touch);
+   w.hardHud.prepareMap({p:{...layout.spawn,y:0}});
+ }
+ const wake=w.actors.find(actor=>actor.wake)?.wake;
+ if(wake){
+   const saved=renderer.getViewport(new T.Vector4());
+   const preview=new T.Scene(),blade=new T.Mesh(wake.geometry,wake.material);
+   blade.frustumCulled=false;preview.add(blade);preview.fog=w.scene.fog;
+   try{renderer.setViewport(0,0,8,8);renderer.render(preview,camera)}
+   finally{renderer.setViewport(saved)}
+ }
+ w.hardReady=true;
+}
 function initRound(options=null){
  const w=worlds[L.id];
+ if(options)prepareHard(w);
  L=options&&w.hardL?w.hardL:w.L;
  const nextHud=L===w.hardL?(w.hardHud??=createHUD($('hud'),L,key,touch)):w.hud;
  if(hud!==nextHud){hud=nextHud;hud.resize()}
@@ -496,7 +561,7 @@ function ui(state){
 }
 function lock(){
  if(touch)return;
- const fallback=()=>{if(mode==='playing'&&!document.pointerLockElement)tip('鼠标未锁定，可用 {ArrowLeft} {ArrowUp} {ArrowDown} {ArrowRight} 转动视角，按 Esc 暂停',4)};
+ const fallback=()=>{if(mode==='playing'&&!document.pointerLockElement)tip('点击画面重试锁定鼠标，也可用 {ArrowLeft} {ArrowUp} {ArrowDown} {ArrowRight} 转动视角',4)};
  if(!view.requestPointerLock){fallback();return}
  try{const result=view.requestPointerLock();if(result?.catch)result.catch(fallback)}catch{fallback()}
 }
@@ -504,7 +569,7 @@ function start(resume=false,options=null){
  audio.unlock();
  if(broken){location.reload();return}
  if(!ready){makeScene();return}
- if(!resume){initRound(options);render(0)}
+ if(!resume){initRound(options);hud.prepareMap(a);render(0)}
  lockSeen=false;ui('playing');document.activeElement?.blur();lock();
  audio.play(resume?'click':'start');audio.ambient(true);last=performance.now();schedule();
 }
@@ -696,6 +761,14 @@ function trackPeer(b,q,now){
  }
  b.dx=dx;b.dz=dz;b.travel=dist;
 }
+// An older countdown sample can arrive after a long gap. Keep the visual
+// transition moving forward within a life and cast. New activations reset it.
+function syncForm(unit,wire,spawn=false){
+ const form=wire.form||0,cd=wire.formCd||0;
+ const same=!spawn&&form&&form===unit.form&&cd<=unit.formWire;
+ unit.formCd=same?Math.min(unit.formCd,cd):cd;
+ unit.form=form;unit.formWire=cd;
+}
 function syncRoom(state,me){
  const first=(state.coop?a.party:a.pvp)?.round!==state.round;
  if(first){
@@ -707,7 +780,8 @@ function syncRoom(state,me){
    }
    roomLabels(true);
  }
- if(localLife!==me.life)spawnPlayer(me);
+ const respawn=localLife!==me.life;
+ if(respawn)spawnPlayer(me);
  if(a.hp>0&&!me.hp){resetInput();a.rushEnd=a.rushShells=0;a.ads=0;a.hurt=.52;a.tip=0;p.mantle=p.release=a.mantleHint=null}
  state.received=performance.now()*.001;
  if(!state.coop)updateScan(state);
@@ -719,7 +793,7 @@ function syncRoom(state,me){
  else {a.pvp=state;a.kills=me.kills}
  a.baseHp=state.maxHp;a.maxHp=healthLimit(me,state.maxHp);
  if(me.form&&me.form!==a.form&&me.hp)showForm(me.form);
- a.form=me.form||0;a.formCd=me.formCd||0;a.headScale=me.headScale||1;
+ syncForm(a,me,respawn);a.headScale=me.headScale||1;
  a.shrinkCd=formWait(me,-1);a.growCd=formWait(me,1);
  p.size=bodyScaleAt(a.form,a.formCd);
  a.hp=me.hp;
@@ -739,7 +813,7 @@ function syncRoom(state,me){
    }else{
      trackPeer(b,q,now);
    }
-   b.form=q.form||0;b.formCd=q.formCd||0;b.size=bodyScaleAt(b.form,b.formCd);
+   syncForm(b,q);b.size=bodyScaleAt(b.form,b.formCd);
    b.headGoal=q.headScale||1;b.headScale??=b.headGoal;
    Object.assign(b,{actor:cache[index],goal:q.pos,slot:q.slot,themed:!!q.themed,hp:q.hp,low,flat,move,leanGoal:q.lean||0,pullGoal:q.pull||0,slideGoal:!!q.sliding,cantGoal:q.slot===3&&!!q.canted,inspectGoal:!!q.inspecting,shield:q.shield,spinPitch:q.spinPitch});
    next.push(b);
@@ -748,7 +822,7 @@ function syncRoom(state,me){
  if(state.coop){a.allies=next;syncRaid(state,me,first)}
  else a.bots=next;
  if(!first)return;
- render(0);
+ hud.prepareMap(a);render(0);
  if(state.id===state.host)start(true);
  else{
    $('pause').querySelector('h2').textContent=state.coop?'小队就绪':'对战就绪';
@@ -1141,6 +1215,7 @@ for(const id of ['normal','hard'])$(id).onclick=()=>{
  $('normal').setAttribute('aria-pressed',String(!hardPicked));
  $('hard').setAttribute('aria-pressed',String(hardPicked));
  previewMap(selected,false);
+ if(ready&&hardPicked)prepareHard(worlds[selected]);
 };
 $('start').onclick=()=>{
  if(broken){start();return}
@@ -1156,13 +1231,10 @@ document.addEventListener('pointerlockchange',()=>{
 });
 window.addEventListener('blur',pause);document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('contextmenu',e=>{if(mode==='playing')e.preventDefault()});
-document.addEventListener('mousemove',e=>{
- if(touch||mode!=='playing'||a.bigMap)return;
- if(!document.pointerLockElement&&e.target!==view)return;
- if(Math.abs(e.movementX)>800||Math.abs(e.movementY)>800)return;
+if(!touch)controls.listenMouse(view,()=>lockSeen&&mode==='playing'&&!a.bigMap&&a.hp>0,(dx,dy)=>{
  const k=.0021*settings.sens/100*(a.slot===3?1/opticalScale():1-a.ads*.37);
- p.angle+=e.movementX*k;p.pitch=clamp(p.pitch-e.movementY*k,-1.46,1.46);
- a.swayX=clamp(a.swayX+e.movementX*.014,-1,1);a.swayY=clamp(a.swayY+e.movementY*.018,-1,1);
+ p.angle+=dx*k;p.pitch=clamp(p.pitch-dy*k,-1.46,1.46);
+ a.swayX=clamp(a.swayX+dx*.014,-1,1);a.swayY=clamp(a.swayY+dy*.018,-1,1);
 });
 view.addEventListener('mousedown',e=>{
  if(touch||mode!=='playing'||panel.open||$('roomPanel').open)return;
@@ -1968,7 +2040,7 @@ function alignSight(){
  }
 }
 function movePlayer(dt){
- const lookDt=a.slot===3?dt/opticalScale():dt,turn=(down('ArrowRight')-down('ArrowLeft'))*1.9*lookDt;
+ const lookDt=a.bigMap?0:a.slot===3?dt/opticalScale():dt,turn=(down('ArrowRight')-down('ArrowLeft'))*1.9*lookDt;
  p.angle+=turn;p.pitch=clamp(p.pitch+(down('ArrowUp')-down('ArrowDown'))*1.4*lookDt,-1.46,1.46);
  const x=down('KeyD')-down('KeyA'),z=down('KeyW')-down('KeyS'),len=Math.max(1,hypot(x,z));
  if(p.slide&&(a.complete||a.actions.evade))cancelSlide(p);
@@ -2247,9 +2319,13 @@ function render(dt){
  const section=L.extra.section(v.x,v.z,v.y);
  camera.updateMatrixWorld();
  cameraFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
- const visible=L.arena?{}:expansion.prepare(section,v,cameraFrustum,!!L.extra.north);
  const behindEastBend=!L.arena&&(v.x>=28||v.x>20&&!cameraFrustum.intersectsBox(east.door)&&!cameraFrustum.intersectsBox(east.courtyard));
  camera.layers.mask=L.arena||section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
+ const throughGlass=station.cull(camera,cameraFrustum);
+ const visible=L.arena?{}:expansion.prepare(section,v,cameraFrustum,!!L.extra.north,throughGlass);
+ // Restore the detailed rig when the suit fills the scope, even if it is
+ // far across the yard. The simplified rig never changes hit detection.
+ const detailRange=Math.max(11,1.8*view.height*a.projectScale/115);
  for(let b of a.party?a.bots.concat(a.allies):a.bots){
    if(a.follow===b){b.actor.root.visible=false;continue}
    const model=b,bx=model.drawX??b.x,by=model.y,bz=model.drawZ??b.z;
@@ -2263,7 +2339,7 @@ function render(dt){
    if(b.id)b.actor.root.scale.setScalar(b.size||1);
    bounds.radius=b.jet>0?b.jet+1:(2.1+.34*((b.headScale||1)-1))*(b.size||1);
    bounds.center.set(bx,by+.85*(b.size||1),bz);
-   if(!cameraFrustum.intersectsSphere(bounds)||section==='north'&&v.x>=55&&expansion.hiddenBehindWall(v,bounds)){
+   if(!cameraFrustum.intersectsSphere(bounds)||!L.arena&&expansion.hiddenBehindWall(v,bounds)){
      b.actor.root.visible=false;if(!mark)continue;
    }
    b.actor.root.position.set(bx,by,bz);b.actor.root.rotation.y=model.angle-(b.turn||0);
@@ -2276,7 +2352,8 @@ function render(dt){
      const delta=(rail.side?(rail.side>0?Math.PI:0):Math.PI/2)-model.angle;
      b.actor.root.rotation.y+=Math.atan2(sin(delta),cos(delta))*climb;
    }
-   b.actor.update(dt,{unit:b.role?b:null,headScale:b.headScale,bigHead:!!a.pvp?.bigHead,time:a.t,phase:b.phase,move:model.move,alert:b.alert,hit:b.hit,headHit:b.headHit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield,slot:b.slot,themed:b.themed,swing:b.swing,inspect:b.inspect,pumping:b.pumping,
+   const distant=!b.id&&bounds.center.distanceToSquared(camera.position)>(detailRange*(b.size||1))**2;
+   b.actor.update(dt,{distant,unit:b.role?b:null,headScale:b.headScale,bigHead:!!a.pvp?.bigHead,time:a.t,phase:b.phase,move:model.move,alert:b.alert,hit:b.hit,headHit:b.headHit,dead:b.dead,flash:b.flash,low:b.low,flat:b.flat,lean:b.lean,shield:b.shield,slot:b.slot,themed:b.themed,swing:b.swing,inspect:b.inspect,pumping:b.pumping,
      climb,pull:b.pull||0,slide:b.slidePose,cant:b.cant,rung:climb?(by-rail.bottom)/rail.rung:0,turn:b.turn,spinPitch:b.spinPitch});
    if(mark){
      const actor=b.actor;
@@ -2288,7 +2365,6 @@ function render(dt){
      if(!b.actor.root.visible)b.actor.root.updateMatrixWorld(true);
    }
  }
- station.cull(camera,cameraFrustum);
  station.animate(a.t);
  vm.camera.rotation.z=.10*lean-.13*skid;
  vm.climb(p,p.climb?.rail||L.lab.ladder);vm.mantle(p);
@@ -2314,14 +2390,19 @@ function frame(now){
  // collision never sees a long jump, and discard tab switches/long freezes.
  const elapsed=Math.max(0,(now-last)/1000);last=Math.max(now,last);
  const dt=elapsed>.18?1/24:Math.min(elapsed,.1);
- adaptScale(elapsed);
+ if(!a.bigMap)adaptScale(elapsed);
  let remaining=dt;
  while(remaining>1e-6&&mode==='playing'){
    let d=Math.min(remaining,1/90);step(d);remaining-=d;
  }
  if(mode!=='playing')return;
  if((a.pvp||a.party)&&a.hp>0)sendPose();
- render(dt);touch?.frames.drawn(now);
+ // The tactical chart covers the world. Keep its markers, hit warnings,
+ // game steps and room updates live; refresh only the dim 3D layer at 30 Hz.
+ const deferred=(a.mapDelta||0)+dt;
+ if(a.bigMap&&a.mapDelta!=null&&deferred<1/30){a.mapDelta=deferred;hud.draw(a,camera)}
+ else {a.mapDelta=a.bigMap?0:null;render(deferred)}
+ touch?.frames.drawn(now);
  if(mode==='playing')schedule();
 }
 // The bundled edition can start before the trailing artwork finishes.
@@ -2338,5 +2419,5 @@ touch?.attach({
  }
 });
 lobbyScreen.ready();
-if(!document.currentScript?.src)document.fonts.ready.then(()=>setTimeout(makeScene,0));
+if(downloaded||!document.currentScript?.src)document.fonts.ready.then(()=>setTimeout(makeScene,0));
 })();

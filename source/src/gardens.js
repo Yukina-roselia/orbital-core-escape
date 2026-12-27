@@ -175,6 +175,6 @@ function createGardens(K){
     }
     clip.send(cluster,x,y,z);
   }
-  return {palm,hedge,bush};
+  return {palm,hedge,bush,feather};
 }
 

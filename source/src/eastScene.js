@@ -193,25 +193,24 @@ function createEastLink(T,renderer,plan){
  // When viewing from the executive corridor, the jambs at x=19.7
  // hide most of the long side hall. Cull only complete batches whose
  // bounds miss the whole opening, leaving extra space at both edges.
- const behindDoor=K.mobile?K.groups.approach.children.filter(m=>{
-   m.geometry.computeBoundingBox();return m.geometry.boundingBox.min.x>19.9;
- }):[];
+ const behindDoor=K.groups.approach.children.filter(m=>m.geometry.boundingBox.min.x>19.9);
  const windows=new T.Box3(new T.Vector3(28.5,-4.6,7.62),new T.Vector3(46.5,4.5,8.38));
  function render(camera,p,frustum,throughApron=false){
    if(!throughApron&&p.x<19.34&&(p.x< -23||!frustum.intersectsBox(door)))return;
    const threshold=frustum.intersectsBox(galleryDoor);
    K.groups.approach.visible=!throughApron&&(p.x<28||threshold);
+   // The lower hall's south wall and main staircase belong to the gallery.
+   K.groups.gallery.visible=throughApron||p.x>=28||p.x>19.3&&p.z> -5&&threshold;
+   K.groups.hall.visible=K.groups.gallery.visible&&(p.z<8||p.x>=46||frustum.intersectsBox(windows));
+   K.cull(frustum,camera.position);
    if(behindDoor.length&&K.groups.approach.visible){
      const test=p.x<18.8&&p.z>=-9&&p.z<=-4;
      const a=(-8.07-p.z)/(19.7-p.x),b=(-5.01-p.z)/(19.7-p.x);
      for(const m of behindDoor){
        const {min,max}=m.geometry.boundingBox;
-       m.visible=!test||max.z>=p.z+a*((a<0?max.x:min.x)-p.x)&&min.z<=p.z+b*((b>0?max.x:min.x)-p.x);
+       m.visible=m.visible&&(!test||max.z>=p.z+a*((a<0?max.x:min.x)-p.x)&&min.z<=p.z+b*((b>0?max.x:min.x)-p.x));
      }
    }
-   // The lower hall's south wall and main staircase belong to the gallery.
-   K.groups.gallery.visible=throughApron||p.x>=28||p.x>19.3&&p.z> -5&&threshold;
-   K.groups.hall.visible=K.groups.gallery.visible&&(p.z<8||p.x>=46||frustum.intersectsBox(windows));
    renderer.render(scene,camera);
  }
  return {scene,render,door,courtyard};

@@ -18,6 +18,7 @@ function listenTouchGyro(onRate,onState){
   function orientation(e){
     if(!Number.isFinite(e.alpha)||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;
     const t=e.timeStamp,dt=(t-previousTime)*.001;
+    if(!Number.isFinite(t)||havePose&&dt<=0)return;
     pose.setFromEuler(angles.set(e.beta*rad,e.gamma*rad,e.alpha*rad,'ZXY'));
     if(havePose&&dt>0&&dt<.1){
       // A local quaternion delta also handles the compass crossing 0/360°.
@@ -102,6 +103,7 @@ function createTouchGyro($,panel,pref,meta,save){
   }
   function sample(t,x,y,z,g){
     if(document.hidden||(!game&&!testing)||!pref.gyroMode)return;
+    if(!Number.isFinite(t)||t<=prevTime)return;
     if(cal){
       if(Math.hypot(x,y,z)>3){
         cal=null;status('手机有移动，请放稳后再校准。','ok');return;
@@ -131,7 +133,10 @@ function createTouchGyro($,panel,pref,meta,save){
     const dt=(t-prevTime)*.001,first=prevTime<0||turn!==prevTurn;
     if(turn!==prevTurn){gravitySign=0;tilt=0}
     prevTime=t;prevTurn=turn;
-    if(first||dt<=0||dt>=.1||Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>1000)return;
+    // Ignore a sensor reset or a large rotation integrated over a stall.
+    // A duplicate or delayed timestamp must not rewind the integrator.
+    const rate=Math.max(Math.abs(x),Math.abs(y),Math.abs(z));
+    if(first||dt>=.1||rate>1000||rate*dt>22)return;
     if(source==='motion'){x-=bx;y-=by;z-=bz}
     const pitch=turn===0?x:turn===1?-y:turn===2?-x:y;
     let yaw=turn===0?y:turn===1?x:turn===2?-y:-x;

@@ -1,4 +1,17 @@
 'use strict';
+// The concrete and room textures share the same LCG. Keep its state local
+// through the pixel loop and return it so later props retain their positions.
+function surfaceGrain(ctx,w,h,strength,seed){
+  const image=ctx.getImageData(0,0,w,h),data=image.data;
+  const scale=strength/4294967296,mid=strength*.5;
+  for(let i=0;i<data.length;i+=4){
+    seed=Math.imul(seed,1664525)+1013904223|0;
+    const s=(seed>>>0)*scale-mid;
+    data[i]+=s;data[i+1]+=s;data[i+2]+=s;
+  }
+  ctx.putImageData(image,0,0);
+  return seed>>>0;
+}
 function buildStation(scene,L){
   const job=stationSections(scene,L);
   let step=job.next();
@@ -20,14 +33,7 @@ function* stationSections(scene,L,mobile=false){
     const tex=new T.CanvasTexture(cvs);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=mobile?2:4;
     return tex;
   }
-  function grit(c,w,h,n){
-    const im=c.getImageData(0,0,w,h),a=im.data;
-    for(let i=0;i<a.length;i+=4){
-      let s=(rand()-.5)*n;
-      a[i]+=s;a[i+1]+=s;a[i+2]+=s;
-    }
-    c.putImageData(im,0,0);
-  }
+  function grit(c,w,h,n){seed=surfaceGrain(c,w,h,n,seed)}
   const steel=paint(256,256,(c,w,h)=>{
     let g=c.createLinearGradient(0,0,0,h);
     for(const [p,col] of [[0,'#acacac'],[.07,'#ededed'],[.36,'#fafafa'],[.9,'#dadada'],[1,'#888888']])g.addColorStop(p,col);
@@ -70,7 +76,6 @@ function* stationSections(scene,L,mobile=false){
       (l[0]-u*2-1)**2+(l[2]-v*2-1)**2<=(l[3]*1.3+3.5)**2));
     return lampCache.get(id);
   }
-  let landscape=false;
   function instance(g,x,y,z,w,h,d,color,ry=0,rz=0,rx=0,m=metal,lit=true){
     const lights=lit&&(g===geom||g===planeGeom||g===tube)&&w*w+h*h+d*d<=4?localLights(x,z):lamps;
     if(g===geom&&lit&&Math.max(w,h,d)>1.8){
@@ -85,10 +90,10 @@ function* stationSections(scene,L,mobile=false){
     const foliage=!lit&&g.type==='BufferGeometry'&&m.alphaTest>0;
     const px=foliage?g.attributes.position.getX(0):x,pz=foliage?g.attributes.position.getZ(0):z;
     const split=m===metal||m.isMeshPhongMaterial||foliage;
-    const cell=landscape?'sky':entry?'entry':split?
+    const cell=entry?'entry':split?
       (m===metal&&Math.abs(pz-.22)<.66?'partition':(pz<.22?'n':'s')+(px<0?'w':'e')):zoneAt(x,z);
     const chunk=cell+'_'+m.id;
-    if(!batches.has(chunk))batches.set(chunk,{p:[],n:[],c:[],uv:[],idx:[],m,entry,landscape});
+    if(!batches.has(chunk))batches.set(chunk,{p:[],n:[],c:[],uv:[],idx:[],m,entry});
     const out=batches.get(chunk);
     const {position:P,normal:N,uv:U}=g.attributes;
     q.setFromEuler(euler.set(rx,ry,rz,'YXZ'));
@@ -97,7 +102,9 @@ function* stationSections(scene,L,mobile=false){
     let off=out.p.length/3;
     for(let i=0;i<P.count;i++){
       v.fromBufferAttribute(P,i).applyMatrix4(mat4);n.fromBufferAttribute(N,i).applyQuaternion(q);
-      out.p.push(v.x,v.y,v.z);out.n.push(n.x,n.y,n.z);out.uv.push(U.getX(i),U.getY(i));
+      out.p.push(v.x,v.y,v.z);
+      if(!m.isMeshBasicMaterial||m.envMap)out.n.push(n.x,n.y,n.z);
+      if(m.map)out.uv.push(U.getX(i),U.getY(i));
       if(lit){
         const localY=v.y-L.floorY(v.x,v.z);
         const baseLight=(.435+.084*n.x+.28*n.y+.032*n.z)*(v.z<0?.84:.62);
@@ -165,7 +172,7 @@ function* stationSections(scene,L,mobile=false){
     }
     grit(c,w,h,26);
   }));
-  const K={T,mobile,PI,rand,indoors(){landscape=false},box,slab,neon,cyl,face,instance,label,texMat,paint,grit,halo,white,metal,wood,stone,scene,statue:L.props.find(b=>b.kind==='statue')};
+  const K={T,mobile,PI,rand,box,slab,neon,cyl,face,instance,label,texMat,paint,grit,halo,white,metal,wood,stone,scene,statue:L.props.find(b=>b.kind==='statue')};
   function floor(x,z,y,w,d,style){
     const px=67,mat=texMat(paint(Math.round(px*w),Math.round(px*d),(c,W,H)=>{
       c.scale(W/w,H/d);c.translate(w/2-x,d/2-z);
@@ -258,8 +265,10 @@ function* stationSections(scene,L,mobile=false){
   }
   yield 9;
   floor(0,-7.95,0,24,16.1,'lobby');
+  yield 11;
   floor(-15.85,-6.55,0,7.7,5.1,'entry');floor(15.85,-6.55,0,7.7,5.1,'link');
   floor(0,-.29,1.05,6.12,1.28,'landing');floor(0,2.93,1.05,24,5.42,'foyer');
+  yield 13;
   floor(-9.35,9.66,1.35,5.31,7.4,'suite');floor(2.735,11.29,1.65,18.53,9.42,'study');
   yield 15;
   // Treads use the same start, end and level data as the navigation mesh.
@@ -605,18 +614,15 @@ function* stationSections(scene,L,mobile=false){
   furnishExecutive(K,L.props);
   growExecutive(K,L.props);
   yield 29;
-  landscape=true;
-  buildVista(K);
+  buildExecutiveSculpture(K);
   yield 33;
-  const opaque=[],exterior=[];
+  const opaque=[];
   for(const b of batches.values()){
     const g=new T.BufferGeometry();
-    for(const [name,data,count] of [['position',b.p,3],['normal',b.n,3],['color',b.c,3],['uv',b.uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(data,count));
-    g.setIndex(b.idx);g.computeBoundingSphere();const mesh=new T.Mesh(g,b.m);
-    mesh.userData.entry=b.entry;if(mobile)mesh.matrixAutoUpdate=false;scene.add(mesh);
-    if(b.landscape)exterior.push(mesh);
-    else if(!b.entry){
-      g.computeBoundingBox();
+    for(const [name,data,count] of [['position',b.p,3],['normal',b.n,3],['color',b.c,3],['uv',b.uv,2]])if(data.length)g.setAttribute(name,new T.Float32BufferAttribute(data,count));
+    bindStaticIndex(T,g,b.idx,b.m);g.computeBoundingSphere();const mesh=new T.Mesh(g,b.m);
+    mesh.userData.entry=b.entry;mesh.matrixAutoUpdate=false;scene.add(mesh);
+    if(!b.entry){
       opaque.push({mesh,box:g.boundingBox,side:g.boundingBox.min.z>.24?1:g.boundingBox.max.z<.2?-1:0});
     }
   }
@@ -629,7 +635,7 @@ function* stationSections(scene,L,mobile=false){
   const aperture=new T.Box3(new T.Vector3(-1.59,.78,-.09),new T.Vector3(1.59,3.94,.539));
   const glazing=new T.Box3(new T.Vector3(-6.75,1.43,15.54),new T.Vector3(12.02,6.45,16.14));
   function cull(camera,frustum){
-    if((camera.layers.mask&2)===0)return;
+    if((camera.layers.mask&2)===0)return false;
     const {x,z}=camera.position,side=z<-.08?-1:z>.53?1:0;
     const doorway=!side||frustum.intersectsBox(aperture);
     const left=side?(-1.59-x)/(.22-z):0,right=side?(1.59-x)/(.22-z):0;
@@ -638,9 +644,11 @@ function* stationSections(scene,L,mobile=false){
       const near=box.min.z-z,far=box.max.z-z;
       return x+Math.min(left*near,left*far)<box.max.x&&x+Math.max(right*near,right*far)>box.min.x;
     }
-    const outdoors=frustum.intersectsBox(glazing)&&(side!==-1||visibleBeyond(glazing));
-    for(const mesh of exterior)mesh.visible=outdoors;
-    for(const b of opaque)b.mesh.visible=(!side||b.side!==-side||visibleBeyond(b.box))&&frustum.intersectsBox(b.box);
+    for(const b of opaque){
+      b.mesh.visible=(!side||b.side!==-side||visibleBeyond(b.box))&&frustum.intersectsBox(b.box);
+      if(b.mesh.visible)faceCamera(b.mesh.geometry,camera.position);
+    }
+    return frustum.intersectsBox(glazing)&&(side!==-1||visibleBeyond(glazing));
   }
   return {supplies,cull,animate(t){
     for(let b of supplies){b.mesh.position.y=b.y+.323+.048*Math.sin(t*2.6+b.z);b.mesh.rotation.y=t*.49}

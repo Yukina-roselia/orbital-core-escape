@@ -1,4 +1,49 @@
 'use strict';
+// Read one motion stream only. During a slow frame Edge can combine a full
+// flick into a single large delta. Inspect its samples before rejecting any
+// jumps, so fast continuous movement keeps the player's exact sensitivity.
+function listenMouseLook(view,enabled,turn){
+  let start,last,x0,y0,pending;
+  function reset(){
+    start=performance.now();last=-Infinity;x0=y0=0;pending=false;
+  }
+  function sample(event,now){
+    const x=event.movementX,y=event.movementY;
+    if(!Number.isFinite(x+y)||(!x&&!y))return;
+    const t=event.timeStamp>1e12?event.timeStamp-performance.timeOrigin:event.timeStamp;
+    if(!Number.isFinite(t)||t<start-1||t<last||t<now-150)return;
+    const peak=Math.max(Math.abs(x),Math.abs(y));
+    if(peak>1536)return;
+    const prior=Math.max(Math.abs(x0),Math.abs(y0));
+    const continuous=t-last<28&&x*x0+y*y0>peak*prior*.5&&Math.min(peak,prior)*3>=Math.max(peak,prior);
+    // An isolated recenter warp can be hundreds of pixels. Only that
+    // exceptional sample waits for confirmation; ordinary aim never waits.
+    if(continuous&&pending)turn(x0,y0);
+    pending=!continuous&&peak>(t-start<48?96:192);
+    if(!pending)turn(x,y);
+    last=t;x0=x;y0=y;
+  }
+  reset();
+  document.addEventListener('pointerlockchange',reset);
+  const coalesced=typeof window.PointerEvent?.prototype.getCoalescedEvents==='function';
+  document.addEventListener(coalesced?'pointermove':'mousemove',event=>{
+    if(document.pointerLockElement!==view||document.hidden||!enabled()||
+       event.pointerType&&event.pointerType!=='mouse')return;
+    const now=performance.now(),batch=event.getCoalescedEvents?.();
+    if(batch?.length>1){
+      let moved=false;
+      for(const part of batch){
+        if(part.movementX||part.movementY){moved=true;sample(part,now)}
+      }
+      // Some implementations expose the relative movement on the parent
+      // only when the cursor position is fixed by pointer lock.
+      if(moved)return;
+    }
+    sample(event,now);
+  },{passive:true});
+  return reset;
+}
+
 // Commands use their original DOM codes as stable IDs. The gameplay loop
 // sees commands only. Physical codes and preferences never go over the wire.
 function createControls($,panel){
@@ -179,5 +224,9 @@ function createControls($,panel){
   panel.addEventListener('close',()=>{discardClick=false;discardMouse=-1;end()});
   window.addEventListener('blur',()=>{if(pending)end()});
   end();
-  return {show,label,slots,press,release,clear:()=>held.clear()};
+  let resetLook;
+  return {show,label,slots,press,release,
+    listenMouse(view,enabled,turn){resetLook=listenMouseLook(view,enabled,turn)},
+    clear(){held.clear();resetLook?.()}
+  };
 }

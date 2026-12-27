@@ -87,7 +87,8 @@ footer>span{display:flex;align-items:center;gap:.7em;white-space:nowrap}
 #boot[aria-busy=true] .status{background:#ffb45b}
 #boot[aria-busy=true] div{background:#c6e2eb33}
 #boot[aria-busy=true] div:before{position:absolute;content:"";inset:0;background:var(--orange);transform-origin:left;transform:scaleX(var(--done,0));transition:transform .2s}
-#lobby[data-loading]+#boot div:before{width:25%;animation:receiving 1.4s ease-in-out infinite}
+#lobby[data-loading]:not([data-meter])+#boot div:before{width:25%;animation:receiving 1.4s ease-in-out infinite}
+#fetchRetry{color:var(--orange);font:inherit;text-decoration:underline;text-underline-offset:3px;min-height:32px}
 @keyframes receiving{from{transform:translateX(-100%)}to{transform:translateX(400%)}}
 #head [inert],#lobby .actions[inert]{opacity:.6}
 

@@ -12,7 +12,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  ];
  const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join(':');
  const countdown=seconds=>(Math.ceil(seconds*10)/10).toFixed(1)+' s';
- let W,H,scale,vignette;
+ let W,H,scale;
  // Rasterize the soft edge and the short direction arc at setup. First
  // damage should only composite two cached images, even on a cold driver.
  const tint=document.createElement('canvas'),arcMark=document.createElement('canvas');
@@ -38,12 +38,9 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    scale=touch?Math.min(1.1,Math.max(.55,Math.min(w/1075,h/562))):Math.max(.69,Math.min(w/1400,h/790,2));
    W=w/scale;H=h/scale;cacheTint();
    g.setTransform(dpr*scale,0,0,dpr*scale,0,0);
-   if(touch){
-     canvas.style.backgroundImage='radial-gradient(circle '+Math.hypot(w,h)*.55+'px at center,transparent '+h*.29+'px,#00121f88)';
-     return;
-   }
-   vignette=g.createRadialGradient(W/2,H/2,H*.29,W/2,H/2,Math.hypot(W,H)*.55);
-   vignette.addColorStop(0,'#00000000');vignette.addColorStop(1,'#00121f88');
+   // Let the compositor retain the edge shade instead of rasterizing
+   // a full-screen gradient again on every HUD frame.
+   canvas.style.backgroundImage='radial-gradient(circle '+Math.hypot(w,h)*.55+'px at center,transparent '+h*.29+'px,#00121f88)';
  }
  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
  function outline(x,y,w,h,r){
@@ -134,9 +131,9 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  plans[1].rooms.push({x:-42,z:-3,w:24,d:10});
  for(const x of [-40,-50.62])plans[2].rooms.push({x,z:3.5,w:3.16,d:3});
  }
- // The mobile radar keeps 9 m of terrain outside the visible 37 m.
- // Moving the player shifts that tile without redrawing every wall.
- const margin=touch&&!arena?9:0;
+ // Keep nine metres outside the radar on all devices. This lets the
+ // terrain slide with the player; markers and supplies still update live.
+ const margin=arena?0:9;
  for(const plan of plans.slice(1)){
    const boxes=plan.rooms.map(r=>({...r,x1:r.x-r.w/2,x2:r.x+r.w/2,z1:r.z-r.d/2,z2:r.z+r.d/2}));
    plan.roomsAt=indexFootprints(boxes,18.5+margin,8);
@@ -147,29 +144,42 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    const level=L.levelAt(b.x,b.z,b.y);
    return level===2&&L.east.inside(b.x,b.z)&&!E.section(b.x,b.z,b.y)?1:level;
  }
- function floorPanels(a,x,y,w,h){
-   if(arena){map(a,x,y,w,h,true,1);return}
+ function soloMapHeight(){
+   return Math.min(645,H-142,touch?(W-2*touch.mapEdge/scale-10)/(arena?1:1.53):W*.6);
+ }
+ function prepareMap(a){
+   const portrait=H>W*.97,h=a.pvp?(portrait?456:554):soloMapHeight();
+   const w=a.pvp?(portrait?696:848):h+(arena?0:h*.53)+10;
+   // Each floor can be the main chart or one of the two smaller panels.
+   // Rasterize both sizes outside combat, never on the first wheel event.
+   if(arena)floorPanels(a,0,0,w,h,true);
+   else for(const mapFloor of [1,2,3])floorPanels({...a,mapFloor},0,0,w,h,true);
+ }
+ function floorPanels(a,x,y,w,h,preparing=false){
+   if(arena){map(a,x,y,w,h,true,1,false,preparing);return}
    const main=a.mapFloor||onFloor(a.p),other=[1,2,3].filter(i=>i!==main);
    const left=w*.63,right=w-left-9,half=(h-9)/2;
-   map(a,x,y,left,h,true,main);
-   map(a,x+left+9,y,right,half,true,other[0]);
-   map(a,x+left+9,y+half+9,right,half,true,other[1]);
+   map(a,x,y,left,h,true,main,false,preparing);
+   map(a,x+left+9,y,right,half,true,other[0],true,preparing);
+   map(a,x+left+9,y+half+9,right,half,true,other[1],true,preparing);
  }
- function map(a,x,y,w,h,expanded,level=onFloor(a.p)){
+ function map(a,x,y,w,h,expanded,level=onFloor(a.p),secondary=false,preparing=false){
    const {p,bots,st,pvp}=a,plan=plans[level],here=level===onFloor(p);
    const own=pvp?teams[pvp.team]:null,tone=own?.color??accent;
    const header=expanded?(w<200?24:31):0,k=expanded?Math.min(w/plan.spanX,(h-header)/plan.spanZ):w/(arena?Math.max(arena.d,arena.w)+3:37);
    const mx=expanded||arena?plan.mx:p.x,mz=expanded||arena?plan.mz:p.z;
    const X=x=>(x-mx)*k+w/2,Z=z=>(z-mz)*k+(h+header)/2;
-   g.save();g.translate(x,y);g.shadowBlur=0;
-   rect(0,0,w,h,expanded?'#081623f7':shade);
-   g.save();g.beginPath();g.rect(0,header,w,h-header);g.clip();
+   if(!preparing){
+     g.save();g.translate(x,y);g.shadowBlur=0;
+     rect(0,0,w,h,expanded?'#081623f7':shade);
+     g.save();g.beginPath();g.rect(0,header,w,h-header);g.clip();
+   }
    // Only the terrain and captions are cached. Player and teammate
    // markers, counts and supplies remain live while the map is open.
    // The arena always fits the radar. Cache that fixed terrain separately
    // from the expanded plan, even on a narrow screen.
    const border=expanded?0:margin*k;
-   const liveContext=g,fixed=expanded||arena||border>0,chartKey=expanded?level*2+(w<380?1:0):-level;
+   const liveContext=g,fixed=expanded||arena||border>0,chartKey=expanded?level*2+(secondary?1:0):-level;
    let cached=fixed&&charts.get(chartKey);
    if(!cached||cached.w!==w||cached.h!==h||border&&(Math.abs(mx-cached.x)>8||Math.abs(mz-cached.z)>8)){
      if(fixed){
@@ -182,6 +192,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      terrain(w+2*border,h+2*border);
      g=liveContext;
    }
+   if(preparing)return;
    if(fixed)g.drawImage(cached.sheet,(cached.x-mx)*k-border,(cached.z-mz)*k-border,w+2*border,h+2*border);
    function terrain(w,h){
    const X=x=>(x-mx)*k+w/2,Z=z=>(z-mz)*k+(h+header)/2;
@@ -873,7 +884,6 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    if(touch)touch.update(a,zone===9?'黑室一楼':here,onFloor(p));
    if(v&&a.bigMap){matchMap(a);scanWarning(v,H-42);return}
    g.save();
-   if(!touch)rect(0,0,W,H,vignette);
    if(camera&&a.party&&!a.bigMap)squadMarks(a,camera);
    if(camera&&!v&&hp>0&&!a.bigMap)warnings(a,camera);
    if(camera&&(v?.reveal>0||a.actions?.reveal)&&hp>0&&!a.bigMap)scanMarks(a,camera);
@@ -1168,7 +1178,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    g.restore();
    if(a.bigMap){
      rect(0,0,W,H,'#030d14cc');
-     const h=Math.min(645,H-142,touch?(W-2*touch.mapEdge/scale-10)/(arena?1:1.53):W*.6),side=arena?0:h*.53,left=cx-(h+side+10)/2,top=cy-h/2-11;
+     const h=soloMapHeight(),side=arena?0:h*.53,left=cx-(h+side+10)/2,top=cy-h/2-11;
      floorPanels(a,left,top,h+side+10,h);
      text(duel?'日晷庭院   /   '+here:yard?'07 号泊位   /   '+here:'航天基地   /   '+here,left,top-25,19,white);
      text(closeChart(true),left+h+side+10,top-25,15,soft,'right');
@@ -1199,5 +1209,5 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    }
  }
  resize();
- return {draw,resize,clock,onFloor,clear(){g.clearRect(0,0,W,H)}};
+ return {prepareMap,draw,resize,clock,onFloor,clear(){g.clearRect(0,0,W,H)}};
 }

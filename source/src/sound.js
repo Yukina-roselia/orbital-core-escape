@@ -1,4 +1,4 @@
-// Reusable game audio buffers. The KRM cues and voice lines ship inline.
+// Reusable game audio buffers. Web builds fetch recordings after game code.
 function createSound() {
   const rate = 32000, tau = 2 * Math.PI, cache = new Map();
   let ctx, master, bus, effects, shots, air, airSource, lastHead, level = .8, running = false, foot = 0, iceIndex = 0;
@@ -21,9 +21,11 @@ function createSound() {
     medal:'assets/turbine/medal.mp3',
     rupture:'assets/turbine/rupture.mp3'
   };
+  const recordings=globalThis.location?.protocol==='file:'?globalThis.localGameSounds:null;
+  const loadClip=(id,url)=>fetch(recordings?.[id]||url,{cache:'force-cache',priority:'low'});
   async function prepareTurbine(id,url,context){
     try{
-      const response=await fetch(url);
+      const response=await loadClip(id,url);
       const clip=await context.decodeAudioData(await response.arrayBuffer());
       if(ctx===context&&clip.duration>0)cache.set(id,clip);
     }catch(_){}
@@ -33,7 +35,7 @@ function createSound() {
   async function prepareLine(id, url, context) {
     let buffer = null;
     try {
-      const response = await fetch(url);
+      const response=await loadClip(id,url);
       buffer = await context.decodeAudioData(await response.arrayBuffer());
     } catch (_) {
       // One unavailable clip must not stall the others or prevent a match.
@@ -143,7 +145,7 @@ function createSound() {
         lines.clear();
         for (const [id,url] of Object.entries(voiceFiles)) prepareLine(id,url,ctx);
         for (const [id,url] of Object.entries(turbineFiles)) prepareTurbine(id,url,ctx);
-        makeAir();
+        prepareCues();makeAir();
         for (const id of ['start','step','step2','land']) if (!cache.has(id)) cache.set(id,render(id));
         ambient(running);
       }
@@ -174,14 +176,49 @@ function createSound() {
 
   // Synthesize short cues between scene setup tasks. Each buffer can also
   // be created on demand when audio unlocks after the initial load.
-  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','slide','deep',...strikes,'iceRing','icePass','iceRelease','iceLock','arcFire','scatter','pump','arcBolt','arcAim','arcDraw','arcCharge','arcKill','arcLift','iceKill','breath','shatter','medal','rupture','insert','cloth','whirl','draw','swish','cycle','ward','wave','deflect','visor','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
+  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','slide','deep',...strikes,'iceKill','shatter','iceRing','icePass','iceRelease','iceLock','arcFire','scatter','pump','arcBolt','arcAim','arcDraw','arcCharge','arcKill','arcLift','breath','medal','rupture','insert','cloth','whirl','draw','swish','cycle','ward','wave','deflect','visor','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
+  // Sound synthesis is CPU work. Transfer PCM, never an AudioContext, and
+  // keep the same synchronous path for a blocked worker or an early shot.
+  let worker;
+  function buildCues({data:{ids,rate}}){
+    for(const id of ids){
+      const channels=renderSamples(id,rate);
+      if(channels)self.postMessage({id,channels},channels.map(c=>c.buffer));
+    }
+    self.postMessage(null);
+  }
+  function prepareCues(){
+    if(!pending.length||worker||typeof Worker==='undefined')return;
+    let url;
+    try{
+      const js=[renderSamples.toString(),'\nself.onmessage=',buildCues.toString()];
+      url=URL.createObjectURL(new Blob(js,{type:'text/javascript'}));
+      worker=new Worker(url);
+      worker.onmessage=({data})=>{
+        if(!data){pending.length=0;worker.terminate();worker=null;return}
+        // Decoded recordings always take precedence over procedural clips.
+        if(ctx&&!cache.has(data.id))cache.set(data.id,asBuffer(data.channels));
+      };
+      worker.onerror=event=>{event.preventDefault();worker?.terminate();worker=null};
+      worker.postMessage({ids:pending,rate});
+    }catch{worker?.terminate();worker=null}
+    finally{if(url)URL.revokeObjectURL(url)}
+  }
   function primeNext(){
-    if(!pending.length||!ctx||ctx.state==='closed')return;
+    if(worker||!pending.length||!ctx||ctx.state==='closed')return;
     const id=pending.shift();
     if(!cache.has(id))cache.set(id,render(id));
   }
-  // Decay times are in seconds to 1/e.
-  function render(id) {
+  function asBuffer(channels){
+    if(!channels)return null;
+    const buffer=ctx.createBuffer(channels.length,channels[0].length,rate);
+    for(let i=0;i<channels.length;i++)buffer.getChannelData(i).set(channels[i]);
+    return buffer;
+  }
+  function render(id){return asBuffer(renderSamples(id,rate))}
+  // Decay times are in seconds to 1/e. Also runs in the standalone worker.
+  function renderSamples(id,rate) {
+    const tau=2*Math.PI,coefficient=hz=>1-Math.exp(-tau*hz/rate);
     const dry = new Float32Array(rate * 2);
     let end = 0, room = 0, gain = 1;
     function layer(delay, decay, amplitude, attack, sample) {
@@ -657,11 +694,11 @@ function createSound() {
         break;
       default: return null;
     }
-    const buffer = ctx.createBuffer(room ? 2 : 1, end + Math.ceil(room ? .196 * rate : 0), rate);
+    const channels = Array.from({length:room ? 2 : 1},()=>new Float32Array(end + Math.ceil(room ? .196 * rate : 0)));
     for (let i = 0; i < end; i++) dry[i] = gain * Math.tanh(dry[i]);
     // Uneven left and right reflections give short transients a sense of space.
-    for (let c = 0; c < buffer.numberOfChannels; c++) {
-      const channel = buffer.getChannelData(c);
+    for (let c = 0; c < channels.length; c++) {
+      const channel = channels[c];
       channel.set(dry.subarray(0, end));
       if (!room) continue;
       const delays = c ? [17, 31, 57, 76, 121, 178] : [11, 39, 49, 84, 135, 192];
@@ -675,7 +712,7 @@ function createSound() {
         }
       });
     }
-    return buffer;
+    return channels;
   }
 
   function play(id, v = 1, pan = 0, delay = 0) {

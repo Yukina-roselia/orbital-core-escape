@@ -427,9 +427,9 @@ function attachMovement(layout){
       (b.x-q.x)**2+(b.z-q.z)**2<(.36+.28*(b.size||1))**2)return false;
     return true;
   }
-  // Check the high point first to reject a wall immediately. Still sample
-  // the full motion, ending at 32 so the drop starts at the exact far lip.
-  const vaultTests=[24,28,20,16];
+  // Try the apex, far edge and foot clearance first. Still check all 33
+  // poses and end at 32 so the descent starts at the exact far lip.
+  const vaultTests=[24,30,22,25,9,23,1];
   for(let i=0;i<=32;i++)if(!vaultTests.includes(i))vaultTests.push(i);
   function vaultPlan(p,bots=[],angle=p.angle,jumping=false){
     if(!p.onGround&&!jumping||p.climb||p.ride||p.mantle||p.prone||p.low>.64||p.flat>.18)return null;

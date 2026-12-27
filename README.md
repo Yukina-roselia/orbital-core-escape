@@ -53,19 +53,28 @@ git clone --depth 1 https://github.com/Yukina-roselia/orbital-core-escape.git
 cd orbital-core-escape
 ```
 
-- **直接运行**　用浏览器打开根目录的 `index.html` 或 `mobile/index.html`，即可试玩单机模式。
-- **修改游戏**　从 [`source/index.html`](source/index.html) 和 [`source/src/`](source/src/) 开始。电脑和手机两个发布页面已经内嵌代码和资源，修改源文件后需要重新打包。
+- **直接运行**　下载并解压完整仓库，保留目录结构。用浏览器打开根目录的 `index.html` 或 `mobile/index.html`，即可试玩单机模式。
+- **修改游戏**　从 [`source/index.html`](source/index.html) 和 [`source/src/`](source/src/) 开始。线上页面按内容复用缓存的代码包，进入大厅后再加载当前地图的高清封面。修改源文件后需要重新打包。
 
 ### 在本地运行和打包
 
-使用 Python 3.9 或更新版本。构建只用 Python 标准库，依赖和游戏资源已包含在仓库中，无需安装 npm 包。以下命令在仓库根目录运行，macOS 和 Linux 上可将 `python` 换成 `python3`。
+使用 Python 3.9 或更新版本。构建只用 Python 标准库，依赖和游戏资源已包含在仓库中，无需安装 npm 包。如已安装 Node.js 18 或更新版本，构建会预先计算寻路数据，缩短游戏启动时间。未安装 Node.js 时，游戏会在运行时计算。以下命令在仓库根目录运行，macOS 和 Linux 上可将 `python` 换成 `python3`。
 
 ```sh
 python source/build.py
 python source/build.py --mobile
 ```
 
-电脑版输出到 `source/dist/航天基地_核心区突围.html`，手机版输出到 `source/dist/mobile/index.html`。两个版本可以分别构建，不会覆盖根目录的发布文件。
+电脑版输出到 `source/dist/航天基地_核心区突围.html`，手机版输出到 `source/dist/mobile/index.html`。以上两个文件可以独立运行，不会覆盖根目录的发布文件。
+
+要生成与线上相同的分包版，安装 Node.js 后在仓库根目录执行以下命令。
+
+```sh
+python source/build.py --web
+python source/build.py --mobile --web
+```
+
+将 `source/dist/web/` 中的内容部署到同一个静态网站目录，包括两个入口、`static/` 代码包和 `source/assets/` 游戏资源。更新时先上传新代码包和资源，保留旧代码包供缓存的页面使用。
 
 要边改边看电脑版，在仓库根目录启动本地服务。
 

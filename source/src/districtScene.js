@@ -89,7 +89,7 @@ function districtGround(K,plan){
    // Project a single sun direction onto the apron, not inside the rooms.
    const shadows=document.createElement('canvas');
    shadows.width=W;shadows.height=H;
-   const g=shadows.getContext('2d');
+   const g=shadows.getContext('2d',{willReadFrequently:true});
    g.scale(xscale,zscale);g.translate(55,117);g.fillStyle='#102034';
    function cast(x,z,w,d,h){
      const dx=h*.54,dz=-h*.4;
@@ -115,13 +115,8 @@ function districtGround(K,plan){
    }
    c.save();c.resetTransform();c.globalAlpha=.26;c.drawImage(shadows,0,0);c.restore();
    // Deterministic surface grain, independent of the match seed.
-   const data=c.getImageData(0,0,W,H),p=data.data;
-   for(let i=0;i<p.length;i+=4){
-     const v=(rand()-.5)*16;
-     p[i]+=v;p[i+1]+=v;p[i+2]+=v;
-   }
-   c.putImageData(data,0,0);
- },mobile?1536:2048,mobile?512:768);
+   surfaceGrain(c,W,H,16,seed);
+ },mobile?1536:2048,mobile?512:768,true);
  return K.mat(0xffffff,{map:texture.map});
 }
 
@@ -246,13 +241,8 @@ function worksPavement(K,plan){
        c.strokeStyle='#0a182411';c.lineWidth=.35;c.strokeRect(x+.17+i*.35,z+.17+i*.35,w-.34-i*.7,d-.34-i*.7);
      }
    }
-   const grain=c.getImageData(0,0,W,H),p=grain.data;
-   for(let i=0;i<p.length;i+=4){
-     const v=(rnd()-.5)*22;
-     p[i]+=v;p[i+1]+=v;p[i+2]+=v;
-   }
-   c.putImageData(grain,0,0);
- },mobile?768:1408,mobile?1856:3456);
+   surfaceGrain(c,W,H,22,seed);
+ },mobile?768:1408,mobile?1856:3456,true);
  const material=K.mat(0xffffff,{map:paint.map});
  return (l,r,n,s)=>{
    const w=r-l,d=s-n,geo=new T.PlaneGeometry(w,d),uv=geo.getAttribute('uv');
@@ -262,7 +252,57 @@ function worksPavement(K,plan){
  };
 }
 
-function buildNorthDistrict(K,G,plan,A){
+// The two high bays have solid roofs and exterior walls. Their actual
+// lintels define every outside opening. Restrict distant scenery only
+// when the eye is well inside one of the bays, never on a threshold.
+function factoryViews(T,plan){
+ const rooms=[],eye=new T.Vector3(),visible=[];
+ for(const cap of plan.art){
+   if(cap.style!=='cap'||cap.kind!=='deck'||!['printing','assembly'].includes(cap.part)||cap.w<20||cap.d<20)continue;
+   const bounds=new T.Box3(new T.Vector3(cap.x1,-8,cap.z1),new T.Vector3(cap.x2,cap.base,cap.z2));
+   const room={inside:bounds.clone().expandByScalar(-.7),shell:bounds.expandByScalar(.4),doors:[]};
+   for(const b of plan.art){
+     if(b.part!==cap.part||b.kind!=='beam')continue;
+     const xWall=b.w<b.d;
+     if((xWall?Math.min(Math.abs(b.x-cap.x1),Math.abs(b.x-cap.x2)):
+       Math.min(Math.abs(b.z-cap.z1),Math.abs(b.z-cap.z2)))>.36)continue;
+     const side=xWall?Math.sign(b.x-cap.x):Math.sign(b.z-cap.z);
+     const point=(u,y)=>new T.Vector3(xWall?b.x:u,y,xWall?u:b.z);
+     const left=(xWall?b.z1:b.x1)-.31,right=(xWall?b.z2:b.x2)+.31;
+     const corners=[point(left,-8.3),point(right,-8.3),point(right,b.base+.31),point(left,b.base+.31)];
+     const box=new T.Box3().setFromPoints(corners).expandByScalar(.08);
+     const center=box.getCenter(new T.Vector3()),cone=new T.Frustum();
+     cone.planes[4].setFromNormalAndCoplanarPoint(new T.Vector3(xWall?side:0,0,xWall?0:side),center);
+     cone.planes[5].setComponents(0,0,0,1);
+     room.doors.push({box,center,corners,cone});
+   }
+   if(room.doors.length)rooms.push(room);
+ }
+ let active;
+ function outside(box){
+   if(active.shell.intersectsBox(box))return false;
+   for(const cone of visible)if(cone.intersectsBox(box))return false;
+   return true;
+ }
+ return (frustum,p)=>{
+   eye.set(p.x,p.eye,p.z);
+   active=null;
+   for(const room of rooms)if(room.inside.containsPoint(eye)){active=room;break}
+   if(!active)return null;
+   visible.length=0;
+   for(const {box,center,corners,cone} of active.doors){
+     if(!frustum.intersectsBox(box))continue;
+     for(let i=0;i<4;i++){
+       const plane=cone.planes[i].setFromCoplanarPoints(eye,corners[i],corners[(i+1)%4]);
+       if(plane.distanceToPoint(center)<0)plane.negate();
+     }
+     visible.push(cone);
+   }
+   return outside;
+ };
+}
+
+async function buildNorthDistrict(K,G,plan,A,checkpoint){
  const {T,box,rod,beam,mesh,layer,groups,stamp,sign,tile,mobile,mat}=K;
  const {crate,patch,pool,shade,cyl,white,amber,blue,screen,hazard}=A;
  const pi=Math.PI,half=pi/2,tau=2*pi;
@@ -272,17 +312,20 @@ function buildNorthDistrict(K,G,plan,A){
  const panes=mat(0x567e92,{transparent:true,opacity:.32,depthWrite:false});
  const powder=tile(ivory,1,1,2.1),concrete=tile(0xa4a6a3,1,1,2.6);
  const ground=districtGround(K,plan);
+ await checkpoint(.53);
  let seed=361;
  const rand=()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
  const lamps=[],layers=new Map();
  // One opaque atlas, indexed by UV, for bilingual directional signage.
- const panels=[],atlas=stamp(()=>{},mobile?1536:2560,mobile?1920:3200);
+ const panels=[],panelIDs=new Map(),atlas=stamp(()=>{},1,1);
  atlas.transparent=false;atlas.depthWrite=true;atlas.side=T.FrontSide;
  const palette={gold:'#ffb538',aqua:'#64e9df',sand:'#ffba82',white:'#c3eaff'};
  function label(x,y,z,w,title,caption,angle=0,tint='gold',h=w/4){
-   const id=panels.length;
-   if(id>=80)throw new Error('North signage atlas is full');
-   panels.push({title,caption,color:palette[tint]});
+   const key=title+'|'+caption+'|'+tint;
+   if(!panelIDs.has(key)){
+     panelIDs.set(key,panels.length);panels.push({title,caption,color:palette[tint]});
+   }
+   const id=panelIDs.get(key);
    const g=new T.PlaneGeometry(w,h),uv=g.getAttribute('uv');
    for(let i=0;i<4;i++){
      uv.setXY(i,(id%4+.009+.982*uv.getX(i))/4,1-(Math.floor(id/4)+.022+.956*(1-uv.getY(i)))/20);
@@ -290,8 +333,12 @@ function buildNorthDistrict(K,G,plan,A){
    mesh(g,atlas,x,y,z,angle);
  }
  function finishLabels(){
+   // Pack exactly the rows that were used, keeping full texel density.
+   const rows=Math.ceil(panels.length/4),tileHeight=mobile?96:160;
+   atlas.map.image.width=16*tileHeight;atlas.map.image.height=rows*tileHeight;
+   atlas.map.repeat.y=20/rows;atlas.map.offset.y=1-20/rows;
    const c=atlas.map.image.getContext('2d');
-   c.scale(atlas.map.image.width/4096,atlas.map.image.height/5120);
+   c.scale(tileHeight/256,tileHeight/256);
    for(const [i,{title,caption,color}] of panels.entries()){
      c.save();c.translate(i%4*1024,Math.floor(i/4)*256);
      c.fillStyle='#10202d';c.fillRect(0,0,1024,256);
@@ -583,6 +630,7 @@ function buildNorthDistrict(K,G,plan,A){
      for(let i=0;i<=5;i++)box(x,a+.48+(b-a)*i/5,n+(s-n)*i/5,.071,1.14,.073,metal);
    }
  }
+ await checkpoint(0.6);
  part('span');
  // The return stairways share the physical ramp's run and sign, including
  // the crossfall at the core end. All riser faces are closed below.
@@ -916,6 +964,7 @@ function buildNorthDistrict(K,G,plan,A){
  box(52.22,-4.76,-60.2,.36,.34,.3,yellow);
  // A sloping promenade and a sheltered loop under the bay windows of the
  // residence turn the west link into a courtyard with two flanking paths.
+ await checkpoint(0.64);
  part('westLink');
  poolPiece(-24,-71,6,22);
  box(-27.15,-10.96,-71,.35,1.07,22,iron);
@@ -1293,6 +1342,7 @@ function buildNorthDistrict(K,G,plan,A){
    }
  }
  // Control vestibule, dispatch wing and cantilevered launch apron.
+ await checkpoint(0.68);
  part('hub');
  {
    const garnet=0x8d2942,cherry=0xb33b4f,porcelain=0xdddedd,
@@ -1834,6 +1884,7 @@ function buildNorthDistrict(K,G,plan,A){
    for(const x0 of [x,u])beam([x0,-5.16,-73.33],[x0,-6.51,-66.68],.118,ivory);
    patch((x+u)/2+1,-10.6,-70.74,10.44,8,shade);
  }
+ await checkpoint(0.72);
  part('sand');
  const piers=plan.art.filter(b=>b.part==='sand'&&b.style==='rig').map(b=>[b.x,b.h,b.z]);
  for(const [a,b,c,m] of [[0,1,2,linen],[1,2,3,canvasGold],[3,4,1,linen]])shadeSail(piers[a],piers[b],piers[c],m);
@@ -1887,6 +1938,7 @@ function buildNorthDistrict(K,G,plan,A){
  {
    const paving=worksPavement(K,plan),slate=0x273c4a,stainless=0xc5cecf,blacktop=0x41515a,
      safety=0xf3af1d,red=0xce4935,marine=0x146f9d,navy=0x304f68,sea=0x248c8a;
+ await checkpoint(0.78);
    part('works');
    paving(56,112,-128,-82);
    part('eastBridge');
@@ -1953,6 +2005,8 @@ function buildNorthDistrict(K,G,plan,A){
    box(61.55,-7.41,-4.9,13.8,7.6,.48,metal);
    box(67.98,-7.41,2.55,.85,7.6,15.17,iron);
    box(69,-9.7,9,2.36,3.71,.8,slate);
+    box(69,-5.567,9.071,2.35,4.788,.334,concrete);
+    box(69,-3.182,9.071,2.49,.16,.416,safety);
    for(let i=0;i<10;i++){
      const z=-44+i*5.38;
      box(69.77,-9.41,z,.42,2.76,.48,iron);
@@ -2059,10 +2113,9 @@ function buildNorthDistrict(K,G,plan,A){
    }
    box(74,-6.9,-127.07,3.63,.331,.19,red);
    label(74,-4.66,-127.841,4.8,'北装卸场','01  /  RAIL SIDING',0,'gold',1.18);
-   // A thin canal-side skin is always present, even when the interiors of
-   // the core are clipped. It never crosses either end of the ramp.
+   // The canal skirting continues below the actual H1 and H4 walls.
    part('estuary');
-   for(const [x,z,l,h,accent] of [[54.6,-35.5,18,11.4,0x40b481],[54.36,-16,20,8.45,0x2a8fbf],[68.4,2.5,14.54,6.96,marine]]){
+   for(const [x,z,l,h,accent] of [[54.6,-35.5,18,11.4,0x40b481],[54.36,-16,20,8.45,0x2a8fbf],[68.4,2.5,14.98,6.96,0x4cad77]]){
      const roof=h-8;
      box(x,-8+h*.5,z,.48,h,l,powder);
      box(x+.206,roof-1.01,z,.472,2.056,l+.069,slate);
@@ -2084,6 +2137,12 @@ function buildNorthDistrict(K,G,plan,A){
        }
      }
    }
+   // Seal the end around the corner at the laboratory waterline.
+   box(68.415,-4.454,-4.97,.623,6.973,.23,steel);
+   box(68.39,-1.218,-4.956,.85,.347,.365,metal);
+   box(64.23,-2.6,-5.045,8.452,2.071,.172,iron);
+   for(let j=0;j<7;j++)box(60.589+1.181*j,-2.57,-5.183,1.036,1.661,.096,metal);
+   box(64.211,-1.49,-5.228,8.537,.129,.356,0x4cad77);
    label(55.131,2.298,-35.5,6.2,'蓝室    /    H1','CORE LABORATORY',half,'aqua',1.423);
    for(const z of [-41,-34,-27,-20,-13,-6]){
      box(55.84,-5.263,z,1.488,.242,.34,iron);
@@ -2150,6 +2209,7 @@ function buildNorthDistrict(K,G,plan,A){
  }
  // The print bay and its two transverse pressure-shell sections. The white
  // hulls are open at both ends and sit over a steel mounting bed.
+ await checkpoint(0.8);
  part('printing');
  {
    const floor=-8,upper=-4.4,ochre=0xf1a61f,ink=0x222f3d,slate=0x455562,slip=0x0c6383,
@@ -2538,6 +2598,7 @@ function buildNorthDistrict(K,G,plan,A){
  }
  // Southern works. A two-ended monorail lift hall shares a firewall
  // with a compressor assembly line and a glazed calibration gallery.
+ await checkpoint(0.84);
  part('assembly');
  {
    const F=-8,U=-4.4,gold=0xf8ae18,slate=0x304651,navy=0x164265,azure=0x1972a2,
@@ -2885,6 +2946,7 @@ function buildNorthDistrict(K,G,plan,A){
  }
  // Liquid-transfer yard. One shared curved atlas keeps the stamped
  // markings flush to each vessel from the road and both catwalks.
+ await checkpoint(0.87);
  part('tanks');
  {
    const base=-8,walk=-4.4,navy=0x25465c,petrol=0x247a9a,
@@ -3141,9 +3203,10 @@ function buildNorthDistrict(K,G,plan,A){
    const region=new T.Box3(new T.Vector3(l,a,n),new T.Vector3(r,b,s)).expandByScalar(3);
    batches.push([g,region,name]);
  }
+ const factoryMask=factoryViews(T,plan);
  let active=false;
- const farBank=new Set(['dorm','westPlants','eastPlants','westLink','hub','sand','span','skyline']);
- return {lamps,get active(){return active},prepare(f,p,show){
+ const farBank=new Set(['dorm','westPlants','eastPlants','westLink','hub','sand','span']);
+ return {lamps,factoryMask,get active(){return active},prepare(f,p,show){
    active=show;
    // The canal wall and hall 02 screen the distant bank. Keep the
    // silhouettes at both ends of the transfer bridge and above the roofs.
