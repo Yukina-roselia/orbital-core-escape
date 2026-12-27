@@ -953,7 +953,8 @@ function createExpansionScene(T,renderer,plan,north=null){
    // H3 reception overlaps the court's footprint but sits behind a full wall.
    const covered=(1-smooth(x,-15,-12.1))*smooth(z,-1,2)*(1-smooth(z,20.86,24.14));
    const terrace=(1-smooth(x,26.91,30.7))*smooth(x,22,24)*smooth(z,-24.48,-21.594)*(1-smooth(z,-18.42,-17.24))*smooth(eye,-1.63,-1.04);
-   const day=Math.max(north,south,middle,eastWing,terrace)*(1-covered);
+   const works=smooth(x,64,70);
+   const day=Math.max(north,south,middle,eastWing,terrace,works)*(1-covered);
    const stair=smooth(x,49,51)*(1-smooth(x,57.9,58.1))*smooth(z,2,4.75)*(1-smooth(z,10.35,12.55));
    sun.intensity=.56+2.64*day;
    const radio=smooth(x,36.8,39)*(1-smooth(z,-24.5,-21.5))*smooth(z,-40.21,-38.69);
@@ -1002,8 +1003,30 @@ function createExpansionScene(T,renderer,plan,north=null){
  // distant interior only if a solid face covers the entire projected entry.
  // Glass and the three removable wall sections never qualify.
  const plazaBounds=new T.Box3().setFromObject(groups.road).expandByScalar(4);
- const blockers=north?[...north.art,...plan.pieces.road.blocks].filter(b=>
-   b.kind==='wall'&&!b.sealed&&b.z< -45.3&&!/glass/i.test(b.style)):[];
+ const walls=north?[...north.art,...plan.pieces.road.blocks].filter(b=>
+   b.kind==='wall'&&!b.sealed&&!/glass|window|guard|parapet/i.test(b.style)):[];
+ const blockers=walls.filter(b=>b.z< -45.3);
+ const occluders=walls.filter(b=>b.h-b.base>=2.5&&Math.max(b.w,b.d)>=3);
+ // A guard can be seen across several map regions, e.g. through the
+ // freight doors. Hide it only when one opaque wall spans every corner
+ // of the box around its animation bounds, including the vertical range.
+ function hiddenBehindWall(p,{center:q,radius:r}){
+   if(!Number.isFinite(p.eye))return false;
+   const dx=q.x-p.x,dz=q.z-p.z,dy=q.y-p.eye;
+   if(dx*dx+dz*dz<64)return false;
+   for(const b of occluders){
+     const alongX=b.w>b.d,delta=alongX?dz:dx,offset=alongX?b.z-p.z:b.x-p.x;
+     if(offset*delta<=0||Math.abs(offset)<.14||Math.abs(offset)+r>=Math.abs(delta))continue;
+     const near=Math.abs(offset)/(Math.abs(delta)+r),far=Math.abs(offset)/(Math.abs(delta)-r);
+     const origin=alongX?p.x:p.z,drift=alongX?dx:dz;
+     const lo=drift-r,hi=drift+r;
+     if(origin+lo*(lo<0?far:near)<(alongX?b.x1:b.z1)+.04||
+        origin+hi*(hi>0?far:near)>(alongX?b.x2:b.z2)-.04)continue;
+     if(p.eye+(dy-r)*(dy<r?far:near)>b.base+.04&&
+        p.eye+(dy+r)*(dy> -r?far:near)<b.h-.04)return true;
+   }
+   return false;
+ }
  const blueBend=opening(34.35,37.51,-36,-36,B,B+3);
  function openSight(p,gate,top){
    const {x,z,eye}=p;
@@ -1033,8 +1056,14 @@ function createExpansionScene(T,renderer,plan,north=null){
    const districtView=k==='north',inCourt=k==='court',outside=k==='road'||districtView&&f.intersectsBox(plazaBounds),inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
      inStair=k==='fold',inSouth=k==='south',inLab=!k&&x<=-19&&z< -18;
    const blueStair=inBlue&&x<27&&z> -39&&z< -36;
-   const blueFront=outside&&f.intersectsBox(blueGate)&&openSight(p,blueGate,B+3.36);
-   const labFront=outside&&f.intersectsBox(labGate)&&openSight(p,labGate,-7.14);
+   // The canal is behind the north doors. The loading hall also has
+   // a full-length west wall, so only its south bay can frame a door.
+   const insideWorks=districtView&&x>65.6&&x<109.4&&z> -79.9&&z< -54.1;
+   const apron=outside&&(!districtView||z< -44.94);
+   const acrossBay=gate=>!insideWorks||z> -54.65||
+     x+(gate.max.x-x)*(-54.1-z)/(-45-z)>=70.1;
+   const blueFront=apron&&f.intersectsBox(blueGate)&&acrossBay(blueGate)&&openSight(p,blueGate,B+3.36);
+   const labFront=apron&&f.intersectsBox(labGate)&&acrossBay(labGate)&&openSight(p,labGate,-7.14);
    const pool=k==='spin'&&y< -3.4&&f.intersectsBox(poolGate)&&(z<2.5||f.intersectsBox(spinGate)&&through(x,z,spinGate,poolGate));
    view.west=!k&&x<24||labFront||pool;
    const stairWindow=f.intersectsBox(sideGate)||f.intersectsBox(observation)||f.intersectsBox(upperGate);
@@ -1066,13 +1095,14 @@ function createExpansionScene(T,renderer,plan,north=null){
      dock&&f.intersectsBox(blueBack)&&(inDock||through(x,z,dockGate,blueBack));
    // Neither north door has a direct view into the plaza behind its own
    // wall. Rendering its tower here would protrude into the pool ceiling.
-   const garden=groups.garden.visible=toNorth||outside&&f.intersectsBox(northEntry);
-   const avenue=groups.avenue.visible=toSouth||fromWest||fromEast||outside&&f.intersectsBox(underSouth);
+   const seeGarden=apron&&f.intersectsBox(northEntry)&&acrossBay(northEntry)&&openSight(p,northEntry,1);
+   const garden=groups.garden.visible=toNorth||seeGarden;
+   const avenue=groups.avenue.visible=toSouth||fromWest||fromEast||seeGarden&&f.intersectsBox(underSouth);
    groups.court.visible=inCourt||garden||avenue;
    groups.closedGates.visible=road&&!open;
    if(district)district.prepare(f,p,(road||districtView)&&open);
    // The new north bank sits beyond the old ring of distant mountains.
-   const span=open?1.72:1;
+   const span=open?2.02:1;
    if(groups.horizon.scale.x!==span){
      groups.horizon.scale.set(span,1,span);groups.horizon.updateMatrix();
    }
@@ -1097,5 +1127,5 @@ function createExpansionScene(T,renderer,plan,north=null){
    illuminate(p);
    renderer.render(scene,camera);
  }
- return {scene,render,prepare,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>k==='north'?district?.active:groups[k==='court'?courtyard(z):k].visible};
+ return {scene,render,prepare,hiddenBehindWall,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>k==='north'?district?.active:groups[k==='court'?courtyard(z):k].visible};
 }

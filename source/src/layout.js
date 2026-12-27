@@ -248,7 +248,7 @@ function createLayout(hard=false){
   // approaches. The front of each building is flush with the perimeter wall.
   const roofs=extra.roofs;
   sectors.push({name:'室外',posts:roofs.map(q=>[q.x,q.z,2,q.y])});
-  if(extra.north)sectors.push({name:'北区',posts:[]});
+  if(extra.north)sectors.push({name:'外围',posts:[]});
   const spawns=sectors.flatMap(({posts},id)=>posts.map(([x,z,t,y])=>[x,z,t,y,id]));
   function sectorAt(x,z,y){
     const group=extra.section(x,z,y);
@@ -947,7 +947,7 @@ function createExpansion(zones,hard=false){
  const rope={x:49.86,z:-37.5,end:52,bottom:-5.4,top:-1.4,duration:1.72};
 
  function section(x,z,y=0){
-   if(north&&z< -60&&z>=north.top&&x>=-55&&x<=56)return 'north';
+   if(north&&(z< -60&&z>=-117&&x>=-55&&x<=56||north.inWorks(x,z)))return 'north';
    if(z<=-45&&z>=-60&&x>=-53&&x<=55)return 'road';
    if(z>=30.35&&z<=31&&x>=-1.35&&x<=8.55)return 'court';
    if(x>=-58.8&&x< -54&&z>=11&&z<=21||x<=-24&&x>=-54&&z>=-8&&z<=29||x> -24&&x<=-15&&z>=2&&z<=20.65)return 'spin';
@@ -1091,9 +1091,11 @@ function createExpansion(zones,hard=false){
    wx(-45,l+i*2,l+i*2+2,y-.38,Math.max(y+1.02,-6.07),'plaza');
  }
  wx(-45,17,24,B,3,'facade');wx(-45,54,55,B,3,'facade');
- wz(-53,-60,-45,lo,lo+3,'fence');wz(55,-60,-45,B,B+3,'fence');
- // Separate the three closable spans from the permanent wall. The normal
- // scene keeps them as one switchable batch, including their end caps.
+ wz(-53,-60,-45,lo,lo+3,'fence');
+ wz(55,-60,-55.5,B,B+3,'fence');wz(55,-49.5,-45,B,B+3,'fence');
+ if(!hard)wz(55,-55.5,-49.5,B,B+3,'fence').sealed=true;
+ // The four passages share one switchable render batch, including the
+ // return bridge on the east side of the plaza.
  function barrier(l,r,b,h,gate=false){
    if(!gate||!hard)wx(-60,l,r,b,h,'fence').sealed=gate;
  }
@@ -1647,13 +1649,13 @@ function createExpansion(zones,hard=false){
  prop(8.86,28.73,3.41,2.71,C,.78,'palm');
  const north=hard?createNorthDistrict(zones,{begin,solid,surface,flight,roadY}):null;
  if(north){
-   // The upper crossing ends above the old forecourt. Keep the original
-   // road below, and give both sides the same landing and stair geometry.
-   const seam=b=>b.z2>=-61&&b.z1<=-59;
+   // The stair landings and the two ends of the sloping east bridge
+   // must see the same door jambs from either side of each join.
+   const seam=b=>b.z2>=-61&&b.z1<=-59||b.x2>=54&&b.x1<=56&&b.z1< -48&&b.z2> -57;
    const ends=pieces.road.blocks.filter(seam);
-   pieces.road.blocks.push(...pieces.north.blocks.filter(b=>b.z2>=-61));
-   pieces.road.roofs.push(...pieces.north.roofs.filter(b=>b.z2>=-61));
-   pieces.road.floors.push(...pieces.north.floors.filter(f=>f.s>=-60));
+   pieces.road.blocks.push(...pieces.north.blocks.filter(b=>b.x1<56&&seam(b)));
+   pieces.road.roofs.push(...pieces.north.roofs.filter(b=>b.x1<56&&seam(b)));
+   pieces.road.floors.push(...pieces.north.floors.filter(f=>f.s>=-60&&f.l<=55));
    pieces.north.blocks.push(...ends);
  }
  // Door jambs are shared on both sides, even if the aperture is oblique.
@@ -1672,8 +1674,10 @@ function createExpansion(zones,hard=false){
  }
  for(const g of Object.values(pieces)){
    g.floorsAt=indexFootprints(g.floors,.00001);
-   g.roofsAt=indexFootprints([...new Set([...g.roofs,...g.blocks])]);
-   g.blocksAt=indexFootprints(g.blocks);
+   // A heavy patrol tests a radius up to 0.57. Keep those checks in
+   // the local cell instead of scanning every obstacle in the shipyard.
+   g.roofsAt=indexFootprints([...new Set([...g.roofs,...g.blocks])],.64);
+   g.blocksAt=indexFootprints(g.blocks,.64);
  }
  function overShaft(x,z,y){
    return x<50.42&&x>49.3&&Math.abs(z-rope.z)<.84&&y>B+1;

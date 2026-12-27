@@ -56,9 +56,9 @@ const mission=(()=>{
  // the roster length and slot order fixed also preserves the co-op packet budget.
  const districtPosts=[
    n=>n.z> -60&&n.z< -45, n=>n.z> -22&&n.z<16, n=>n.z>21,
-   n=>n.x< -34&&n.y> -5, n=>n.x< -23&&n.z< -82&&n.y< -7,
-   n=>n.x> -23&&n.x< -10&&n.z< -82, n=>Math.abs(n.x)<4.8&&n.z< -61&&n.z> -82&&n.y> -8.3,
-   n=>n.x>11&&n.x<33&&n.z< -82, n=>n.x>34&&n.z< -82
+   n=>n.x< -23&&n.z< -82, n=>Math.abs(n.x)>10&&Math.abs(n.x)<23&&n.z< -82,
+   n=>n.x>34&&n.x<70&&n.z< -82, n=>Math.abs(n.x)<4.8&&n.z< -61&&n.z> -82&&n.y> -8.3,
+   n=>n.x>=70&&n.x<=109.5&&n.z< -54&&n.z>=-110, n=>n.x>70&&n.z> -46
  ];
  const totals={core:23+3+4+exterior.length+6,yard:15,duel:8};
  const count=L=>totals[L.id];
@@ -72,7 +72,8 @@ const mission=(()=>{
    duel:[[-9.15,-.35,0,2],[7.05,6.85,0,-1],null]
  };
  const districtEntries=entries.core.concat([
-   [-30,-85.5,-8,0],[.45,-101,-8,4],[20.4,-97.35,-8,2],[49.5,-88.45,-8,4]
+   [-30,-85.5,-8,0],[.45,-101,-8,4],[20.4,-97.35,-8,2],[49.5,-88.45,-8,4],
+   [74,-97.5,-8,4],[74,-67,-8,0],[74,-38,-8,0]
  ]);
  const entryList=L=>L.extra?.north?districtEntries:entries[L.id];
  function startLabel(id){return id==='core'?'总裁室':id==='yard'?'南闸':'南庭'}
@@ -124,7 +125,9 @@ const mission=(()=>{
  };
  const districtDrops=[
    [-41.53,-105.59,-4.4],[-46.05,-99,-8],[-30,-99.25,-8],[-14.89,-91.56,-8],
-   [2.98,-108.71,-8],[-7.75,-68,-10.6],[19,-105,-8],[38.52,-92.73,-8],[49.4,-106.42,-8]
+   [2.98,-108.71,-8],[-7.75,-68,-10.6],[19,-105,-8],[38.52,-92.73,-8],[49.4,-106.42,-8],
+   [72.6,-85.4,-8],[90,-97.5,-4.4],[99.7,-67,-4.4],[73.8,-65.4,-8],
+   [82.1,-11.85,-4.4],[104,-24.95,-8]
  ];
  const supplyCount=L=>Math.max(1,L.supply.length-2);
  function drops(L,seed){
@@ -183,6 +186,8 @@ const mission=(()=>{
        const offset=Math.floor(rand()*list.length);
        for(let i=0;i<list.length;i++){
          const n=list[(offset+i)%list.length],{x,z,y}=n;
+         // Reserve separate patrols for the halls and for the open tanks.
+         if(sector===6&&preferred&&!preferred(n))continue;
          if(sector>=5&&n.island!==outdoorIsland||large&&!n.large||unsafe(x,z))continue;
          if(cases.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<2.56))continue;
          let d=1000;

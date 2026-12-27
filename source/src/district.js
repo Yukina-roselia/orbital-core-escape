@@ -7,16 +7,34 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    ['中控桥','#ffb65b'],['中控桥 · 桥下','#70d2df'],['中控 · 门厅','#ffcb71'],
    ['宿舍楼 · 庭院','#f2bc86'],['宿舍楼 · 一楼','#ffd3aa'],['宿舍楼 · 二楼','#ffbe8d'],
    ['宿舍沙地','#e4c589'],['牢区沙地','#e4c589'],['二员 · 员工通道','#88dedc'],
-   ['二员 · 检查站','#8ce4d8'],['宿舍滨岸','#f2bc86'],['中控 · 二楼','#e69e80'],['二员 · 黄管','#fbd167'],['中控桥 · 上层','#ffc877'],['中控 · 滑索','#ffda78']
+   ['二员 · 检查站','#8ce4d8'],['宿舍滨岸','#f2bc86'],['中控 · 二楼','#e69e80'],['二员 · 黄管','#fbd167'],['中控桥 · 上层','#ffc877'],['中控 · 滑索','#ffda78'],
+   ['工业区 · 货运道','#ffd384'],['工业区 · 打印室','#ffd384'],['打印室 · 二楼','#ffe398'],
+   ['工业区 · 吊装室','#ffbe6b'],['工业区 · 组装室','#ffbe6b'],['组装室 · 二楼','#ffda89'],
+   ['工业区 · 装卸场','#ecbc77'],['罐装区 · 南场','#95dedf'],['罐装区 · 检修桥','#7aeeec'],
+   ['工业区 · 东桥','#9adce4']
  ])zones.push({name,tone});
  const floor=-8,upper=-4.4,low=-10.6,high=-5.4;
  function southSpan(x,z){return z>=-60&&z<=-56.42&&Math.abs(x)<11.32}
+ // Two mouths east of Staff 02 and a return bridge over the canal.
+ function inWorks(x,z){
+   if(x>112||x<55||z< -128||z>9)return false;
+   if(z<=-82)return x>=56;
+   if(z<=-46)return x>=64||z>=-55.5&&z<=-49.5&&x>55;
+   return x>=70;
+ }
  function multilevel(x,z){
+   if(x>=56)return x>=79&&x<=109.5&&z>=-110&&z<=-85||
+     x>=95.5&&x<=109.5&&z>=-77&&z<=-57||
+     x>=80.5&&x<=100.9&&z>=-42.6&&z<=4.3;
    return x>=-52.1&&x<=-23&&z>=-112.1&&z<=-85.9||
           Math.abs(x)<=11.33&&z>=-117&&z< -56.4;
  }
  function level(x,z,y){
    if(!multilevel(x,z))return 1;
+   if(x>=56){
+     const incline=z< -82?x>=95.8&&x<=98.2:z< -46?x<=98.3:z<=-34.8||z>=-3.5;
+     return y>=(incline?-6.2:upper-.13)?2:1;
+   }
    if(x< -23){
      if(x>=-33.4)return y>=upper-.13?2:1;
      return y>=(x>=-36.2?-6.2:upper-.13)?2:1;
@@ -28,6 +46,13 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    return 1;
  }
  function zone(x,z,y){
+   if(x>=56||x>55&&z>=-55.5&&z<=-49.5){
+     if(x<64&&z> -82)return first+24;
+     if(z>=-46)return first+(level(x,z,y)===2?23:22);
+     if(z>=-80&&z<=-54&&x>=65.5&&x<=109.5)return first+(x<84?18:level(x,z,y)===2?20:19);
+     if(z>=-110&&z<=-85&&x>=79&&x<=109.5)return first+(level(x,z,y)===2?17:16);
+     return first+(z< -110||z> -54?21:15);
+   }
    if(z> -82&&x>22)return first+12;
    if(x> -12&&level(x,z,y)===2)return first+(z< -98.7?11:z< -89.8?14:13);
    if(z> -82)return first+(x< -21?10:y< -8.6||Math.abs(x)>3.68?1:0);
@@ -278,7 +303,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    }
  }
  X(-117,-55,56,floor,floor+4.9,'perimeter');
- for(const x of [-55,56])Z(x,-117,-82,floor,floor+4.2,'perimeter');
+ Z(-55,-117,-82,floor,floor+4.2,'perimeter');
  // The south lip of the bank looks over the channel. Leave a view through
  // from both ramps, with low railings interrupted by short concrete screens.
  for(const [l,r] of [[-27,-21],[22,46.5],[52.5,56]]){
@@ -386,7 +411,8 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    }
    for(const [n,s] of [[-94,-89.9],[-87,-83.65]])storeWall(40.5,40.7,n,s);
    lintel(40.5,40.7,-89.9,-87,floor+2.84,top,'hubWall');
-   storeWall(53.9,54.1,-94,-83.65);
+   for(const [n,s] of [[-94,-88.15],[-85.25,-83.65]])storeWall(53.9,54.1,n,s);
+   lintel(53.9,54.1,-88.15,-85.25,floor+2.84,top,'hubWall');
    item(40.252,-91.41,.487,.886,floor,4.04,'rig');
    block('deck',40.35,54.3,-94.42,-83.32,top,top+.38,'cap');
    rack(45.81,-85.87,1.39,3.65);
@@ -396,7 +422,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    cabinet(42.21,-85.97,1.85,1.31,.97);
    item(52.15,-84.36,.65,.59,floor,1.36,'rig').staffLamp=true;
    // The chicane outside the north door has a cross-fire lane through its middle.
-   for(const [x,z,w,d,h] of [[43.77,-98.31,3.65,.84,1.07],[52.97,-98.31,3.67,.84,1.07],
+   for(const [x,z,w,d,h] of [[43.77,-98.57,3.65,.84,1.07],[52.97,-98.57,3.67,.84,1.07],
      [39.56,-95.3,2.84,.79,.91]])cabinet(x,z,w,d,h);
    item(36.64,-85.53,4.14,2.87,floor,.69,'rim');
    item(35.42,-91.27,1.07,4.16,floor,.98,'bales');
@@ -526,5 +552,305 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    inset(-24.33,-97.38,2.01,.62,upper,.89,'flowers');
    inset(-38.04,-103.42,1.78,1.04,floor,2.27,'dispenser');
  }
- return {art,grades,flights,level,zone,cable,southSpan,multilevel,top:-117};
+ // EAST WORKS. Pavement and collision both reach the edges of the
+ // halls. Their stair openings are cut in each hall's own floor plan.
+ part='works';
+ {
+   const pad=(l,r,n,s)=>slab(l,r,n,s,floor,'works',false);
+   pad(56,112,-128,-110);
+   pad(56,79,-110,-85);pad(109.5,112,-110,-85);
+   pad(56,112,-85,-82);pad(64,112,-82,-80);
+   Z(56,-128,-100.25,floor,-3.8,'perimeter');
+   Z(56,-94.75,-88.64,floor,-3.8,'perimeter');
+   Z(56,-84.88,-82,floor,-3.8,'perimeter');
+   lintel(55.86,56.14,-100.25,-94.75,-4.25,-2.93,'rig');
+   lintel(55.86,56.14,-88.64,-84.88,-5.12,-3.8,'rig');
+   X(-128,56,112,floor,-2.9,'perimeter');
+   Z(112,-128,-82,floor,-3.1,'perimeter');
+   X(-82,56,64,-12.24,floor,'pier');rail(56,64,-82.15,-82.02,floor,'parapet');
+   // Rail tanker, load dock and a short electric tow unit. Each chassis
+   // sits inside its own footprint. The three cross-streets stay open.
+   const car=(x,z,w,d,h,style)=>Object.assign(item(x,z,w,d,floor,h,'rig'),{vehicle:style});
+   car(74,-117.82,3.46,14.8,4.2,'tanker').rounding=.37;
+   car(64,-106,2.95,7.37,3.09,'cargo').rounding=.26;
+   car(61.8,-91.92,2.76,4.41,2.32,'tow').rounding=.25;
+   for(const z of [-110.7,-106.44,-102.19]){
+     item(76.38,z,.24,.24,floor,5.65,'stripe');
+   }
+   for(const [x,z,w,d,h] of [[58.8,-112.8,2.65,2.44,1.37],[61.49,-112.93,2.4,1.95,1.21],
+     [62.2,-119.6,1.9,2.32,1.14],[69.39,-104,2.35,1.65,.88],[77.42,-90,1.33,2.71,1.06],
+     [65.12,-84,1.57,1.38,.91],[81.2,-82.26,2.21,1.43,1.31],[107.3,-81.17,2.72,1.75,.87]]){
+     pack(x,z,w,d,h);
+   }
+   item(67.45,-122.79,2.82,6.48,floor,2.6,'container');
+   item(68.43,-92.24,3.97,1.52,floor,.72,'rim');
+   item(58.08,-104.38,1.83,3.37,floor,.79,'rim');
+   for(const [x,z] of [[60,-124],[70.76,-114.1],[69.81,-88.3],[65.46,-100.94]]){
+     item(x,z,.26,.26,floor,6.5,'rig').worksLight=true;
+   }
+   part='eastBridge';
+   pad(64,65.5,-80,-54);pad(109.5,112,-80,-54);pad(64,112,-54,-46);
+   Z(112,-82,-46,floor,-3.1,'perimeter');
+   for(const [n,s] of [[-82,-55.5],[-49.5,-46]]){
+     Z(64,n,s,-12.12,floor,'pier');rail(64,64.14,n,s,floor,'parapet');
+   }
+   X(-46,64,70,-12.12,floor,'pier');rail(64,70,-46.14,-46,floor,'parapet');
+   // The factory end of the transfer bridge is 2.6 m lower than the
+   // blue hall approach. One continuous ramp (and ray-only deck strips)
+   // joins the two. The short guard sections follow the same slope.
+   solid('beam',54.875,55.165,-55.73,-49.27,-1.455,-.205,'linkFrame',false);
+   for(const z of [-55.44,-49.56])solid('prop',54.875,55.165,z-.17,z+.17,-5.515,-.905,'linkPost',false);
+   const grade=x=>roadY(55)+(floor-roadY(55))*(x-55)/9;
+   surface(55,64,-55.5,-49.5,grade(55),'eastSlope',floor-grade(55),'x',false);
+   for(let i=0;i<30;i++){
+     const a=55+i*.3,h=grade(a+.15);
+     solid('deck',a,a+.3,-55.5,-49.5,h-.31,h,'grade',false);
+     for(const z of [-55.44,-49.56])solid('prop',a,a+.3,z-.06,z+.06,h-.12,h+1.04,'banister',false).rail=true;
+   }
+   pack(79.64,-48,2.77,2.03,1.18);
+   pack(82.15,-47.8,1.86,1.75,1.25);
+   pack(102.1,-48.12,1.29,1.53,1.1);
+   item(93.28,-47.91,6.3,2.72,floor,2.52,'container');
+   item(67.25,-47.59,2.56,1.52,floor,.69,'rim');
+   part='tanks';
+   Z(112,-46,9,floor,-3.1,'perimeter');
+   X(9,70,112,floor,-3.1,'perimeter');
+   Z(70,-46,9,-12.12,floor,'pier');
+   rail(70,70.14,-46,9,floor,'parapet');
+ }
+ // North fabrication hall. Two open pressure hulls on different levels
+ // let a raid pass beneath the print line or through the shell itself.
+ part='printing';
+ {
+   const roof=1.94;
+   slab(79,95.8,-110,-85,floor,'works',false);
+   for(const [n,s] of [[-110,-107.2],[-100,-95],[-87.8,-85]])slab(95.8,98.2,n,s,floor,'works',false);
+   slab(98.2,109.5,-110,-85,floor,'works',false);
+   // Two landings, with nominally 18 cm treads. Keep the lower cross aisle
+   // between the two risers open even when the upper walkway is occupied.
+   steps(95.8,98.2,-107.2,-100,floor,upper,20);
+   steps(95.8,98.2,-95,-87.8,upper,floor,20);
+   for(const z of [-100.05,-94.95])X(z,95.8,98.2,floor,upper-.22,'hubWall');
+   slab(98.2,109.27,-109.89,-85.11,upper,'gallery');
+   slab(82.35,98.2,-100,-95,upper,'gallery');
+   for(const [n,s] of [[-109.86,-100],[-95,-85.14]])rail(98.23,98.31,n,s,upper);
+   for(const z of [-99.94,-95.06])rail(82.36,95.8,z-.04,z+.04,upper);
+   rail(82.37,82.45,-99.96,-95.04,upper);
+   for(const x of [82.7,87.41,93.24,98.48])for(const z of [-99.68,-95.32])item(x,z,.38,.42,floor,3.4,'stripe');
+   for(const z of [-108.87,-103.6,-91.4,-86.13])item(98.48,z,.38,.42,floor,3.4,'stripe');
+   // Three loading bays on the rail side, with the middle leaf held up.
+   for(const [x,n,s,h] of [[79.3,-100.25,-94.75,5.68],[109.27,-99,-96,2.89]]){
+     Z(x,-110,n,floor,roof,'plaster');
+     Z(x,s,-85,floor,roof,'plaster');
+     lintel(x-.1,x+.1,n,s,floor+h,roof,'plaster');
+   }
+   for(const z of [-110,-85]){
+     for(const [l,r] of [[79.3,87.6],[92.4,102.55],[105.45,109.27]])X(z,l,r,floor,roof,'plaster');
+     lintel(87.6,92.4,z-.1,z+.1,floor+4.73,roof,'plaster');
+     lintel(102.55,105.45,z-.1,z+.1,floor+2.88,roof,'hubWall');
+   }
+   block('deck',79.06,109.48,-110.18,-84.82,roof,roof+.38,'cap');
+   // Open-ended shells. Follow the bore with stepped chords so a shot
+   // down the axis clears the end rings and a cross shot hits the skin.
+   for(const [l,r,z,b] of [[81.63,87.43,-104.38,floor],[84.75,92.4,-97.5,upper]]){
+     for(const f of [-1,1])for(const [a,c,u,v] of [[0,.39,1.4,1.74],[.39,2.07,1.65,1.947],[2.07,2.52,1.36,1.706],[2.52,2.8,.93,1.39]]){
+       solid('wall',l,r,z+(f>0?u:-v),z+(f>0?v:-u),b+a,b+c,'printHull',false);
+     }
+     solid('beam',l,r,z-1.05,z+1.05,b+2.8,b+3.175,'printHull',false);
+   }
+   // Long inspection table and a compact gantry printer to its south.
+   item(84.48,-90.85,5.61,3.44,floor,1.06,'rig').caseTop=true;
+   for(const x of [82.04,86.92])item(x,-90.85,.55,3.449,floor+1.06,2.36,'rig');
+   solid('beam',82.24,86.72,-91.47,-90.23,floor+2.69,floor+3.45,'press',false);
+   item(84.8,-90.85,1.17,1.05,floor+1.06,.72,'rig');
+   for(const [x,z,w,d,h,dy=0] of [[81.64,-94.16,2.24,1.16,1.14],[85.87,-94.17,1.22,1.14,.83],
+     [93.46,-106.17,2.09,1.87,1.03],[93.64,-106.1,1.26,1.05,.84,1.03],[92.68,-89.24,2.83,1.32,1.34],
+     [85.31,-108.83,2.63,1.44,1.59],[94.31,-102.61,1.43,1.52,.97],[93.65,-92.51,1.38,1.24,1.08]])
+     pack(x,z,w,d,h,floor+dy);
+   // Manufacture downstairs and a glazed control room facing the elevated line.
+   for(const z of [-101.26,-93.74]){
+     X(z,98.3,102.5,floor,upper-.2,'roomGlass');
+     X(z,105.5,109.27,floor,upper-.2,'hubWall');
+   }
+   for(const [n,s] of [[-109.87,-106.3],[-103.9,-99.12],[-95.88,-91.1],[-88.7,-85.13]])
+     Z(101.29,n,s,upper,upper+3.11,'roomGlass');
+   for(const z of [-102.07,-92.93]){
+     X(z,101.3,102.72,upper,upper+3.11,'hubWall');
+     X(z,105.28,109.27,upper,upper+3.11,'hubWall');
+   }
+   for(const z of [-104.7,-90.3]){
+     item(106.95,z,2.82,1.18,floor,1.04,'desk');
+     item(100.53,z,2.01,1.17,floor,1.22,'rig').caseTop=true;
+     item(107.31,z,2.62,1.2,upper,.86,'desk');
+   }
+   for(const [x,z] of [[106.88,-109.18],[106.97,-93.43]])item(x,z,2.72,.97,upper,2.02,'locker');
+   item(107.09,-100.72,2.92,1.2,upper,.87,'desk');
+   item(108.72,-94.86,.86,1.35,floor,1.54,'rig');
+   item(100.12,-99.97,2.2,1.42,floor,1.08,'crate');
+   item(100.14,-94.87,1.98,1.22,floor,1.37,'crate');
+   // North freight yard. Both staff and production doors have a clear
+   // straight approach, while the transfer trolley breaks the sight line.
+   item(83.28,-123.72,6.55,2.72,floor,2.68,'container');
+   item(107.56,-115.1,2.81,6.08,floor,2.81,'container');
+   item(82.14,-114.51,2.71,5.81,floor,2.64,'container');
+   for(const [x,z,w,d,h] of [[86.22,-113.47,2.41,1.43,1.08],[85.81,-119.26,2.87,1.71,.94],
+     [94.56,-113.7,3.1,1.47,1.36],[107.46,-121.94,2.77,2.11,1.14],
+     [99.67,-124.71,2.47,1.63,1.17],[92.67,-123.12,1.55,2.09,1.13]])pack(x,z,w,d,h);
+   for(const x of [94.81,101.49])item(x,-119.85,.64,1.3,floor,5.79,'rig');
+   item(98.18,-119.85,4.42,2.23,floor,.61,'rig').caseTop=true;
+   item(98.18,-119.85,3.98,1.92,floor+.61,1.85,'rig');
+ }
+ // The through rail bay under the crane shares three passages with the
+ // assembly floor. The second storey is a loop, reached from both ends.
+ part='assembly';
+ {
+   const roof=1.76,mezz=-1.04;
+   const gate=(z,l,r,h)=>lintel(l,r,z-.1,z+.1,floor+h,roof,'hubWall');
+   const machine=(tag,x,z,w,d,t,b=floor)=>{
+     const q=item(x,z,w,d,b,t,'rig');
+     q.factory=tag;if(t<=1.44)q.caseTop=true;
+     return q;
+   };
+   // There is no competing lower support under either stair.
+   for(const [l,r] of [[65.5,95.5],[98.3,109.5]])slab(l,r,-80,-54,floor,'works',false);
+   for(const [n,s] of [[-80,-77],[-70.5,-63.5],[-57,-54]])slab(95.5,98.3,n,s,floor,'works',false);
+   for(const z of [-79.9,-54.1]){
+     const northBay=z< -67;
+     for(const [l,r] of [[65.5,70.55],[77.45,northBay?87.34:102.36],[105.64,109.5]])X(z,l,r,floor,roof,'plaster');
+     gate(z,70.55,77.45,5.82);
+     gate(z,102.36,105.64,3.08);
+     if(northBay){
+       X(z,92.66,102.36,floor,roof,'plaster');
+       gate(z,87.34,92.66,4.56);
+     }
+   }
+   for(const x of [65.6,109.4])Z(x,-79.8,-54.2,floor,roof,'plaster');
+   for(const [n,s] of [[-79.8,-75.9],[-72.1,-68.8],[-65.2,-61.9],[-58.1,-54.2]])
+     Z(84,n,s,floor,roof,'plaster');
+   for(const z of [-74,-67,-60]){
+     const t=z===-67?1.8:1.9;
+     lintel(83.9,84.1,z-t,z+t,floor+3.75,roof,'hubWall');
+   }
+   block('deck',65.5,109.5,-80,-54,roof,roof+.26,'cap');
+   // Crane legs sit outside the track. The under-slung compressor leaves
+   // over three metres of clearance and has its own overhead shot volume.
+   for(const x of [67.18,81.92])for(const z of [-76.95,-70.98,-63.02,-57.05])
+     machine('girder',x,z,.56,.68,8.03);
+   solid('deck',72.62,75.38,-70.55,-63.45,-4.65,-1.9,'hoist',false);
+   for(const z of [-74.25,-59.75])machine('drum',69.36,z,2.14,2.66,1.99);
+   machine('controls',78.92,-68,1.01,2.65,1.38);
+   machine('drum',79.82,-77.95,2.04,2.41,1.90);
+   for(const [x,z,w,d,h] of [[67.57,-67.15,2.49,2.69,1.31],[69.83,-67.22,1.92,1.55,.93],
+     [79.48,-63.54,2.64,2.16,1.16],[82.19,-55.6,2.61,1.39,1.55],
+     [86.4,-70.25,2.25,1.75,1.04],[87.06,-63.6,3.12,1.67,1.26],
+     [90.91,-55.76,3.04,1.76,1.04],[99.7,-78.69,2.16,1.34,1.54],
+     [100.37,-55.76,1.66,1.39,.96]])pack(x,z,w,d,h);
+   pack(67.42,-67.5,1.61,1.45,.87,floor+1.31);
+   pack(86.19,-70.25,1.57,1.53,1.03,floor+1.04);
+   // Each arm, conveyor section and covered power pack has its own footprint.
+   for(const z of [-71.47,-67,-62.53])machine('belt',92.55,z,2.8,3.46,1.07);
+   for(const [x,z] of [[93.24,-70.3],[91.86,-63.7]]){
+     machine('robot',x,z,1.04,1.03,1.73,floor+1.07);
+   }
+   machine('motor',92.55,-67,1.77,2.33,1.28,floor+1.07);
+   machine('power',86.41,-77.73,1.86,2.18,2.36);
+   for(const z of [-69.76,-64.24])for(const x of [96.05,100.68])
+     item(x,z,.4,.4,floor,3.4,'stripe');
+   // Two opposed stairs reach a single lookout and the blue control suite.
+   steps(95.5,98.3,-77,-70.5,floor,upper,22);
+   steps(95.5,98.3,-63.5,-57,upper,floor,22);
+   slab(95.5,98.3,-70.5,-63.5,upper,'gallery');
+   slab(98.3,109.3,-76.5,-57.5,upper,'gallery');
+   rail(95.46,95.54,-70.5,-63.5,upper);
+   for(const [n,s] of [[-76.5,-70.5],[-63.5,-57.5]])rail(98.31,98.39,n,s,upper);
+   for(const z of [-76.45,-57.55]){
+     rail(98.3,101.25,z-.04,z+.04,upper);
+     X(z,101.25,109.3,upper,mezz,'roomGlass');
+     for(const [l,r] of [[101.25,102.55],[105.45,109.3]])X(z,l,r,floor,upper-.2,'plaster');
+     lintel(102.55,105.45,z-.1,z+.1,floor+2.75,upper-.2,'hubWall');
+   }
+   for(const [n,s] of [[-76.45,-68.55],[-65.45,-57.55]])Z(101.25,n,s,floor,upper-.2,'boothGlass');
+   lintel(101.15,101.35,-68.55,-65.45,floor+2.76,upper-.2,'hubWall');
+   for(const [n,s] of [[-76.45,-73.85],[-70.95,-63.05],[-60.15,-57.55]])
+     Z(101.25,n,s,upper,mezz,'roomGlass');
+   for(const z of [-72.4,-61.6])lintel(101.15,101.35,z-1.45,z+1.45,upper+2.72,mezz,'hubWall');
+   block('deck',101.06,109.3,-76.59,-57.41,mezz,mezz+.22,'visor');
+   for(const y of [floor,upper]){
+     for(const z of [-73.12,-60.88]){
+       machine('bench',108.58,z,1.33,4.19,.88,y);
+       machine('stool',107.56,z-Math.sign(z+67)*.98,.66,.67,.982,y);
+     }
+     item(106.51,-75.95,1.65,.68,y,2.1,'locker');
+   }
+   machine('power',107.83,-67,1.51,3.14,2.36);
+   item(105.86,-67,3.62,1.56,upper,.84,'desk');
+   pack(102.05,-69.72,.91,1.42,1.26,upper);
+   pack(102.16,-63.5,1.08,1.48,1.02);
+ }
+ // Filling yard. The two stairsteps have no coincident pavement below
+ // them. Both crossovers, including the path under each, stay traversable.
+ part='tanks';
+ {
+   const pad=(l,r,n,s)=>slab(l,r,n,s,floor,'tankPad',false);
+   pad(70,80.6,-46,9);
+   pad(80.6,83.6,-46,-3.5);
+   pad(80.6,83.6,4.3,9);
+   pad(83.6,97.8,-46,9);
+   pad(97.8,100.75,-46,-42.6);
+   pad(97.8,100.75,-34.8,9);
+   pad(100.75,112,-46,9);
+   // Cylinder radii are shared by the player, the ray grid and the shell.
+   const rig=(x,z,w,d,h,detail)=>Object.assign(item(x,z,w,d,floor,h,'rig'),{detail});
+   for(const [i,[x,z]] of [[92.6,-31.5],[91,-18.4],[89,-5.3]].entries()){
+     Object.assign(rig(x,z,8.9,8.9,9.6,'reservoir'),{rounding:4.45,drum:i});
+   }
+   steps(97.8,100.75,-42.6,-34.8,floor,upper,22);
+   steps(80.6,83.6,-3.5,4.3,upper,floor,22);
+   for(const [x,z] of [[99.275,-34.77],[82.1,-3.53]])rig(x,z,2.94,.063,3.39,'riser');
+   const deck=(l,r,n,s)=>slab(l,r,n,s,upper,'tankWalk');
+   deck(97.8,100.75,-34.8,-3.5);
+   deck(80.6,83.6,-27,-3.5);
+   for(const [n,s] of [[-26.4,-23.5],[-13.35,-10.35]]){
+     deck(83.6,97.8,n,s);
+     for(const z of [n,s])rail(83.6,97.8,z-.044,z+.044,upper);
+   }
+   for(const [x,n] of [[97.8,-34.8],[83.6,-27]]){
+     for(const [a,b] of [[n,-26.4],[-23.5,-13.35],[-10.35,-3.5]])rail(x-.044,x+.044,a,b,upper);
+   }
+   rail(80.56,80.64,-27,-3.5,upper);
+   rail(100.71,100.79,-34.8,-3.5,upper);
+   rail(80.6,83.6,-27.04,-26.96,upper);
+   rail(97.8,100.75,-3.54,-3.46,upper);
+   for(const x of [80.85,100.5]){
+     for(const z of [-26.16,-23.74,-18.4,-13.11,-10.59,-4.24])rig(x,z,.28,.32,3.4,'post');
+   }
+   for(const [x,z] of [[90.8,-26.16],[89.3,-13.11]])rig(x,z,.32,.32,3.4,'post');
+   for(const x of [98.05,100.5])rig(x,-34.42,.28,.32,3.4,'post');
+   pack(81.13,-18.78,.94,2.04,1.16,upper);
+   pack(98.38,-29.56,.88,1.72,1.03,upper);
+   pack(100.23,-7.1,.92,1.74,.98,upper);
+
+   // West valve shed. A through aisle runs between the opposing pump banks.
+   for(const x of [78.9,85.52])for(const z of [-36.43,-29.55])rig(x,z,.32,.32,4.36,'post');
+   block('deck',78.42,86,-36.92,-29.06,floor+4.36,floor+4.6,'visor');
+   for(const z of [-35.53,-30.43])rig(82.21,z,4.88,1.52,1.81,'pump');
+   rig(85.48,-30.75,.54,1.84,2.1,'panel');
+   for(const z of [-36.9,-29,-18.4,-7,1.5])rig(101.6,z,.32,.37,6.95,'rack');
+   for(const z of [-38,-18.1,2])rig(71.48,z,.24,.24,6.2,'light');
+   for(const z of [-33.2,-14.8,2.48])rig(110.87,z,.24,.24,6.2,'light');
+   // The portal is a real overhead obstruction when firing from a high deck.
+   solid('beam',80.3,94.8,-39.23,-38.77,floor+4.32,floor+5.3,'portal',false);
+   for(const x of [80.5,94.6])rig(x,-39,.4,.4,5.24,'post');
+   rig(76.62,-18.52,2.77,5.52,2.22,'flatbed');
+   for(const [x,z,w,d,h] of [[77.17,-32.62,1.65,2.4,1.18],[77.18,-30.58,1.65,1.58,.94],
+      [76.84,-14.92,1.47,1.54,1.44],[77.39,-6.08,2.28,1.47,1.65],
+      [88.5,1.16,2.43,1.31,1.21],[90.52,1.15,1.38,1.32,.88],
+      [106.75,-27.1,2.1,2.41,1.57],[109.1,-27.1,2.24,2.4,2.26],
+      [106.79,-17.9,2.26,1.61,1.22],[108.65,-2,2.03,1.86,1.36],
+      [96.45,-21.52,1.32,1.53,1.32]])pack(x,z,w,d,h);
+   item(108.63,-6.38,2.67,6.34,floor,2.68,'container');
+   for(const [x,z,w,d] of [[71.34,-31,1.67,5.1],[71.28,-8.51,1.72,6.23],[109.3,-20.1,2.36,4.59]])
+     item(x,z,w,d,floor,.64,'rim');
+ }
+ return {art,grades,flights,level,zone,cable,southSpan,multilevel,inWorks,top:-128,right:112};
 }

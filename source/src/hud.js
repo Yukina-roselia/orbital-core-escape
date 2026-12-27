@@ -80,13 +80,16 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  const buildingIds={蓝室:'H1',浮力:'H2',离心:'H3',黑室:'H4'};
  const charts=new Map(),E=L.extra;
  if(E.north){
-   Object.assign(plans[1],{title:'核心区与北区',mx:4.6,mz:-43,spanX:134,spanZ:155});
+   Object.assign(plans[1],{title:'核心区与外围',mx:26.5,mz:-48.5,spanX:182,spanZ:168});
    plans[1].labels.push(['宿舍楼',-42,-100],['宿舍沙地',-16,-96],['中控门厅',0,-110],
-     ['中控桥',0,-71],['牢区沙地',22,-99],['二员',46,-94],['黄管',49.5,-70]);
+     ['中控桥',0,-71],['牢区沙地',22,-99],['二员',46,-94],['黄管',49.5,-70],
+     ['东桥',59.5,-52.5],['工业区',75,-119],['打印室',94,-98],['吊装室',74,-69],['组装室',98,-66],['罐装区',91,-19]);
    const links=[[-34.8,-91.7],[-34.8,-106.3],[-7.3,-104.8],[7.3,-104.8],[-7.2,-85.4],[7.2,-85.4],[-7.2,-58.2],[7.2,-58.2]];
+   links.push([97,-103.6],[97,-91.4],[96.9,-73.75],[96.9,-60.25],[99.27,-38.7],[82.1,.4]);
    plans[1].links.push(...links);
-   Object.assign(plans[2],{title:'宿舍楼、中控桥与实验池',mx:0,mz:-42,spanX:126,spanZ:154});
-   plans[2].labels.push(['宿舍楼',-42,-99],['中控二楼',0,-111],['中控桥',0,-72],['滑索',8.73,-94]);
+   Object.assign(plans[2],{title:'二层连廊与检修桥',mx:26.5,mz:-46,spanX:182,spanZ:151});
+   plans[2].labels.push(['宿舍楼',-42,-99],['中控二楼',0,-111],['中控桥',0,-72],['滑索',8.73,-94],
+     ['打印室',92,-97.5],['组装室',103,-67],['检修桥',91,-24.95]);
    plans[2].links.push(...links);
  }
  if(arena){
@@ -186,13 +189,13 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const x1=X(r.x-r.w/2),z1=Z(r.z-r.d/2);
      if(!expanded&&(x1>w||z1>h||x1+r.w*k<0||z1+r.d*k<0))continue;
      const outdoor=r.group==='road'||r.group==='court'||r.group==='south'&&r.z>15;
-     const building=r.group==='north'?({sand:'#947453',trench:'#254b59',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
+     const building=r.group==='north'?({sand:'#947453',trench:'#254b59',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70',works:'#626679',tankPad:'#39686f',tankWalk:'#369d9b'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
        L.east.inside(r.x,r.z)||r.group==='fold'?'#346361':r.group==='court'&&Math.abs(r.z)<=16?'#546875':
        outdoor?'#42606b':'#455c70';
      rect(x1,z1,r.w*k+.32,r.d*k+.32,r.style==='ring'?'#546d7e':r.style==='pit'&&!r.rise?'#1b3656':
        r.rise&&r.style!=='grade'&&r.style!=='ramp'?'#987038':building);
    }
-   for(let j=E.north&&level!==3?-120:-65;j<=70;j+=5){rect(X(j),0,1,h,'#ffffff0e');rect(0,Z(j),w,1,'#ffffff0e')}
+   for(let j=E.north&&level!==3?-135:-65;j<=(E.north&&level!==3?120:70);j+=5){rect(X(j),0,1,h,'#ffffff0e');rect(0,Z(j),w,1,'#ffffff0e')}
    if(duel){
      for(const t of [-1,1])rect(X(-11.92),Z(t>0?9.8:-13.88),23.84*k,4.08*k,t>0?'#ff842940':'#27afff47');
      circle(X(0),Z(0),3.33*k,'#f8c785bb',expanded?2:1);circle(X(0),Z(0),1.87*k,'#9bcfc8ac',1);
@@ -216,12 +219,12 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        rect(X(b.x1),Z(b.z1),b.w<b.d?Math.max(.5,b.w*k*.47):b.w*k,b.w<b.d?b.d*k:Math.max(.5,b.d*k*.47),'#dfb870b0');continue;
      }
      const wall=b.kind==='wall'||b.kind==='link'&&b.h===4,c=wall?'#afbfca':!arena?'#92a3ac81':b.kind==='pallet'?'#d5974e':b.kind==='shell'?'#7ce3d5':b.kind==='truck'?'#efbc55':'#8ba2b5';
-     if(b.kind==='pot'||b.kind==='statue')circle(X(b.x),Z(b.z),b.w*k*.5,c);
+     if(b.kind==='pot'||b.kind==='statue'||b.detail==='reservoir')circle(X(b.x),Z(b.z),b.w*k*.5,c);
      else rect(X(b.x1),Z(b.z1),Math.max(wall?1.5:1,b.w*k),Math.max(wall?1.5:1,b.d*k),c);
    }
    if(level===1&&expanded&&!arena){
      // Mark the two walk-through portals below the executive floor.
-     for(const [u,v,d] of [...(E.north?[[-30,-60,0],[0,-60,0],[49.5,-60,0]]:[]),[0,-45,0],[0,18,0],[-24,25.9,1],[27,24.4,1]]){
+     for(const [u,v,d] of [...(E.north?[[-30,-60,0],[0,-60,0],[49.5,-60,0],[56,-97.5,1],[56,-86.7,1],[59.5,-52.5,1]]:[]),[0,-45,0],[0,18,0],[-24,25.9,1],[27,24.4,1]]){
        g.save();g.translate(X(u),Z(v));g.rotate(d*PI*.5);
        for(const dir of [-1,1])path([[-3,dir*2],[0,dir*4],[3,dir*2]],'#8de1e7',1.55);
        g.restore();
@@ -260,7 +263,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const half=Math.ceil(g.measureText(title).width*.5)+4;
      const posX=Math.min(w-half-3,Math.max(half+3,X(u)));
      rect(posX-half,Z(v)-font*.77,2*half,font*1.54,'#081825ea');
-     const color=name==='滑索'?'#ffc462':v< -60?(name.includes('沙地')?'#ffd190':'#98f6e9'):name==='南闸'||name==='南庭'?'#ffac68':name==='北闸'||name==='北庭'?'#79d3ff':name.endsWith('梯')?'#ffc462':name.includes('广场')||name==='中庭'||name==='北阶花园'?'#9fe2eb':white;
+     const color=v> -46&&u>=70?'#90ffe9':u>=70||name==='滑索'?'#ffc462':v< -60?(name.includes('沙地')?'#ffd190':'#98f6e9'):name==='南闸'||name==='南庭'?'#ffac68':name==='北闸'||name==='北庭'?'#79d3ff':name.endsWith('梯')?'#ffc462':name.includes('广场')||name==='中庭'||name==='北阶花园'?'#9fe2eb':white;
      text(title,posX,Z(v),font,color,'center');
    }
    }

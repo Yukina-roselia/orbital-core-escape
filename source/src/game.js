@@ -2263,7 +2263,9 @@ function render(dt){
    if(b.id)b.actor.root.scale.setScalar(b.size||1);
    bounds.radius=b.jet>0?b.jet+1:(2.1+.34*((b.headScale||1)-1))*(b.size||1);
    bounds.center.set(bx,by+.85*(b.size||1),bz);
-   if(!cameraFrustum.intersectsSphere(bounds)){b.actor.root.visible=false;if(!mark)continue}
+   if(!cameraFrustum.intersectsSphere(bounds)||section==='north'&&v.x>=55&&expansion.hiddenBehindWall(v,bounds)){
+     b.actor.root.visible=false;if(!mark)continue;
+   }
    b.actor.root.position.set(bx,by,bz);b.actor.root.rotation.y=model.angle-(b.turn||0);
    // Derive the remote climbing pose from the interpolated position. Keep
    // the existing seven-field room protocol and leave local aim independent.
