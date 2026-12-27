@@ -966,7 +966,8 @@ function createExpansion(zones,hard=false){
    if(x>=27&&x<=51&&z>=8&&z<=29&&(y< -1.8||z>15))return 'south';
    if(y< -2.05&&z> -45&&z<=31&&(
       z<=-41.5&&Math.abs(x)<=7||z>=-41.5&&z<=-34&&Math.abs(x)<=16||
-      z>=-34&&z<=21&&Math.abs(x)<=12||z>=21&&x>=-24&&x<=27))return 'court';
+      z>=-34&&z<=21&&Math.abs(x)<=12||z>=21&&x>=-24&&x<=27||
+      x>=-14.8&&x<=-12&&z>=-27&&z<=-10||x>=12&&x<=20&&z>=-4&&z<=16))return 'court';
    return '';
  }
  function level(group,x,z,y){
@@ -1622,6 +1623,17 @@ function createExpansion(zones,hard=false){
  for(const [l,r] of [[-12,-2],[-2,2],[2,12]])
    flight(l,r,-34,-31,-6.6,B,9,'z',l===-2?'ramp':'stair',false);
  surface(-12,12,-31,-16,B,'pave');
+ // Daylit recesses directly underneath the two 3F windows. Neither
+ // sill has an extra wall at the old +/-12 m underpass boundary.
+ surface(-14.8,-12,-27,-16,B,'pave');surface(-14.8,-12,-16,-10,B,'slate');
+ surface(12,20,-4,16,B,'pave');
+ wz(-14.8,-27,-10,B,0,'underpass');wx(-27,-14.8,-12,B,0,'underpass');
+ wx(-10,-14.8,-12,B,0,'underpass');
+ wz(20,-4,16,B,0,'underpass');wx(-4,12,20,B,0,'underpass');
+ wx(16,12,20,B,-3.05,'underpass');
+ prop(16.32,.72,2.11,4.72,B,.72,'grove');
+ prop(16.32,12.12,2.11,4.72,B,.72,'grove');
+ prop(18.36,5.46,1.93,2.26,B,1.34);
  surface(-12,12,-16,16,B,'slate');roof(-12,12,-16,16,-.26);
  surface(-12,12,16,16.5,B,'pave');
  flight(-12,12,16.5,21,B,C,13,'z','stair',false);
@@ -1634,9 +1646,9 @@ function createExpansion(zones,hard=false){
    wx(-41.5,l,r,-8,-5.92,'plaza');
    wz(dir*16,-41.5,-34,-7,3.8,'apron');
    wx(-34,dir===1?12:-16,dir===1?16:-12,-7,3.8,'apron');
-   wz(dir*12,-34,-16,-7.1,4.6,'apron');
-   wz(dir*12,-16,16,B,0,'underpass');
-   wz(dir*12,16,21,C-.1,4.6,'apron');
+   wz(dir*12,-34,dir<0?-27:-16,-7.1,4.6,'apron');
+   wz(dir*12,dir<0?-10:-16,dir<0?16:-4,B,0,'underpass');
+   wz(dir*12,16,21,C-.1,dir<0?4.6:-3.05,'apron');
    prop(dir*7.72,-37.86,1.97,5.45,-6.6,.76,'grove');
    prop(dir*8.45,-25.5,3.18,7.6,B,.8,'grove');
    prop(dir*7.8,12.73,3.09,5.2,B,.8,'grove');
@@ -1656,7 +1668,7 @@ function createExpansion(zones,hard=false){
  prop(7.37,2.64,2.65,4.52,B,2.44);
  prop(-3.43,6.85,3.98,2.36,B,2.17);
  prop(3.91,7.07,5.86,2.52,B,2.5,'truck');
- wx(21,-24,-12,C,6,'apron');wx(21,12,27,C,6,'apron');
+  wx(21,-24,-12,C,6,'apron');wx(21,12,20,C,-3.05,'apron');wx(21,20,27,C,6,'apron');
  if(shore){
    for(const [l,r] of [[-24,-21.6],[-15,-9.4],[-5.6,12]])wx(31,l,r,C,C+2.48,'fence');
  }else wx(31,-24,12,C,C+2.48,'fence');

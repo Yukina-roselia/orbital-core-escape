@@ -16,7 +16,7 @@
 
 ## 先玩一局
 
-第一次玩可以从 [斗牛场](https://yukina-roselia.github.io/orbital-core-escape/?map=duel) 练习瞄准，去 [装卸货场](https://yukina-roselia.github.io/orbital-core-escape/?map=yard) 翻箱绕后，再到 [航天基地](https://yukina-roselia.github.io/orbital-core-escape/) 的困难模式挑战 45 名守卫。手机请用上方的手机入口，横屏游玩。
+第一次玩可以从 [斗牛场](https://yukina-roselia.github.io/orbital-core-escape/?map=duel) 练习瞄准，去 [装卸货场](https://yukina-roselia.github.io/orbital-core-escape/?map=yard) 翻箱绕后，再到 [航天基地](https://yukina-roselia.github.io/orbital-core-escape/) 的困难模式挑战 50 名守卫，其中核心五室 17 名，室外和外围区域 33 名。手机请用上方的手机入口，横屏游玩。
 
 | 模式 | 人数 | 怎么开始 |
 | --- | --- | --- |

@@ -221,7 +221,7 @@ function createMatch(L,name,invitation,events,operation=null){
  // Both peers must agree on the harbour, tank and launch gates before
  // entering the base. Unaffected arenas can still mix compatible clients.
  const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
-     (next!=='core'||p.bridgeLayout===3&&(!party||p.northRules===1));
+     (next!=='core'||p.bridgeLayout===4&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
@@ -320,7 +320,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;m.bridgeLayout=3;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=4;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -818,7 +818,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:3});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:4});
      }
    }
  }

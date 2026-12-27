@@ -152,34 +152,7 @@ function buildEastGallery(K){
    for(let k=0;k<2;k++)box(x,.482+k*.67,12.92,.581,.663,1.293,pale);
    box(x,.81,12.92,.045,1.355,1.31,'#446184');
  }
- // A recessed service court sits one level below the windows.
- const sky=stamp((c,w,h)=>{
-   const g=c.createLinearGradient(0,0,0,h);
-   g.addColorStop(0,'#658dac');g.addColorStop(.47,'#fff3d8');g.addColorStop(1,'#ba9272');
-   c.fillStyle=g;c.fillRect(0,0,w,h);
-   for(let i=0;i<3;i++){
-     c.fillStyle=['#e1d0bc','#cebaa1','#ac957d'][i];c.beginPath();c.moveTo(0,h);
-     for(let j=0;j<=w;j++)c.lineTo(j,h*(.474+i*.042+.038*Math.sin(j*.023+i*3)+.012*Math.sin(j*.056)+.004*Math.cos(j*.329)));
-     c.lineTo(w,h);c.fill();
-   }
- },1024,512);
- sky.depthWrite=true;sky.transparent=false;sky.side=T.FrontSide;
- sign(12.36,1.2,5.3,18.68,17.8,sky,pi/2);
- for(const f of [-1,1])sign(16.2,1.2,5.3+f*9.32,8.03,17.8,sky,f>0?pi:0);
- // A low or leaned view sees over the top of the distant skyline.
- // Cap just this court so the far sky is independent of the next hall.
- mesh(new T.PlaneGeometry(8.02,18.64),new T.MeshBasicMaterial({color:0x688fb0}),16.2,10.04,5.3,0,0,pi/2);
- box(16.23,-5.1,5.3,7.72,.33,20.74,edge);
- box(13.16,-2.06,5.3,1.38,5.71,18.6,'#a7aaac');
- box(13.16,.83,5.3,1.55,.21,18.6,steel);
- for(let j=0;j<10;j++){
-   const z=-3.85+j*2.03;
-   box(13.88,-2.021,z,.23,5.91,.093,edge);
-   box(13.88,1.237,z,.064,.694,.064,steel);
- }
- box(13.88,1.58,5.3,.065,.075,20.55,steel);
- const plants=createGardens(K);
- plants.palm(16.16,-4.93,1.92,7.52);plants.palm(15.68,-4.93,10.55,7.04);
+ // The sill projects into the open, walkable east side of the court.
  box(19.53,-.21,4.96,.92,.18,18.19,edge);
  for(let j=0;j<7;j++)box(19.51,-.084,-3.83+j*2.92,.92,.075,.091,steel);
 }

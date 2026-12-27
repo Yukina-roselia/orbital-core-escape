@@ -43,7 +43,7 @@ function buildCourt(K,G,plan,A){
    box(x,(y+top)*.5,z,w,b.h-y,d,steel);
    box(x,top-.094,z,w+.044,.19,d+.044,alloy);
    box(x,top,z,w-.22,.081,d-.24,0x4b571c);
-   G.palm(x,top,z+.05,z>0?6.7:z< -30?7.3:8.2);
+   G.palm(x,top,z+.05,x>12?4.25:z>0?6.7:z< -30?7.3:8.2);
    G.hedge(x,top+.03,z,w-.47,d-.46,.43);
    for(const j of sides)G.bush(x,top+.08,z+j*(d/2-.91),1.03);
    patch(x,y,z,w*1.8,d*1.67);
@@ -100,16 +100,26 @@ function buildCourt(K,G,plan,A){
    // between x=7 and x=16 may cross the terrace below the canopy.
    const tone=j<0?0x1b66a2:0x498a2d;
    box(j*20.03,-1.07,-43.14,7.8,11.2,3.34,steelPanel);
-   box(j*18.14,.1,-28.16,11.92,12.56,11.72,steelPanel);
+   if(j<0)box(-18.14,.1,-30.58,11.92,12.56,6.88,steelPanel);
+   else box(18.14,.1,-28.16,11.92,12.56,11.72,steelPanel);
    box(j*20.03,-.08,-37.97,7.75,11.64,7.88,steelPanel);
    box(j*14.06,1.18,-39.31,4.23,7.22,10.76,steelPanel);
    crown(j*17.87,6.82,-30.39,11.74,28.92,3.44,steel,true);
-   for(let i=0;i<6;i++){
+   for(let i=j<0?4:0;i<6;i++){
      box(j*12.04,.13,-18.01-2.94*i,.28,8.64,.11,alloy);
      box(j*11.931,-2.76,-17.73-2.94*i,.101,.17,2.88,tone);
    }
-   box(j*12.174,.907,-24.9,.55,2.96,16.42,gunmetal);
-   for(let i=0;i<11;i++)box(j*11.881,.9,-17.54-1.466*i,.061,2.59,1.34,glass);
+   box(j*12.174,.907,j<0?-30.13:-24.9,.55,2.96,j<0?5.96:16.42,gunmetal);
+   for(let i=j<0?7:0;i<11;i++)box(j*11.881,.9,-17.54-1.466*i,.061,2.59,1.34,glass);
+   if(j<0){
+     // The north return stops flush with the last window mullion.
+     box(-13.37,2.53,-27.137,2.88,5.16,.22,steelPanel);
+     box(-13.373,1.77,-27.016,2.83,.23,.04,navy);
+     signpost(-13.36,2.84,-26.983,2.23,'H2   /   浮力','BUOYANCY LAB',0,'#76caff');
+   }else{
+     signpost(11.819,3.37,-21.8,5.94,'H1   /   蓝室','COMPACT RANGE',-half,'#b1f36c');
+     for(const z of [-16.42,-25.6])box(11.85,.21,z,.195,9.24,.285,jade);
+   }
    // Contrasting ribbed towers terminate the laboratory fronts. Their
    // striped flags face north, just clear of the triangular braces.
    crown(j*17.86,6.76,-44.74,11.77,1.16,3.56,steel);
@@ -144,15 +154,19 @@ function buildCourt(K,G,plan,A){
    box(j*4.17,-6.58,-40.81,3.43,.026,.081,porcelain);
  }
  // Keep every canopy clear of the circulation lane.
- box(0,1.42,-28.97,23.98,4.98,4.83,gunmetal);
+ // The main spar runs into the two tower walls. Its forward edge and
+ // both faces of the display align with the clear opening between them.
+ box(4.59,1.42,-28.84,38.46,4.98,3.03,gunmetal);
+ box(0,1.42,-30.87,24.48,4.98,1.03,gunmetal);
+ box(0,1.42,-26.94,24.48,4.98,.771,gunmetal);
  box(0,-.95,-28.97,24.16,.23,4.96,steel);
  box(0,-1.085,-31.33,24,.064,.088,lemon);
  box(0,4.02,-28.97,24.11,.21,4.98,alloy);
- sign(0,1.393,-31.406,23.52,4.46,createBillboard(K),pi);
- for(let i=-5;i<=5;i++){
-   box(i*1.932,1.45,-26.507,1.84,3.68,.17,glass);
-   box(i*1.932,-1.096,-28.97,1.14,.072,.13,white);
- }
+ const screen=createBillboard(K);
+ sign(0,1.393,-31.406,23.52,4.46,screen,pi);
+ sign(0,1.393,-26.533,23.52,4.46,screen);
+ box(0,-1.085,-26.577,24,.064,.088,lemon);
+ for(let i=-5;i<=5;i++)box(i*1.932,-1.096,-28.97,1.14,.072,.13,white);
  patch(0,B,-28.49,30.3,10.7);
  for(const j of sides){
    const x=6.887*j;
@@ -163,11 +177,60 @@ function buildCourt(K,G,plan,A){
 
 
  layer('court');
- // Exterior casing of the executive floor. The bridge and apron share a
- // common soffit, so the view never reveals an open back face from below.
- box(0,2.911,0,23.96,6.03,31.85,steelPanel);
+ // Thin exterior returns leave the two office doorways open. The lit
+ // colonnade below and the links above share the same structural edges.
+ for(const j of sides){
+   for(const [n,s] of [[-16,-9.1],[-4,16]]){
+     const x=11.96*j,d=s-n,z=(n+s)/2;
+     box(x,2.91,z,.18,6.05,d,steelPanel);
+     box(j*12.092,.49,z,.103,1.14,d,gunmetal);
+     box(j*12.146,.98,z,.046,.091,d,lemon);
+   }
+   box(j*11.96,5.058,-6.55,.18,1.94,5.13,gunmetal);
+   const west=j<0,x=west?-14.8:20,n=west?-27:-4,s=west?-10:14;
+   box(x,-.163,(n+s)/2,.39,.34,s-n,steel);
+   box(x,-.201,(n+s)/2,.432,.073,s-n,west?blue:acid);
+   box(x,4.26,(n+s)/2,.48,.338,s-n+.15,gunmetal);
+   box(x,4.447,(n+s)/2,.52,.057,s-n+.16,alloy);
+   for(let i=0;i<=(west?7:8);i++){
+     const u=n+(s-n)*i/(west?7:8);
+     box(x+j*.015,-2.71,u,.282,5.23,.157,steel);
+     box(x-j*.146,-.725,u,.03,.65,.08,white);
+   }
+   const v=west?-9.77:-3.6,span=Math.abs(x)-12;
+   box(j*(12+span/2),2.13,v,span+.11,4.55,.172,gunmetal);
+   for(let i=0;i<Math.floor(span*3);i++)
+     box(j*(12.218+i/3),2.14,v+j*.104,.114,4.371,.08,steel);
+ }
+ // An inset blue ribbon follows the executive side of the open court.
+ box(12.131,3.46,5.94,.184,3.39,19.42,gunmetal);
+ for(let i=0;i<12;i++){
+   const z=-2.86+i*1.598;
+   box(12.237,3.47,z,.049,3.03,1.525,i%3?glass:0x2a5972);
+   box(12.301,3.45,z-.789,.24,3.57,.072,alloy);
+   box(12.286,4.78,z,.041,.065,1.53,0x5b8596);
+ }
+ for(const z of [-3.42,4.6,14.125]){
+   box(12.36,2.95,z,.228,6.01,.264,gunmetal);
+   box(12.486,3.01,z,.045,5.8,.114,lemon);
+ }
+ box(12.46,2.937,9.67,.165,1.466,5.28,shadow);
+ signpost(12.56,2.95,9.67,5.11,'总裁室    /    03','EXECUTIVE    •    EAST',half,'#ffce61');
+ box(-12.11,2.11,-13.07,.104,.93,2.96,steel);
+ signpost(-12.18,2.11,-13.07,2.79,'总裁室    /    03','EXECUTIVE    •    WEST',-half,'#ffce61');
+ for(const end of [-15.53,-10.61]){
+   box(-12.159,2.95,end,.18,5.86,.16,gunmetal);
+   box(-12.26,2.95,end,.044,5.63,.079,lemon);
+ }
+ for(const side of [-1,1]){
+   const wx=side<0?-14.8:20,limit=side<0?-18.5:6;
+   box(wx-side*.217,-4.24,limit,.14,.087,side<0?16.97:19.88,side<0?blue:acid);
+   for(const z of side<0?[-23.35,-16.41]:[11.9])
+     signpost(wx-side*.178,-2.39,z,3.27,side<0?'浮力   /   03':'黑室   /   03',side<0?'WEST LINK':'EAST LINK',-side*half,side<0?'#88cfff':'#adf682');
+ }
  box(0,6.08,0,24.55,.41,32.48,gunmetal);
  for(const j of sides){
+   box(0,2.86,j*15.86,23.94,6.06,.143,steelPanel);
    box(0,1.61,j*16.08,23.61,3.2,.41,0x949ea2);
    box(0,2.71,j*16.43,15.74,4.63,.67,steel);
    box(0,2.87,j*16.86,14.32,3.72,.24,0xbcc4c6);
@@ -189,10 +252,11 @@ function buildCourt(K,G,plan,A){
    box(0,-.338,z,24,.16,.22,gunmetal);
    for(const j of sides){
      box(j*7.8,-.456,z,3.47,.083,.084,white);
+     if(i%2===0)patch(j*7.76,B,z,7,4.64,pool);
+     if(j<0&&z< -9.25||j>0&&z> -5.4)continue;
      box(j*11.79,-3.35,z,.25,3.94,.12,gunmetal);
      box(j*11.807,-4.32,z,.24,.171,2.845,lemon);
      box(j*11.84,-5.246,z,.26,.29,2.84,shadow);
-     if(i%2===0)patch(j*7.76,B,z,7,4.64,pool);
    }
  }
  for(const j of sides){
@@ -200,7 +264,7 @@ function buildCourt(K,G,plan,A){
    for(let i=0;i<11;i++)box(j*5.7,B+.014,i*2.87-14.35,.069,.024,1.16,porcelain);
    box(j*10.84,-.632,0,.49,.68,31.92,steel);
    for(let k=0;k<3;k++)rod([j*(9.98-k*.369),-.62,-15.94],[j*(9.98-k*.369),-.62,15.94],.153,k===1?orange:alloy);
-   for(const f of sides)signpost(j*11.6,-2.78,f*2.67,3.73,f<0?'北广场    /    01':'南广场    /    02',
+   for(const f of sides)signpost(j<0?-11.6:19.7,-2.78,j<0?f*2.67:.69+f*2.48,3.73,f<0?'北广场    /    01':'南广场    /    02',
      f<0?'BUOYANCY    /    BLUE LAB':'CENTRIFUGE    /    DARK LAB',-j*half);
  }
  box(0,B+.47,-.83,5.7,.94,5.7,steel);box(0,B+1.044,-.83,5.78,.218,5.78,alloy);
@@ -246,13 +310,27 @@ function buildCourt(K,G,plan,A){
      G.bush(x+j*(i%2?.73:-.72),y,z,.655,i%3===0);
    }
    // Set back the crown behind the planted slope.
-   const u=j<0?-18.02:19.53,m=j<0?navy:jade,span=j<0?11.86:14.81;
+   const u=j<0?-18.02:23.51,m=j<0?navy:jade,span=j<0?11.86:6.9;
    // Keep the outer silhouette, leaving the east foyer and its stairwell clear.
    if(j<0){
      box(u,4.143,15.62,span,6.552,10.66,steelPanel);
      box(u,.224,20.865,span,14.39,.17,steelPanel);
      box(-13.544,.224,15.62,2.91,14.39,10.66,steelPanel);
-   }else box(u,.224,15.62,span,14.39,10.66,steelPanel);
+   }else{
+     // The end return stops just south of the eastern bridge at z=14.
+     box(u,.224,17.57,span,14.39,6.76,steelPanel);
+     box(20.08,2.13,14.09,.27,4.31,.315,gunmetal);
+     box(16,-3.145,18.51,8.06,.211,5.092,gunmetal);
+     box(16,-2.999,18.51,7.62,.126,4.64,0x496529);
+     for(let i=0;i<6;i++){
+       const v=12.88+i*1.273;
+       G.bush(v,-2.96,17.17+i%2*.39,1.14);G.bush(v,-2.96,19.78-i%2*.49,.88);
+       box(v,-4.47,21.154,1.13,1.72,.114,steel);
+       box(v,-3.532,21.167,.854,.07,.161,white);
+     }
+     for(const a of [12.44,19.53])box(a,-3.011,18.48,.11,.156,4.85,trim);
+     box(16,-3.054,21.125,8.06,.1,.138,lemon);
+   }
    crown(u,7.25,15.99,span+.22,10.44,3.74,steel);
    const x0=u-j*(span*.5-1.373);
    box(x0,.64,21.131,2.38,9.58,.147,gunmetal);
@@ -263,7 +341,7 @@ function buildCourt(K,G,plan,A){
    for(let i=0;i<8;i++){
      const w=size/8,a=col+(i-3.5)*w;
      box(a,.46,21.169,j<0?.05:.14,9.93,.123,j<0?alloy:porcelain);
-     if(j>0)box(a+w*.37,.63,21.178,.52,9.68,.098,glass);
+     if(j>0)box(a+w*.37,.63,21.178,.285,9.68,.098,glass);
    }
    for(const f of sides){
      const t=col+f*(size/2-.55);
@@ -276,12 +354,13 @@ function buildCourt(K,G,plan,A){
    signpost(u,7.21,21.38,5.64,j<0?'H3   /   离心':'H4   /   黑室',
      j<0?'CENTRIFUGE      LAB':'DARK      LAB',0,j<0?'#8ad1ff':'#aff792');
    // The flags turn the corner into the sight line from the foot of the stairs.
-   box(j*12.31,.4,18.24,.497,10.37,5.3,gunmetal);
-   box(j*11.853,.45,18.59,.143,9.41,3.78,0x697681);
-   sign(j*11.767,.37,19.04,1.99,9.2,flags[(j+1)/2],-j*half);
-   for(let i=0;i<3;i++)box(j*11.765,.414,16.86+i*.353,.184,9.48,.128,trim);
-   box(j*11.91,-4.37,18.42,.39,.314,4.74,m);
-   box(j*11.91,5.23,18.42,.421,.369,4.95,gunmetal);
+   const edge=j<0?0:8.19;
+   box(edge+j*12.31,.4,18.24,.497,10.37,5.3,gunmetal);
+   box(edge+j*11.853,.45,18.59,.143,9.41,3.78,0x697681);
+   sign(edge+j*11.767,.37,19.04,1.99,9.2,flags[(j+1)/2],-j*half);
+   for(let i=0;i<3;i++)box(edge+j*11.765,.414,16.86+i*.353,.184,9.48,.128,trim);
+   box(edge+j*11.91,-4.37,18.42,.39,.314,4.74,m);
+   box(edge+j*11.91,5.23,18.42,.421,.369,4.95,gunmetal);
  }
  // Large open gates replace both former dead ends.
  for(const j of sides){

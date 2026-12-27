@@ -418,7 +418,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    }
  }
  await checkpoint(0.03);
- layer('horizon');const sky=campusSky(K,scene,true);
+ layer('horizon');const sky=campusSky(K,scene);
  // District steps (including the bridge returns) have their own closed
  // risers and texture pass. Render the shared northern plan just once.
  for(const b of plan.art)if(b.group!=='north')makePart(b);
@@ -990,7 +990,8 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const terrace=(1-smooth(x,26.91,30.7))*smooth(x,22,24)*smooth(z,-24.48,-21.594)*(1-smooth(z,-18.42,-17.24))*smooth(eye,-1.63,-1.04);
    const works=smooth(x,64,70);
    const waterfront=Math.max(smooth(-x,52.7,61.2),smooth(z,28,32));
-   const day=view.throughGlass?1:Math.max(waterfront,Math.max(north,south,middle,eastWing,terrace,works)*(1-covered));
+   const day=Math.max(view.throughGlass?1:0,waterfront,Math.max(north,south,middle,eastWing,terrace,works)*(1-covered),
+     smooth(x,11.8,16)*(1-smooth(x,20,20.2))*smooth(z,-4.2,1)*(1-smooth(z,16,17)));
    const stair=smooth(x,49,51)*(1-smooth(x,57.9,58.1))*smooth(z,2,4.75)*(1-smooth(z,10.35,12.55));
    sun.intensity=.56+2.64*day;
    const radio=smooth(x,36.8,39)*(1-smooth(z,-24.5,-21.5))*smooth(z,-40.21,-38.69);
@@ -1032,7 +1033,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    return false;
  }
  const northEntry=opening(-24,24,-45.56,-32,-8,12),
-   underNorth=opening(-12,12,-16,-16,-5.65,.2),underSouth=opening(-12,12,16,16,-5.65,.2),
+   underNorth=opening(-14.8,12,-16,-16,-5.65,.2),underSouth=opening(-12,12,16,16,-5.65,.2),
    westEntry=opening(-24,-24,24,27.8,C,C+3.22),eastEntry=opening(27,27,20.55,28.25,-5,9),
    apronFront=opening(26.7,27,10.2,29.2,-7.35,8.08),galleryBase=opening(32.45,43.55,7.55,8.5,H,.2);
  // The north approach is much longer than the original plaza. Cull a
@@ -1079,10 +1080,37 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    testGate=opening(38,46,29,29,-5,-.61),
    tankGate=opening(68,68,22,27,-5,-.56),
    westSpan=opening(-104,-50,-105,36,-11,10),eastSpan=opening(30,112,8,110,-11,13);
+ // Match the real glass panels. Include the reveal to keep a leaned,
+ // magnified or crouched camera continuous through the last pane.
+ const westPane=opening(-14.85,-14.75,-27,-10,0,4),
+   eastPane=opening(19.94,20.1,-4,14,0,4.1),
+   westTurn=opening(-19,-19,-26.8,-24.4,0,3.14),
+   exitEast=opening(12,20,15.65,16.45,-3.16,8);
+ // Project the sight cone through the actual glass, in addition to the
+ // camera frustum. Reject a batch only when its entire box misses the pane.
+ const windowCone=new T.Frustum();
+ function missesPane(box){return !windowCone.intersectsBox(box)}
+ function framePane(p,pane,x,dir){
+   const d=(x-p.x)*dir,y=p.eye,z=p.z,planes=windowCone.planes;
+   if(d<=.05||!Number.isFinite(y))return null;
+   // Side planes meet at the camera. Keep a reveal margin at all four edges.
+   const a=dir*(z-pane.min.z),b=dir*(pane.max.z-z),
+     c=dir*(y-pane.min.y),e=dir*(pane.max.y-y);
+   planes[0].setComponents(a,0,d,-a*p.x-d*z);
+   planes[1].setComponents(b,0,-d,-b*p.x+d*z);
+   planes[2].setComponents(c,d,0,-c*p.x-d*y);
+   planes[3].setComponents(e,-d,0,-e*p.x+d*y);
+   planes[4].setComponents(dir,0,0,-dir*x+.4);
+   planes[5].setComponents(-dir,0,0,dir*x+400);
+   return missesPane;
+ }
  const view={};
  function prepare(k,p,f,open=false,throughGlass=false,zoom=1){
-   view.throughGlass=throughGlass;
    const {x,y,z}=p;
+   const westGlass=!k&&y> -1.9&&x< -14.5&&z>=-32.1&&z< -3.5&&
+     (x> -19.46||z> -12.5&&x> -23||z< -14.4&&f.intersectsBox(westTurn))&&f.intersectsBox(westPane);
+   const eastGlass=!k&&y> -1.9&&x>19.28&&x<28.46&&z>=-9.3&&z<14.4&&f.intersectsBox(eastPane);
+   view.throughGlass=throughGlass||westGlass||eastGlass;
    const onShore=k==='coast',westView=onShore&&x< -52&&z<12&&f.intersectsBox(westRoad);
    const fromSea=onShore&&z>17&&f.intersectsBox(frontBed);
    const districtView=k==='north',inCourt=k==='court',outside=k==='road'||westView||districtView&&f.intersectsBox(plazaBounds),inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
@@ -1097,7 +1125,9 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const blueFront=apron&&f.intersectsBox(blueGate)&&acrossBay(blueGate)&&openSight(p,blueGate,B+3.36);
    const labFront=apron&&f.intersectsBox(labGate)&&acrossBay(labGate)&&openSight(p,labGate,-7.14);
    const pool=k==='spin'&&y< -3.4&&f.intersectsBox(poolGate)&&(z<2.5||f.intersectsBox(spinGate)&&through(x,z,spinGate,poolGate));
-   view.west=!k&&x<24||labFront||pool;
+   view.intoWest=(inCourt||outside&&z> -61)&&x> -15&&z<0&&f.intersectsBox(westPane);
+   view.intoEast=(inCourt||onShore&&z>=29||inSouth)&&x<20.35&&z> -8&&f.intersectsBox(eastPane);
+   view.west=!k&&x<24||labFront||pool||view.intoWest;
    const stairWindow=f.intersectsBox(sideGate)||f.intersectsBox(observation)||f.intersectsBox(upperGate);
    // Two perpendicular apertures connect the south apron to the east
    // laboratory. Check the far gate as well, before the camera crosses.
@@ -1111,13 +1141,14 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
      f.intersectsBox(southGate)&&through(x,z,testGate,southGate);
    const hall=inHall||pastApron||pastBridge||pastDock||inDock&&f.intersectsBox(dockGate)||inSouth&&f.intersectsBox(galleryBase)||
      inStair&&stairWindow||!k&&x>=19.3&&z> -5&&f.intersectsBox(hallGate);
-   view.east=hall||!k&&(x>=-19||x> -23&&z> -12.35);
+   view.east=view.intoEast||hall||!k&&(x>=-19||x> -23&&z> -12.35);
    view.lowerHall=pastApron||pastBridge||pastDock;
    // A player on the upper floor can still look down into the hall. Only
    // skip a building when the entry is out of view or a solid deck intervenes.
    const fromWest=k==='spin'&&y< -4.2&&(z>22.05||x> -30.94&&z>=13.5)&&f.intersectsBox(westEntry);
    const fromEast=inSouth&&f.intersectsBox(apronFront)||inHall&&z<8&&y< -1.3&&f.intersectsBox(southGate)&&through(x,z,southGate,eastEntry)&&f.intersectsBox(eastEntry);
-   const toNorth=inCourt&&(z<=-15.4||f.intersectsBox(underNorth)),toSouth=inCourt&&(z>=15.4||f.intersectsBox(underSouth));
+   const toNorth=westGlass||inCourt&&(z<=-15.4||f.intersectsBox(underNorth)),
+     toSouth=eastGlass||inCourt&&(z>=15.4||f.intersectsBox(underSouth)||f.intersectsBox(exitEast));
    const road=groups.road.visible=outside||toNorth&&f.intersectsBox(northEntry)||
      inLab&&x<=-29.75&&y< -5.38&&f.intersectsBox(labGate)&&(z< -30.3||x< -45.8&&f.intersectsBox(foyerStair)&&through(x,z,foyerStair,labGate))||
      !blueStair&&(inBlue||inDock&&f.intersectsBox(blueBack)&&through(x,z,blueBack,blueGate))&&y< -1.6&&f.intersectsBox(blueGate);
@@ -1166,9 +1197,16 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    groups.spinEdge.visible=spin||avenue;
    groups.apronEdge.visible=south||avenue;
    const foyer=groups.foyerFront.visible=road||inLab&&x< -29.75&&(z< -30.3||x< -45.8&&f.intersectsBox(foyerStair))&&y< -5.38&&f.intersectsBox(foyerFront);
-   view.active=onShore||throughGlass||districtView||foyer||spin||blue||dock||south||fold||inCourt;
+   view.active=onShore||view.throughGlass||districtView||foyer||spin||blue||dock||south||fold||inCourt;
    sky.visible=groups.horizon.visible=onShore||coast?.active||districtView||road||south||garden||avenue;
-   if(view.active)K.cull(f,p,districtView&&district?.factoryMask(f,p),zoom);
+   if(view.active){
+     const blocked=districtView?district?.factoryMask(f,p):
+       westGlass&&x> -22.6?framePane(p,westPane,-14.8,1):
+       eastGlass&&x<27.7?framePane(p,eastPane,20,-1):null;
+     K.cull(f,p,blocked,zoom);
+     if(view.intoEast&&!hall&&K.covered(eastPane,p))view.intoEast=view.east=false;
+     if(view.intoWest&&!labFront&&!pool&&K.covered(westPane,p))view.intoWest=view.west=false;
+   }
    return view;
  }
  function render(camera,p,k){

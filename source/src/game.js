@@ -135,11 +135,6 @@ document.addEventListener('click',ev=>{
 });
 let mode='home',ready=false,broken=false,last=0,renderer,camera,scene,vm,turbines,finishFX,finishColors,ballistics,station,actors=[],framePending=false,west,east,expansion;
 let a,p,lockSeen=false,mouseAim=false,fireHeld=false,queued=0,autoLoad=0,flashPool=[],fx=[],keys=new Set(),pauseAt=0;
-// From the glass corridor the actual office and its outdoor facade share
-// space. Only draw office geometry on rays passing south of the last pane.
-const paneEdge=new T.Plane(new T.Vector3(-1,0,0),-14.76);
-const portal=new T.Plane(new T.Vector3(0,0,1),500);
-const officeClip=[paneEdge,portal],facadeClip=portal.clone().negate();
 // Keep the HUD independent of the 3D buffer. Reduce only that buffer when
 // several frames in a row miss budget, then restore it gradually.
 let renderScale=1,frameSeconds=0,frameCount=0,fastSeconds=0,slowFrames=0;
@@ -270,13 +265,12 @@ async function buildCore(w){
    scene.traverse(obj=>{
      if(!obj.isMesh)return;
      obj.layers.set(obj.userData.entry?2:1);
-     obj.material.clippingPlanes=officeClip;obj.material.clipIntersection=true;
    });
    for(const s of station.supplies){
-     if(L.sectorAt(s.x,s.z,s.y)>0)s.mesh.traverse(obj=>{obj.layers.set(0);obj.material.clippingPlanes=null});
+     if(L.sectorAt(s.x,s.z,s.y)>0)s.mesh.traverse(obj=>{obj.layers.set(0)});
    }
    await bootProgress(44);
-   west=createWestLink(T,renderer,L.passage,facadeClip);
+   west=createWestLink(T,renderer,L.passage);
    scene.add(vm.grips,vm.brace);
    preparePrograms(west.scene);
    await bootProgress(52);
@@ -311,7 +305,7 @@ async function initGraphics(){
    if(!ctx)throw new Error('无法启用 WebGL，请开启浏览器的硬件加速后重试');
    renderer=new T.WebGLRenderer({canvas:view,context:ctx});renderer.autoClear=false;
    camera=new T.PerspectiveCamera(71,1,.045,360);
-   renderer.localClippingEnabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+   renderer.shadowMap.type=T.PCFSoftShadowMap;
    // Resizing after the first uploads synchronizes the entire WebGL queue.
    sizeWorld();
    await bootProgress(4);
@@ -2298,11 +2292,6 @@ function render(dt){
  if(a.pvp)updateScan(a.pvp);
  const scanning=a.hp>0&&(a.pvp?.reveal>0||a.actions.reveal)&&!a.bigMap;
  for(const mesh of scanScene.children)mesh.visible=false;
- if(v.x< -14.76){
-   portal.normal.set(v.z+9.96,0,-14.76-v.x).normalize();
-   portal.constant=14.76*portal.normal.x+9.96*portal.normal.z;
- }else{portal.normal.set(0,0,1);portal.constant=500}
- facadeClip.copy(portal).negate();
  camera.position.set(v.x,v.eye,v.z);
  const m=p.mantle||p.release,t=m?.t||0,retain=p.release?.fade??1;
  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
@@ -2321,7 +2310,7 @@ function render(dt){
  cameraFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  const behindEastBend=!L.arena&&(v.x>=28||v.x>20&&!cameraFrustum.intersectsBox(east.door)&&!cameraFrustum.intersectsBox(east.courtyard));
  camera.layers.mask=L.arena||section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
- const throughGlass=station.cull(camera,cameraFrustum);
+ const throughGlass=station.cull(camera,cameraFrustum)&&Math.abs(v.x)<12.25;
  const visible=L.arena?{}:expansion.prepare(section,v,cameraFrustum,!!L.extra.north,throughGlass,opticalScale());
  // Restore the detailed rig when the suit fills the scope, even if it is
  // far across the yard. The simplified rig never changes hit detection.
@@ -2331,9 +2320,11 @@ function render(dt){
    const model=b,bx=model.drawX??b.x,by=model.y,bz=model.drawZ??b.z;
    if(b.vaporized&&!b.hp){b.actor.root.visible=false;continue}
    const region=L.extra.section(bx,bz,by);
-   b.actor.root.visible=L.arena?true:region?expansion.shows(region,bz):bx>=19.7?visible.east:L.inLab(bx,bz)
+   const inLink=bx>=19.7&&bx<28||bx< -14.2&&bx> -19.2&&bz< -9.1;
+   b.actor.root.visible=L.arena?true:region?expansion.shows(region,bz):section&&inLink?
+     (bx>0?visible.intoEast:visible.intoWest):bx>=19.7?visible.east:L.inLab(bx,bz)
      ? visible.west&&(v.x< -14&&v.z< -12||v.x<=-23||section==='road'||section==='north')
-     : (camera.layers.mask&2)!==0||bx< -11.7&&v.x> -23;
+     : (camera.layers.mask&2)!==0||bx< -11.7&&!section&&v.x> -23;
    const mark=scanning&&b.hp>0;
    if(!b.actor.root.visible&&!mark)continue;
    if(b.id)b.actor.root.scale.setScalar(b.size||1);
@@ -2372,9 +2363,11 @@ function render(dt){
  a.finish=selection(a.slot);
  vm.update(dt,{douse:!p.climb&&!m?a.douse:0,time:a.t,ads:a.ads,move:a.move,sprint:a.sprint,crouch:p.low,phase:a.phase,reload:a.reload,pumpLoad:a.pumpLoad,swayX:a.swayX,swayY:a.swayY,slot:a.slot,swing:a.swing,inspect:a.inspect,handed:a.handed,cycle:a.cycle,zoom:a.zoom,cant:a.cant,traceLaser:updateLaser,opticView:a.opticView,hoist,swap:Math.max(a.swap,1.85*p.grip,1.83*hoist),skin:settings.skin,awmSkin:settings.awmSkin,fill:a.weapons[0].mag/a.weapons[0].cap,empty:!a.weapons[a.slot].mag});
  renderer.clear();renderer.render(scene,camera);
- if(visible.west)west.render(camera,v,cameraFrustum,a.t);
- if(visible.east)east.render(camera,v,cameraFrustum,visible.lowerHall);
+ // Draw the real world before the clear panes. The glass tint and its
+ // printed band blend over the scenery without resetting scene depth.
  if(!L.arena)expansion.render(camera,v,section);
+ if(visible.west)west.render(camera,v,cameraFrustum,a.t,visible.intoWest);
+ if(visible.east)east.render(camera,v,cameraFrustum,visible.lowerHall,visible.intoEast);
  drawActorEffects();
  ballistics.render(renderer,camera,dt);
  turbines.render(renderer,camera);finishFX.render(renderer,camera);

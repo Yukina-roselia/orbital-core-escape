@@ -30,6 +30,7 @@ const mission=(()=>{
  const normalPatrol={radius:4,limit:7,memory:1.5};
  const hardPatrol={radius:6,limit:9,memory:1.8};
  const outdoorPatrol={radius:8,limit:11,memory:1.8};
+ const fieldGuard={radius:7,limit:11,memory:4.3};
  function nearPost(b,x,z,r=b.patrol.limit){
    return (x-b.homeX)**2+(z-b.homeZ)**2<=r*r;
  }
@@ -52,22 +53,65 @@ const mission=(()=>{
    n=>n.z>21&&n.x>=0&&n.x<27, n=>n.z>17&&n.x>27,
    n=>n.z< -45&&Math.abs(n.x)<14, n=>n.x>30&&n.z> -23&&n.z< -12, n=>n.z>21&&n.x< -3
  ];
- // Use six of the existing outdoor patrols for the new approaches. Keeping
- // the roster length and slot order fixed also preserves the co-op packet budget.
+ // Fallback for layouts built without the southern and western extensions.
  const districtPosts=[
    n=>n.z> -60&&n.z< -45, n=>n.z> -22&&n.z<16, n=>n.z>21,
    n=>n.x< -23&&n.z< -82, n=>Math.abs(n.x)>10&&Math.abs(n.x)<23&&n.z< -82,
    n=>n.x>34&&n.x<70&&n.z< -82, n=>Math.abs(n.x)<4.8&&n.z< -61&&n.z> -82&&n.y> -8.3,
    n=>n.x>=70&&n.x<=109.5&&n.z< -54&&n.z>=-110, n=>n.x>70&&n.z> -46
  ];
- // Three existing patrol slots fan out to separate southern approaches.
- // Keep each squad, weapon, rooftop and co-op packet size unchanged.
- const coastPosts=[
-   n=>n.x< -38&&n.z>=30&&n.z<76,
-   n=>n.z>=88&&n.x>=-52&&n.x<=14,
-   n=>n.x>=30&&n.z>=50
+ // Reassign existing actor slots, never their weapon or model. Leave 3, 4,
+ // 3, 4, 3 indoors including one corner candidate in each building. Preserve
+ // roof slots 23–25 and the six ninja slots 39–44 for the shared raid.
+ const fieldPosts=[
+   // North plaza and the ground level under the executive building.
+   [5,1, n=>n.z< -46],
+   [5,44,n=>Math.abs(n.x)<16&&n.z> -29&&n.z<16],
+   // Dorms, bank, control, bridge, sand and staff checkpoints.
+   [6,4, n=>n.x< -24&&n.z< -83],
+   [6,6, n=>n.x< -12&&n.z>=-82],
+   [6,8, n=>Math.abs(n.x)<9&&n.z< -99],
+   [6,9, n=>Math.abs(n.x)<5&&n.z> -83&&n.z< -61&&n.y> -8.3],
+   [6,14,n=>n.x>10&&n.x<34&&n.z< -83],
+   [6,16,n=>n.x>35&&n.x<55&&n.z< -82],
+   // Print shop, loading, cranes, assembly and both halves of the tank farm.
+   [6,19,n=>n.x>=81&&n.x<109&&n.z> -110&&n.z< -85],
+   [6,22,n=>n.x>56&&n.z< -96&&(n.x<80||n.z< -111)],
+   [6,26,n=>n.x>=64&&n.x<83&&n.z> -81&&n.z< -54],
+   [6,27,n=>n.x>=85&&n.z> -81&&n.z< -54],
+   [6,28,n=>n.x>70&&n.z>=-46&&n.z< -20],
+   [6,29,n=>n.x>70&&n.z>=-20],
+   // West parking, west gate and helipad. Guard the garden and ascent bridge.
+   [7,30,n=>n.x< -55&&n.z< -57],
+   [7,31,n=>n.x< -55&&n.z>=-57&&n.z< -14],
+   [7,32,n=>n.x< -72&&n.z>=-12&&n.z<24],
+   [7,33,n=>n.x> -23&&n.x<12&&n.z>31&&n.z<=51],
+   [7,34,n=>Math.abs(n.x)<7&&n.z>=54&&n.z<87],
+   // Barge, transfer hall and south quay.
+   [7,35,n=>n.x< -83&&n.z>=30&&n.z<69],
+   [7,13,n=>n.x> -68&&n.x< -49&&n.z>45&&n.z<62],
+   [7,36,n=>n.x> -80&&n.x< -38&&n.z>=63&&n.z<76],
+   // Drop, test bay, north apron and south access road.
+   [7,37,n=>n.x>36&&n.x<48&&n.z>71&&n.z<83],
+   [7,38,n=>n.x>54&&n.x<92&&n.z>66&&n.z<88],
+   [7,45,n=>n.x>66&&n.z>50&&n.z<65],
+   [7,46,n=>n.x>=30&&n.z>=89],
+   // Hangar, upper launch platform, control cabin and eastern tank yard.
+   [7,47,n=>n.x< -36&&n.z>=88],
+   [7,2, n=>n.x>=-36&&n.x< -9&&n.z>108&&n.z<132&&n.y> -4],
+   [7,48,n=>n.x> -34&&n.x< -9&&n.z>=132],
+   [7,49,n=>n.x>=0&&n.x<=14&&n.z>=88]
  ];
- const totals={core:23+3+4+exterior.length+6,yard:15,duel:8};
+ const postCache=new WeakMap();
+ function postPools(points){
+   if(!postCache.has(points)){
+     const lists=[];
+     for(const [sector,slot,inside] of fieldPosts)lists[slot]=points[sector].filter(inside);
+     postCache.set(points,lists);
+   }
+   return postCache.get(points);
+ }
+ const totals={core:50,yard:15,duel:8};
  const count=L=>totals[L.id];
  const ninjaCount=L=>L.arena?(L.yard?3:2):6;
  // Each vetted entry has room for four operators on the same floor. Facing
@@ -164,9 +208,13 @@ const mission=(()=>{
    });
    if(hard){
      // Reinforcements along the approaches, not all on the main bridge.
-     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,...exterior.map((_,i)=>L.extra?.coast&&i<3?7:L.extra?.north&&i>=3?6:5)];
+     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,...exterior.map((_,i)=>L.extra?.north&&i>=3?6:5)];
      for(const [i,sector] of extra.entries())rows.push({type:1+i%2,sector,role:'',post:sector>=5?i-4:-1});
      for(let i=0;i<ninjaCount(L);i++)rows.push({type:2,sector:L.arena?0:i,role:'ninja'});
+     if(!L.arena){
+       while(rows.length<totals.core)rows.push({type:1+rows.length%2,sector:5,role:''});
+       if(L.extra?.coast)for(const [sector,slot] of fieldPosts)rows[slot].sector=sector;
+     }
    }
    return rows;
  }
@@ -176,7 +224,7 @@ const mission=(()=>{
    const size=role?(pattern?.size??.85):infantrySize;
    const core={hp,maxHp:hp,size,low:0};
    if(!role)return {...core,patrol:!hard?normalPatrol:sector===5?outdoorPatrol:hardPatrol};
-   return {...core,role,pattern,stage:'ready',progress:0,pulse:0,charge:0,action:0,
+   return {...core,...(hard&&sector>=6?{patrol:fieldGuard}:{}),role,pattern,stage:'ready',progress:0,pulse:0,charge:0,action:0,
      field:pattern.capacity||0,screen:role==='shield'?1:0,glint:0,reset:0,hot:0,
      barrel:0,jet:0,jetPitch:0,jetTime:0,showRole:false};
  }
@@ -185,38 +233,61 @@ const mission=(()=>{
    // Reserve the full squad footprint, even for a solo entry. Ignore height:
    // an NPC directly upstairs or underneath is still too close to a start.
    const danger=L.arena?10:12;
-   const unsafe=(x,z)=>starts.some(([u,w])=>(u-x)**2+(w-z)**2<danger**2);
+   function unsafe(x,z){
+     for(const p of starts)if((p[0]-x)**2+(p[1]-z)**2<danger**2)return true;
+     return false;
+   }
+   function onSupply(x,y,z){
+     for(const p of cases)if((p[0]-x)**2+(p[1]-z)**2+(p[2]-y)**2<2.56)return true;
+     return false;
+   }
    // A spawn must share the same walkable network as the main plaza.
    const outdoorIsland=L.arena?null:points[5].find(n=>n.z< -45&&Math.abs(n.x)<7)?.island;
+   const pools=L.extra?.coast?postPools(points):null,occupied=[];
+   // Keep the inner loop on three coordinates per guard. Actor objects have
+   // different layouts for every weapon and include full combat state.
+   const verticalWeight=pools?3:1.6;
+   function clearance(x,y,z){
+     let d=1000;
+     for(let j=0;j<occupied.length;j++){
+       const b=occupied[j];
+       d=Math.min(d,(b.x-x)**2+(b.z-z)**2+verticalWeight*(b.y-y)**2);
+     }
+     return d;
+   }
    for(const [idx,row] of roster.entries()){
      const {sector,role,roof,post}=row;
      let chosen=null;
      if(roof)chosen={x:roof.x+(rand()-.5)*6.2,z:roof.z,y:roof.y};
      else{
-       const list=points[sector],ambush=role==='ninja',large=role==='heavy';
-       const preferred=sector>=5&&post>=0?(sector===7?coastPosts:L.extra?.north?districtPosts:exterior)[post]:null;
-       let top=-Infinity;
-       // Score independent samples. Separate floors by height, keep spawns
-       // clear, and reserve corner cover for ambushers.
+       const list=pools?.[idx]||points[sector],ambush=role==='ninja',large=role==='heavy';
+       const preferred=!pools&&sector>=5&&post>=0?(L.extra?.north?districtPosts:exterior)[post]:null;
+       let top=-Infinity,separated=false;
+       // Sample across the whole post, not only the first street in survey
+       // order. If entry pads or supply crates rule out most candidates,
+       // keep searching the entire list. A coprime stride visits each cell once.
        const offset=Math.floor(rand()*list.length);
+       const stride=pools&&list.length%53?53:1;
+       const range2=sector>=5?20**2:11**2;
        for(let i=0;i<list.length;i++){
-         const n=list[(offset+i)%list.length],{x,z,y}=n;
-         // Reserve separate patrols for the halls and for the open tanks.
+         if(pools&&i>=96&&separated&&(!ambush||chosen.corner))break;
+         const n=list[(offset+i*stride)%list.length],{x,z,y}=n;
          if(sector>=6&&preferred&&!preferred(n))continue;
-         if(sector>=5&&n.island!==outdoorIsland||large&&!n.large||unsafe(x,z))continue;
-         if(cases.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<2.56))continue;
-         let d=1000;
-         for(const b of out)d=Math.min(d,(b.x-x)**2+(b.z-z)**2+1.6*(b.y-y)**2);
+         if((pools||sector>=5)&&n.island!==outdoorIsland||large&&!n.large||unsafe(x,z))continue;
+         if(onSupply(x,y,z))continue;
+         const d=clearance(x,y,z);
          if(d<3.15)continue;
-         let score=rand()*7+Math.min(4,d/11);
+         const apart=d>=range2*.64;
+         let score=rand()*7+(pools?Math.min(26,d*26/range2)+(apart?24:0):Math.min(4,d/11));
          if(preferred&&preferred(n))score+=18;
-         if(ambush&&n.corner)score+=16;
+         if(ambush&&n.corner)score+=pools?12:16;
          if(!L.arena&&sector<5&&Number.isFinite(row.y)&&Math.abs(y-row.y)<1.95)score+=4;
-         if(score>top){top=score;chosen=n}
+         if(score>top){top=score;chosen=n;separated=apart}
        }
      }
      if(!chosen||unsafe(chosen.x,chosen.z))throw new Error('无法生成可达巡逻点 '+L.id+' / '+sector+' / '+idx);
      const {x,y,z,local,corner}=chosen;
+     occupied.push({x,y,z});
      out.push({...row,...body(role,row.type,true,sector),idx,x,y,z,local,corner,lane:chosen.large,homeX:x,homeY:y,homeZ:z,
        angle:roof?(roof.side>0?0:Math.PI):rand()*Math.PI*2,wait:role==='ninja'?.45+rand()*1.05:rand()*.76,
        think:rand()*.093,phase:rand()*6,move:0,seen:0,flash:0,hit:0,alert:0,dead:0,cool:0,blocked:0,
