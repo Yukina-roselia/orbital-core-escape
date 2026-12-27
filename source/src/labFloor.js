@@ -80,11 +80,11 @@ function createLabFloor(){
    if(kind==='deck'||kind==='step'||kind==='beam')roofs.push(o);
    return o;
  }
- function rect(level,l,r,n,s){
-   footprint.push({level,x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n});
+ function rect(level,l,r,n,s,style){
+   footprint.push({group:'lab',level,style,x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n});
  }
- function deck(level,l,r,n,s,h,thick=.22){
-   if(level)rect(level,l,r,n,s);
+ function deck(level,l,r,n,s,h,thick=.22,style){
+   if(level)rect(level,l,r,n,s,style);
    floors.push({l,r,n,s,h:Y(h),slope:0});
    add('deck',(l+r)/2,(n+s)/2,r-l,s-n,h-thick,h,false);
  }
@@ -257,8 +257,8 @@ function createLabFloor(){
  beam(-36.32,-9.61,17.92,3.39,8.10,11.86);
  // The shallow service shelf sits just under the animated water. Keep
  // the two occupied vessel footprints solid and let players climb back out.
- deck(0,-43.36,-31.32,-23,-12.42,5.18);
- deck(0,-41.5,-31.32,-26.48,-23,5.18);
+ deck(2,-43.36,-31.32,-23,-12.42,5.18,.22,'water');
+ deck(2,-41.5,-31.32,-26.48,-23,5.18,.22,'water');
  // Rails at the pool edge. Keep the gaps between the bars open to rays.
  function rail(l,r,n,s){
    for(const h of [.42,.85])balustrade((l+r)/2,(n+s)/2,r-l+.06,s-n+.06,6.06+h-.035,6.06+h+.035);

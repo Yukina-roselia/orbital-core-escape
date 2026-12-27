@@ -122,7 +122,7 @@
   // Classic script execution errors go to window.onerror, not the loader's
   // promise. The client clears this flag synchronously once handlers exist.
   if($('lobby').hasAttribute('data-loading'))throw new Error('Client did not start');
-})([{"url":"./static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"./static/maps.0d0a4f9c477203dc.js","bytes":815874},{"url":"./static/scene.ab320d2616c0f8cd.js","bytes":491245},{"url":"./static/play.086b73dd29a2cc21.js","bytes":185103},{"url":"./static/client.473bc923f33e046c.js","bytes":160124}]).catch(()=>{
+})([{"url":"./static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"./static/maps.6a6f1361547d95a8.js","bytes":816280},{"url":"./static/scene.ab320d2616c0f8cd.js","bytes":491245},{"url":"./static/play.086b73dd29a2cc21.js","bytes":185103},{"url":"./static/client.473bc923f33e046c.js","bytes":160124}]).catch(()=>{
   document.getElementById('bootLabel').textContent='加载失败';
   const retry=document.getElementById('fetchRetry');
   retry.hidden=false;retry.onclick=()=>location.reload();
@@ -1083,7 +1083,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.26.2</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.26.3</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>
@@ -1213,7 +1213,7 @@ const lobbyScreen=(()=>{
   <button class="close" aria-label="关闭"><svg><use href="#close"/></svg></button>
   <div id="guide" hidden>
     <div class="guide-heading"><h2 id="guideTitle">操作指南</h2><button class="quiet" data-mode-help="solo">人机说明</button><button class="quiet" data-mode-help="team">联机说明</button><button id="guideKeys" class="quiet"><svg><use href="#keys"/></svg>自定义键位<svg><use href="#arrow"/></svg></button></div>
-    <p>普通模式共 26 名守卫。室外屋顶有 3 名狙击兵，总裁室 5 人，浮力 6 人，黑室、离心、蓝室各 4 人。沿总裁室两侧连廊前往浮力和黑室。浮力实验池南门通离心，北广场通蓝室。蓝室一楼沿橙线可进入黑室。绿色补给箱可恢复生命和弹药。</p>
+    <p>普通模式共 26 名守卫。室外屋顶有 3 名狙击兵，总裁室 5 人，浮力 6 人，黑室、离心、蓝室各 4 人。沿总裁室两侧连廊前往浮力和黑室。浮力二楼的实验池南门通往离心货运廊。北广场通蓝室。蓝室一楼沿橙线可进入黑室。绿色补给箱可恢复生命和弹药。</p>
     <div id="bindings"></div>
     <div class="tip"></div>
   </div>

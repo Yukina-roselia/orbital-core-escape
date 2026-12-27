@@ -61,14 +61,15 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  function circle(x,y,r,c,width=0){
    g.beginPath();g.arc(x,y,r,0,TAU);if(!width){g.fillStyle=c;g.fill()}else{g.strokeStyle=c;g.lineWidth=width;g.stroke()}
  }
+ const poolLabel='浮力·实验池';
  const plans=[null,
    {title:'广场与实验厅',mx:4.6,mz:-14,spanX:133,spanZ:99,
      labels:[['北广场',0,-53],['北阶花园',0,-37.4],['中庭',0,0],['南广场',0,25.4],
        ['浮力',-39.75,-38.3],['离心',-39,14],['蓝室',32.62,-42.593],['滑索',48.9,-36],['货运站',38,-17.5],
        ['黑室',38,-2],['南门',37,19],['东梯',52.6,8],['展厅',63.2,4.938],['接待厅',-19.4,11.993]],
      links:[[-33,-38],[-48.5,-33],[27,-39],[50,-37.5],[-56.4,17.2],[-22.5,8.52],[62.33,2.19],[30.4,2.6],[54,7]]},
-   {title:'实验池与环廊',mx:0,mz:-8,spanX:125,spanZ:84,
-     labels:[['浮力',-39,-31],['实验池',-35,-18],['爬梯',-24.3,-13.2],['货运廊',-31.85,-3.15],['离心',-40.745,14],
+   {title:'浮力与离心环廊',mx:0,mz:-8,spanX:125,spanZ:84,
+     labels:[['浮力',-39,-31],[poolLabel,-34.8,-20.6],['爬梯',-24.3,-13.2],['货运廊',-31.85,-3.15],['离心',-40.745,14],
        ['西梯',-54.69,20.82],['东梯',-19.61,8],['蓝室',40,-29],['数据中心',47.35,-14.98],['楼梯',27,-39],['滑索',48.7,-37.4],['观察室',49.94,7.77]],
      links:[[-33,-38],[-48.5,-26],[27,-39],[50,-37.5],[-56.4,17.2],[-16.54,8.52],[54,7]]},
    {title:'总裁室与连廊',mx:10,mz:-14,spanX:102,spanZ:68,
@@ -107,17 +108,18 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    });
    if(level===3){plan.rooms.push(...L.footprint);plan.edges.push(...L.solids)}
  }
- // Both lab floors meet the same freight passage. Share the west stair
- // and the pool rim before inserting unrelated outdoor and east-wing walls.
- // The floor test for live markers is independent of these plan outlines.
+ // H2 is one building. Carry its observation room, pool and stair outline
+ // into the ground-floor overview without merging live floor markers.
+ // H3 starts on the far side of the pool's south doorway.
  const first=plans[1],second=plans[2];
  const approach=first.rooms.filter(r=>r.x< -36);
  const stairEdges=first.edges.filter(b=>b.x< -36&&b.z< -32);
- first.rooms.push(...second.rooms.filter(r=>r.x< -46||r.z> -28));
- first.edges.push(...second.edges.filter(b=>b.z> -29.9&&(b.z> -28.2||b.x< -46)));
+ first.rooms.push(...second.rooms.filter(r=>r.z> -32));
+ first.edges.push(...second.edges.filter(b=>b.z> -28.2||(b.z> -29.9&&b.x< -46)||
+   (b.kind==='wall'&&b.z> -31&&b.d>b.w)));
  second.rooms.unshift(...approach);
  second.edges.push(...stairEdges);
- first.labels.push(['实验池 2F',-33.5,-18.7],['货运廊',-31.85,-3.15]);
+ first.labels.push([poolLabel,-34.8,-20.6],['货运廊',-31.85,-3.15]);
  second.labels.push(['大厅 1F',-41.28,-38.7]);
  // Ground-level entrances and outdoor links share a common north-up plan.
  for(const r of L.east.rooms)plans[r.level===2?1:3].rooms.push(r);
@@ -211,7 +213,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const x1=X(r.x-r.w/2),z1=Z(r.z-r.d/2);
      if(!expanded&&(x1>w||z1>h||x1+r.w*k<0||z1+r.d*k<0))continue;
      const outdoor=r.group==='road'||r.group==='court'||r.group==='south'&&r.z>15;
-     const building=r.group==='north'?({sand:'#947453',trench:'#254b59',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70',works:'#626679',tankPad:'#39686f',tankWalk:'#369d9b'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
+     const building=r.group==='lab'?(r.style==='water'?'#1b8199':'#365f89'):r.group==='north'?({sand:'#947453',trench:'#254b59',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70',works:'#626679',tankPad:'#39686f',tankWalk:'#369d9b'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
        L.east.inside(r.x,r.z)||r.group==='fold'?'#346361':r.group==='court'&&Math.abs(r.z)<=16?'#546875':
        outdoor?'#42606b':'#455c70';
      rect(x1,z1,r.w*k+.32,r.d*k+.32,r.style==='ring'?'#546d7e':r.style==='pit'&&!r.rise?'#1b3656':
@@ -261,13 +263,14 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      }
      g.restore();
      if(!expanded){
-       const caption=(word,u,v)=>{
+       const caption=(word,u,v,half=18)=>{
          const x=X(u),y=Z(v);
-         plate(x-18,y-7,36,14,'#071824e0',2);
-         text(word,x,y+.4,10.5,'#b5fff0','center',false,33);
+         plate(x-half,y-7,half*2,14,'#071824e0',2);
+         text(word,x,y+.4,10.5,'#b5fff0','center',false,2*half-4);
        };
        caption('浮力',-39.75,-38.3);caption('离心',-39,14);
-       caption('实验池',-35.5,-18.7);
+       // Keep the entire label visible from the west stair and east ladder.
+       caption(poolLabel,-36.35,-19.5,6.1*k);
      }
    }
    if(level===1&&expanded&&!arena){
@@ -305,16 +308,17 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    }
    if(expanded)for(let [name,u,v] of plan.labels){
      if(w<380&&['数据中心','楼梯','东梯','滑索','爬梯','西廊','东廊','北阶花园','南门'].includes(name))continue;
-     if(secondary&&k<2.15&&['大厅 1F','货运廊','实验池 2F'].includes(name))continue;
-     const font=k<3.35?10:14,id=k>=4.2&&buildingIds[name];
-     const title=id?id+' '+name:name;
+     const pool=name===poolLabel;
+     if(secondary&&k<2.15&&['大厅 1F','货运廊',poolLabel].includes(name))continue;
+     const font=pool?Math.min(12,Math.max(9,Math.floor(k*3.3))):k<3.35?10:14,id=k>=4.2&&buildingIds[name];
+     const title=id?id+' '+name:pool&&level===1&&k>=3.9?name+' 2F':name;
      g.font='bold '+font+'px "Microsoft YaHei",sans-serif';
      const half=Math.ceil(g.measureText(title).width*.5)+4;
-     const left=name==='货运廊'?X(-39.86)+3:name.startsWith('实验池')?X(-44.62)+3:
+     const left=name==='货运廊'?X(-39.86)+3:pool?X(-44.62)+3:
        name==='大厅 1F'||name==='浮力'&&level!==3?X(-48.35)+2:3;
      const posX=Math.min(w-half-3,Math.max(half+left,X(u)));
      rect(posX-half,Z(v)-font*.77,2*half,font*1.54,'#081825ea');
-     const color=v> -46&&u>=70?'#90ffe9':u>=70||name==='滑索'?'#ffc462':v< -60?(name.includes('沙地')?'#ffd190':'#98f6e9'):name==='南闸'||name==='南庭'?'#ffac68':name==='北闸'||name==='北庭'?'#79d3ff':name.endsWith('梯')?'#ffc462':name.includes('广场')||name==='中庭'||name==='北阶花园'?'#9fe2eb':white;
+     const color=pool?'#a4e7ff':v> -46&&u>=70?'#90ffe9':u>=70||name==='滑索'?'#ffc462':v< -60?(name.includes('沙地')?'#ffd190':'#98f6e9'):name==='南闸'||name==='南庭'?'#ffac68':name==='北闸'||name==='北庭'?'#79d3ff':name.endsWith('梯')?'#ffc462':name.includes('广场')||name==='中庭'||name==='北阶花园'?'#9fe2eb':white;
      text(title,posX,Z(v),font,color,'center');
    }
    }
@@ -947,7 +951,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    }else{
    g.save();outline(29,28,mw,mw+36,6);g.clip();
    map(a,29,28,mw,mw,false);
-   const zoneText=zone===9?'黑室一楼':compact?here.split(' · ').pop():here;
+   const zoneText=zone===9?'黑室一楼':!compact?here:!arena&&zone===4?poolLabel:here.split(' · ').pop();
    const chartKey=key('Tab').toUpperCase(),kw=chartKey.length<=3?33:compact?41:51;
    rect(29,28+mw,mw,36,'#071824e8');
    circle(40,46+mw,3,z.tone);
@@ -1114,7 +1118,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const y=cy+H*.2,w=climb?246:218,left=cx-w/2,up=(ladderDir||ropeDir)>0;
      const crossing=p.ride?.crossing||ropeDir&&p.z< -82;
      const gold='#ffd16b',caption=crossing?(up?'滑索   前往中控二楼':'滑索   前往中控桥'):ropeDir?(up?'滑索   上行至蓝室二楼':'滑索   下行至蓝室一楼'):
-       ladder.side?(up?'检修梯   上行至机顶':'检修梯   下行至底座'):(up?'爬梯   上行至总裁室连廊':'爬梯   下行至实验池');
+       ladder.side?(up?'检修梯   上行至机顶':'检修梯   下行至底座'):(up?'爬梯   上行至总裁室连廊':'爬梯   下行至浮力实验池');
      rect(left,y-20,w,40,'#061420eb');rect(left,y-20,3,40,gold);
      const keyX=climb?left+w-61:left+25;
      rect(keyX-16,y-11,32,22,gold);text(key('KeyF'),keyX,y+.3,17,'#101d28','center',true,29);
