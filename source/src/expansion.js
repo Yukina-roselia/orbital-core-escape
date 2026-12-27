@@ -412,16 +412,18 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
        box(x+sin(a)*t,y+.22,z+cos(a)*t,.92,.18,.031,steel,a);patch(x,y,z,2.48,2.48,pool);break;
      }
      case 'shaft':
-       box(x,y+1.8,z,w,3.6,d,iron);box(x+w/2,y+1.73,z,.02,3.34,2.72,0x7c1e22);
-       for(const v of [-1,1])box(x+w/2+.04,y+1.72,z+v*1.4,.063,3.43,.071,red);
+       box(x,y+1.95,z,w,3.9,d,iron);box(x+w/2,y+1.73,z,.02,3.34,d-.31,0x7c1e22);
+       for(const v of [-1,1])box(x+w/2+.04,y+1.72,z+v*(d/2-.115),.063,3.43,.071,red);
        patch(x+w/2,y,z,4.65,4.45,hot);break;
    }
  }
  await checkpoint(0.03);
  layer('horizon');const sky=campusSky(K,scene,true);
- for(const b of plan.art)makePart(b);
+ // District steps (including the bridge returns) have their own closed
+ // risers and texture pass. Render the shared northern plan just once.
+ for(const b of plan.art)if(b.group!=='north')makePart(b);
  for(const f of plan.stairs){
-   if(f.axis==='x'||f.style==='h1red'||f.style==='foyer'||f.style==='exhibit'||f.style==='red')continue;
+   if(f.group==='coast'||f.group==='north'||f.axis==='x'||f.style==='h1red'||f.style==='foyer'||f.style==='exhibit'||f.style==='red')continue;
    layer(f.group==='court'?courtyard(f.z):f.group);
    if(f.style==='ramp'){
      const a=-Math.atan2(f.rise,f.d),len=Math.hypot(f.d,f.rise),y=f.h+f.rise*.5;
@@ -611,10 +613,18 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    for(const x of [l+.25,r-.25]){
      const top=ceil-.39;
      for(let z=n+1;z<s-1;z+=3.16){
+       if(plan.coast&&group==='spin'&&x< -53&&z+1.42> -3.7&&z-1.42<-.3)continue;
        box(x,top-1.08,z,.05,1.89,2.83,emit(0xbdd8e3));
        beam([x,y,z-1.23],[x,top,z+.94],.251,green);
        beam([x,y+1.2,z+1.21],[x,top,z+.94],.251,green);
      }
+   }
+
+   if(plan.coast&&group==='spin'){
+     signpost(-53.759,C+4.01,-2,3.78,'西大门  /  码头','WEST GATE    /    PIER',half,'#66ddee');
+     for(const v of [-3.8,-.2])box(-53.82,C+1.67,v,.18,3.34,.163,frame);
+     box(-53.77,C+3.359,-2,.383,.131,3.506,iron);
+     box(-53.677,C+3.294,-2,.165,.044,2.567,white);
    }
  }
  layer('dock');
@@ -710,8 +720,9 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
  box(48.64,-2.297,15.65,4.34,.233,1.1,steel);
  box(38,.09,16.13,12,.24,1.8,iron);
  for(const x of [34.5,38,41.5])fixture(x,-.041,16.13,2.16);
- for(const [x,z,w] of [[29,23,3.2],[47.9,23,3.3]])for(let j=0;j<6;j++){
-   box(x,4.32+j*.27,z,w,.18,15.35,steel);
+ // Shallow louvers mount on the loading hall, clear of the new bridge.
+ for(const [x,w] of [[29,3.2],[47.9,3.3]])for(let j=0;j<6;j++){
+   box(x,4.32+j*.27,15.664,w,.18,1.318,steel);
  }
  // Service buildings share their sill and roof positions with the sniper posts.
  for(const [i,q] of plan.roofs.entries()){
@@ -911,7 +922,9 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    plate,signpost,fixture,hazard,screen,monitor,drinks,glass,etched,fade});
  await checkpoint(0.39);
  buildCourt(K,G,plan,{patch,pool,shade,cyl,signpost,fixture,hazard,white,blue,acid,amber,deck});
- buildSouthBank(K,{cyl,white,amber,deck,feather:G.feather});
+ const coast=plan.coast&&await buildCoastScene(K,G,plan.coast,
+   {cyl,white,amber,blue,red,acid,deck,shade,patch,pool,hazard,screen,signpost,glass},checkpoint);
+ if(!coast)buildSouthBank(K,{cyl,white,amber,deck,feather:G.feather});
  buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green});
  await checkpoint(.46);
  const district=north&&await buildNorthDistrict(K,G,north,{crate,patch,pool,shade,cyl,white,amber,blue,screen,hazard},checkpoint);
@@ -976,7 +989,8 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const covered=(1-smooth(x,-15,-12.1))*smooth(z,-1,2)*(1-smooth(z,20.86,24.14));
    const terrace=(1-smooth(x,26.91,30.7))*smooth(x,22,24)*smooth(z,-24.48,-21.594)*(1-smooth(z,-18.42,-17.24))*smooth(eye,-1.63,-1.04);
    const works=smooth(x,64,70);
-   const day=view.throughGlass?1:Math.max(north,south,middle,eastWing,terrace,works)*(1-covered);
+   const waterfront=Math.max(smooth(-x,52.7,61.2),smooth(z,28,32));
+   const day=view.throughGlass?1:Math.max(waterfront,Math.max(north,south,middle,eastWing,terrace,works)*(1-covered));
    const stair=smooth(x,49,51)*(1-smooth(x,57.9,58.1))*smooth(z,2,4.75)*(1-smooth(z,10.35,12.55));
    sun.intensity=.56+2.64*day;
    const radio=smooth(x,36.8,39)*(1-smooth(z,-24.5,-21.5))*smooth(z,-40.21,-38.69);
@@ -1060,17 +1074,24 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    return true;
  }
  const southSight=opening(-212,212,30.85,285,-13,20);
+ const cargoGate=opening(-54,-54,-3.7,-.3,C,C+3.3),westRoad=opening(-53,-53,-56,-50,-10.6,-6.7),
+   outerDock=opening(27,68,12,29,-7.35,10),frontBed=opening(-24,27,16,31,-7.6,9),
+   testGate=opening(38,46,29,29,-5,-.61),
+   tankGate=opening(68,68,22,27,-5,-.56),
+   westSpan=opening(-104,-50,-105,36,-11,10),eastSpan=opening(30,112,8,110,-11,13);
  const view={};
- function prepare(k,p,f,open=false,throughGlass=false){
+ function prepare(k,p,f,open=false,throughGlass=false,zoom=1){
    view.throughGlass=throughGlass;
    const {x,y,z}=p;
-   const districtView=k==='north',inCourt=k==='court',outside=k==='road'||districtView&&f.intersectsBox(plazaBounds),inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
+   const onShore=k==='coast',westView=onShore&&x< -52&&z<12&&f.intersectsBox(westRoad);
+   const fromSea=onShore&&z>17&&f.intersectsBox(frontBed);
+   const districtView=k==='north',inCourt=k==='court',outside=k==='road'||westView||districtView&&f.intersectsBox(plazaBounds),inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
      inStair=k==='fold',inSouth=k==='south',inLab=!k&&x<=-19&&z< -18;
    const blueStair=inBlue&&x<27&&z> -39&&z< -36;
    // The canal is behind the north doors. The loading hall also has
    // a full-length west wall, so only its south bay can frame a door.
    const insideWorks=districtView&&x>65.6&&x<109.4&&z> -79.9&&z< -54.1;
-   const apron=outside&&(!districtView||z< -44.94);
+   const apron=outside&&(!districtView&&!westView||z< -44.94);
    const acrossBay=gate=>!insideWorks||z> -54.65||
      x+(gate.max.x-x)*(-54.1-z)/(-45-z)>=70.1;
    const blueFront=apron&&f.intersectsBox(blueGate)&&acrossBay(blueGate)&&openSight(p,blueGate,B+3.36);
@@ -1084,10 +1105,14 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const westBound=inCourt&&z>=12&&f.intersectsBox(westEntry);
    const pastApron=eastBound&&f.intersectsBox(southGate)&&seePastSide(x,z,eastEntry,southGate);
    const pastDock=inBlue&&y< -1.6&&z>=-33&&f.intersectsBox(blueBack)&&f.intersectsBox(dockGate)&&through(x,z,blueBack,dockGate);
-   const hall=inHall||pastApron||pastDock||inDock&&f.intersectsBox(dockGate)||inSouth&&f.intersectsBox(galleryBase)||
+   // Looking uphill from the test range, the lower hall is visible through
+   // the truck lane even before the eye crosses into the H4 forecourt.
+   const pastBridge=onShore&&z>=28.85&&f.intersectsBox(testGate)&&
+     f.intersectsBox(southGate)&&through(x,z,testGate,southGate);
+   const hall=inHall||pastApron||pastBridge||pastDock||inDock&&f.intersectsBox(dockGate)||inSouth&&f.intersectsBox(galleryBase)||
      inStair&&stairWindow||!k&&x>=19.3&&z> -5&&f.intersectsBox(hallGate);
    view.east=hall||!k&&(x>=-19||x> -23&&z> -12.35);
-   view.lowerHall=pastApron||pastDock;
+   view.lowerHall=pastApron||pastBridge||pastDock;
    // A player on the upper floor can still look down into the hall. Only
    // skip a building when the entry is out of view or a solid deck intervenes.
    const fromWest=k==='spin'&&y< -4.2&&(z>22.05||x> -30.94&&z>=13.5)&&f.intersectsBox(westEntry);
@@ -1096,7 +1121,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const road=groups.road.visible=outside||toNorth&&f.intersectsBox(northEntry)||
      inLab&&x<=-29.75&&y< -5.38&&f.intersectsBox(labGate)&&(z< -30.3||x< -45.8&&f.intersectsBox(foyerStair)&&through(x,z,foyerStair,labGate))||
      !blueStair&&(inBlue||inDock&&f.intersectsBox(blueBack)&&through(x,z,blueBack,blueGate))&&y< -1.6&&f.intersectsBox(blueGate);
-   const spin=groups.spin.visible=k==='spin'||westBound||fromEast&&f.intersectsBox(westEntry)&&seePastSide(x,z,eastEntry,westEntry)||!k&&x<=-22.65&&z>=-32&&z<=-8&&(x> -46||z> -28.5)&&f.intersectsBox(poolGate);
+   const spin=groups.spin.visible=k==='spin'||onShore&&x< -53.38&&f.intersectsBox(cargoGate)||westBound||fromEast&&f.intersectsBox(westEntry)&&seePastSide(x,z,eastEntry,westEntry)||!k&&x<=-22.65&&z>=-32&&z<=-8&&(x> -46||z> -28.5)&&f.intersectsBox(poolGate);
    // The catwalk looks down through the southwest bay doorway into
    // cargo. Height alone cannot hide the space behind the threshold.
    const dock=groups.dock.visible=inDock||inBlue&&!blueStair&&f.intersectsBox(blueBack)||
@@ -1110,11 +1135,11 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const garden=groups.garden.visible=toNorth||seeGarden;
    // The south window and the avenue share the same meshes and depth
    // buffer. The exterior casing of the suite must not seal its own window.
-   const street=toSouth||fromWest||fromEast||seeGarden&&f.intersectsBox(underSouth);
+   const street=fromSea||toSouth||fromWest||fromEast||seeGarden&&f.intersectsBox(underSouth)&&through(x,z,underNorth,underSouth);
    const avenue=groups.avenue.visible=street||throughGlass;
    groups.court.visible=inCourt||garden||street;
-   groups.closedGates.visible=road&&!open;
-   if(district)district.prepare(f,p,(road||districtView)&&open);
+   if(groups.closedGates)groups.closedGates.visible=road&&!open;
+   if(district)district.prepare(f,p,(road||districtView||onShore||throughGlass||inSouth&&x>46)&&open);
    // The new north bank sits beyond the old ring of distant mountains.
    const span=open?2.02:1;
    if(groups.horizon.scale.x!==span){
@@ -1122,25 +1147,28 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    }
    groups.front.visible=blue||road;
    groups.back.visible=blue||dock;
-   groups.chamber.visible=blue&&!blueStair&&(!districtView||through(x,z,blueGate,blueBend))&&(inBlue&&x>=37.65&&z>=-39.4||f.intersectsBox(chamberDoors));
+   groups.chamber.visible=blue&&!blueStair&&(!districtView&&!westView||through(x,z,blueGate,blueBend))&&(inBlue&&x>=37.65&&z>=-39.4||f.intersectsBox(chamberDoors));
    const visitor=inStair&&x>57.42&&f.intersectsBox(lobbyGate);
-   const south=groups.south.visible=inSouth||visitor||eastBound||fromWest&&f.intersectsBox(eastEntry)&&seePastSide(x,z,westEntry,eastEntry)||hall&&f.intersectsBox(southGate)&&
+   const south=groups.south.visible=inSouth||onShore&&f.intersectsBox(outerDock)||visitor||eastBound||fromWest&&f.intersectsBox(eastEntry)&&seePastSide(x,z,westEntry,eastEntry)||hall&&f.intersectsBox(southGate)&&
      (!inDock||through(x,z,dockGate,southGate));
-   const fold=groups.fold.visible=inStair||hall&&stairWindow||inSouth&&x>48&&f.intersectsBox(lobbyGate);
+   const pastEastRamp=onShore&&x>67.55&&z>11.6&&f.intersectsBox(tankGate)&&seePastSide(x,z,tankGate,lobbyGate);
+   const fold=groups.fold.visible=inStair||hall&&stairWindow||(inSouth&&x>48||pastEastRamp)&&f.intersectsBox(lobbyGate);
    groups.visitorFront.visible=fold||south;
    // A view across the estuary can see the outside of both laboratories
    // even if the door, stair core and interiors are all behind solid walls.
-   const canalView=districtView&&x>=54||k==='road'&&x>42;
-   groups.southBank.visible=(avenue||canalView||inSouth)&&f.intersectsBox(southSight);
+   const canalView=onShore||districtView&&x>=54||k==='road'&&x>42;
+   const shoreSight=onShore||avenue||south||districtView||road||spin&&z<4&&f.intersectsBox(cargoGate);
+   if(coast)coast.prepare(f,p,shoreSight&&(onShore||f.intersectsBox(southSight)||f.intersectsBox(westSpan)||f.intersectsBox(eastSpan)));
+   else groups.southBank.visible=(avenue||canalView||inSouth)&&f.intersectsBox(southSight);
    groups.eastFacade.visible=canalView||south||avenue;
    groups.darkExterior.visible=fold||groups.eastFacade.visible;
    groups.blueExterior.visible=blue||canalView;
    groups.spinEdge.visible=spin||avenue;
    groups.apronEdge.visible=south||avenue;
    const foyer=groups.foyerFront.visible=road||inLab&&x< -29.75&&(z< -30.3||x< -45.8&&f.intersectsBox(foyerStair))&&y< -5.38&&f.intersectsBox(foyerFront);
-   view.active=throughGlass||districtView||foyer||spin||blue||dock||south||fold||inCourt;
-   sky.visible=groups.horizon.visible=districtView||road||south||garden||avenue;
-   if(view.active)K.cull(f,p,districtView&&district?.factoryMask(f,p));
+   view.active=onShore||throughGlass||districtView||foyer||spin||blue||dock||south||fold||inCourt;
+   sky.visible=groups.horizon.visible=onShore||coast?.active||districtView||road||south||garden||avenue;
+   if(view.active)K.cull(f,p,districtView&&district?.factoryMask(f,p),zoom);
    return view;
  }
  function render(camera,p,k){
@@ -1149,7 +1177,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    illuminate(p);
    renderer.render(scene,camera);
  }
- return {scene,render,prepare,hiddenBehindWall,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>k==='north'?district?.active:groups[k==='court'?courtyard(z):k].visible};
+ return {scene,render,prepare,hiddenBehindWall,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>k==='north'?district?.active:k==='coast'?coast?.active:groups[k==='court'?courtyard(z):k].visible};
 }
 
 // The visitor entrance and the H1 front sign used to end at the edge of

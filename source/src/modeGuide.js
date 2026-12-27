@@ -41,18 +41,18 @@ function createModeGuide($,key,world,patterns,aimToggle){
         '房主可设置地图、分数、时长和生命上限。发邀请链接或 8 位邀请码，双方各有一人就能开局。')+
        row('target','可选 · 大头模式','头部初始 2.5 倍，击杀 +0.5，阵亡 −0.5。超过初始后每长大 0.5 倍，当前生命和上限增加基础值的 3%，最多加 30%。20 秒无击杀后每秒缩小 0.05 倍，额外上限随之回落。头部最小 1 倍，增长无上限。')+
        row('respawnIcon','复活与保护','阵亡 3 秒后满血复活，保护持续 2 秒，开火会提前解除。打开菜单时对局继续。')+
-       row('mapIcon','出生点与战绩','橙队从'+(map.arena?.bases[0]||'黑室一楼')+'出发，蓝队从'+(map.arena?.bases[1]||'浮力一楼')+'出发。'+chart+'和战绩。');
+       row('mapIcon','出生点与战绩','橙队从'+(map.arena?.bases[0]||'黑室一楼')+'出发，蓝队从'+(map.arena?.bases[1]||'浮力一楼')+'出发。'+chart+'和战绩。'+(base?'从南广场进中心花园，向西到码头，向南过桥到发射区，向东到丢包点。':''));
      $('modeRules').innerHTML=
        row('radarIcon','透视扫描','每 30 秒获得 1 次，可累积。按 '+k('KeyG')+' 隔墙标红其他玩家（含队友）4 秒。被扫描时会收到提示。')+
        climb+row('target','命中伤害','M14 身体 '+slots[0].roomHit+'，爆头 '+slots[0].roomHead+'。'+(touch?'近战刀':k('Digit3')+' 切刀，')+'命中 '+slots[2].roomHit+'。<br>'+
         (touch?'AWM':k('Digit4')+' AWM')+' 身体 '+slots[3].roomHit+'，爆头 '+slots[3].roomHead+'。'+tactical+'<br>'+recovery+'<br>'+pump+perk);
    }else{
      $('modeBasics').innerHTML=supplies+gear+row('mapIcon','寻找剩余守卫',chart+'和剩余守卫。'+(base?
-       (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。':'靠近矮箱按 '+k('Space')+' 攀爬。'));
+       (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。南广场外是中心花园，西通码头，南接发射区，东到丢包点。':'靠近矮箱按 '+k('Space')+' 攀爬。'));
      if(hard){
        $('modeBasics').innerHTML=
          row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'可设血量和出发位置。选「好友合作」后发链接或邀请码，全队从同一区域出发。阵亡后可观战，全队阵亡则失败。')+
-         supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'北广场西侧通宿舍楼，中控桥可走桥下或两侧楼梯，桥头有滑索直达中控二楼。沿黄管或穿过沙地到二员，向东进工业区，沿铁轨穿过吊装室到罐装区。向西过东桥可回到蓝室外的北广场。':'留意身后和两翼。'))+
+         supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'北广场可去宿舍和中控桥，穿过沙地到二员、工业区和罐装区。南广场外的中心花园西通码头，南接发射区，东至丢包点。两侧沿岸道路都能绕回北区。':'留意身后和两翼。'))+
          row('keys','武器切换',touch?'点武器栏切刀或换枪，AWM 支持三档倍率。':k('Digit3')+' 切刀，'+k('Digit4')+' AWM，'+k('Digit5')+' 霰弹枪。'+k('KeyV')+' 切换倍率。'+wheel);
      }
      if(base){

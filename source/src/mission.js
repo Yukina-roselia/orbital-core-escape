@@ -60,6 +60,13 @@ const mission=(()=>{
    n=>n.x>34&&n.x<70&&n.z< -82, n=>Math.abs(n.x)<4.8&&n.z< -61&&n.z> -82&&n.y> -8.3,
    n=>n.x>=70&&n.x<=109.5&&n.z< -54&&n.z>=-110, n=>n.x>70&&n.z> -46
  ];
+ // Three existing patrol slots fan out to separate southern approaches.
+ // Keep each squad, weapon, rooftop and co-op packet size unchanged.
+ const coastPosts=[
+   n=>n.x< -38&&n.z>=30&&n.z<76,
+   n=>n.z>=88&&n.x>=-52&&n.x<=14,
+   n=>n.x>=30&&n.z>=50
+ ];
  const totals={core:23+3+4+exterior.length+6,yard:15,duel:8};
  const count=L=>totals[L.id];
  const ninjaCount=L=>L.arena?(L.yard?3:2):6;
@@ -75,7 +82,10 @@ const mission=(()=>{
    [-30,-85.5,-8,0],[.45,-101,-8,4],[20.4,-97.35,-8,2],[49.5,-88.45,-8,4],
    [74,-97.5,-8,4],[74,-67,-8,0],[74,-38,-8,0]
  ]);
- const entryList=L=>L.extra?.north?districtEntries:entries[L.id];
+ const coastEntries=districtEntries.concat([
+   [-76,36,-7.34,4],[-16,93,-7.34,4],[42,60,-7.34,4],[-77,-31,-7.34,4]
+ ]);
+ const entryList=L=>L.extra?.coast?coastEntries:L.extra?.north?districtEntries:entries[L.id];
  function startLabel(id){return id==='core'?'总裁室':id==='yard'?'南闸':'南庭'}
  function pads(L,seed,randomStart=false){
    if(!randomStart)return L.teamPads?.[0]||[0,-1.33,1.33,-2.66].map(d=>[L.spawn.x+d,L.spawn.z,0,L.spawn.angle]);
@@ -129,13 +139,18 @@ const mission=(()=>{
    [72.6,-85.4,-8],[90,-97.5,-4.4],[99.7,-67,-4.4],[73.8,-65.4,-8],
    [82.1,-11.85,-4.4],[104,-24.95,-8]
  ];
+ const coastDrops=districtDrops.concat([
+   [-65,50,-3.74],[-91,50,-7.34],[69,86,-3.74],[81,59,-7.34],
+   [-18,135,-3.74],[-44,111,-3.74],[-88,-70,-8],[1,42,-7.34]
+ ]);
  const supplyCount=L=>Math.max(1,L.supply.length-2);
  function drops(L,seed){
    const rand=rng(seed^0x2d71bb53),zones=supplyZones[L.id].slice();
    const count=supplyCount(L),out=[];
-   const north=L.extra?.north?Math.floor(rand()*count):-1;
+   const peripheral=L.extra?.north?Math.floor(rand()*count):-1;
+   const outside=L.extra?.coast?coastDrops:districtDrops;
    for(let i=0;i<count;i++){
-     if(i===north){out.push(districtDrops[Math.floor(rand()*districtDrops.length)]);continue}
+     if(i===peripheral){out.push(outside[Math.floor(rand()*outside.length)]);continue}
      const zone=zones.splice(Math.floor(rand()*zones.length),1)[0];
      out.push(zone[Math.floor(rand()*zone.length)]);
    }
@@ -149,7 +164,7 @@ const mission=(()=>{
    });
    if(hard){
      // Reinforcements along the approaches, not all on the main bridge.
-     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,...exterior.map((_,i)=>L.extra?.north&&i>=3?6:5)];
+     const extra=L.arena?Array(L.yard?3:2).fill(0):[0,1,2,4,...exterior.map((_,i)=>L.extra?.coast&&i<3?7:L.extra?.north&&i>=3?6:5)];
      for(const [i,sector] of extra.entries())rows.push({type:1+i%2,sector,role:'',post:sector>=5?i-4:-1});
      for(let i=0;i<ninjaCount(L);i++)rows.push({type:2,sector:L.arena?0:i,role:'ninja'});
    }
@@ -171,7 +186,7 @@ const mission=(()=>{
    // an NPC directly upstairs or underneath is still too close to a start.
    const danger=L.arena?10:12;
    const unsafe=(x,z)=>starts.some(([u,w])=>(u-x)**2+(w-z)**2<danger**2);
-   // Ignore disconnected loading platforms in the eastern freight yard.
+   // A spawn must share the same walkable network as the main plaza.
    const outdoorIsland=L.arena?null:points[5].find(n=>n.z< -45&&Math.abs(n.x)<7)?.island;
    for(const [idx,row] of roster.entries()){
      const {sector,role,roof,post}=row;
@@ -179,7 +194,7 @@ const mission=(()=>{
      if(roof)chosen={x:roof.x+(rand()-.5)*6.2,z:roof.z,y:roof.y};
      else{
        const list=points[sector],ambush=role==='ninja',large=role==='heavy';
-       const preferred=sector>=5&&post>=0?(L.extra?.north?districtPosts:exterior)[post]:null;
+       const preferred=sector>=5&&post>=0?(sector===7?coastPosts:L.extra?.north?districtPosts:exterior)[post]:null;
        let top=-Infinity;
        // Score independent samples. Separate floors by height, keep spawns
        // clear, and reserve corner cover for ambushers.
@@ -187,7 +202,7 @@ const mission=(()=>{
        for(let i=0;i<list.length;i++){
          const n=list[(offset+i)%list.length],{x,z,y}=n;
          // Reserve separate patrols for the halls and for the open tanks.
-         if(sector===6&&preferred&&!preferred(n))continue;
+         if(sector>=6&&preferred&&!preferred(n))continue;
          if(sector>=5&&n.island!==outdoorIsland||large&&!n.large||unsafe(x,z))continue;
          if(cases.some(([u,w,h])=>(u-x)**2+(w-z)**2+(h-y)**2<2.56))continue;
          let d=1000;

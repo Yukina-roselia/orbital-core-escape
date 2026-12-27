@@ -297,6 +297,7 @@ function buildCourt(K,G,plan,A){
    layer(j<0?'spinEdge':'apronEdge');patch(u,y,z,5.9,7.9);layer('avenue');
  }
  for(let x=-22;x<28;x+=6){
+   if(plan.coast&&(x===-16||x===-4))continue;
    const y=C+Math.min(1,Math.max(0,(x-12)/12))*rise;
    box(x,y+2.84,31,.143,1,.14,steel);
    box(x,y+3.4,31,.822,.23,.42,shadow);

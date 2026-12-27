@@ -68,18 +68,36 @@ function bindStaticIndex(T,g,indices,material){
  g.setIndex(new T.BufferAttribute(index,1));g.setDrawRange(0,n);
  g.userData.faces=starts;
 }
-function faceCamera(g,{x,z}){
- const offsets=g.userData.faces;
- if(!offsets)return;
+// The second range shares the original vertices and keeps only the broad
+// surfaces and long edges. Never replace a facade, window or physical wall.
+function addFarRange(T,g,b,m){
+ const count=b.i.length;
+ if(count<1800||!b.keep.length||b.kept>count*.79)return;
+ const indices=new g.index.array.constructor(b.kept);
+ for(let i=0,j=0;i<b.keep.length;i+=2){
+   for(let k=b.keep[i];k<b.keep[i+1];k++)indices[j++]=b.i[k];
+ }
+ const far=new T.BufferGeometry();
+ far.setAttribute('position',g.attributes.position);
+ bindStaticIndex(T,far,indices,m);
+ const start=g.index.count,all=new indices.constructor(start+far.index.count);
+ all.set(g.index.array);all.set(far.index.array,start);
+ g.setIndex(new T.BufferAttribute(all,1));g.setDrawRange(0,count);
+ g.userData.detail={start,count,kept:b.kept,faces:far.userData.faces};
+}
+function faceCamera(g,{x,z},far){
+ const detail=g.userData.detail;
+ const offsets=far?detail.faces:g.userData.faces,start=far?detail.start:0;
+ if(!offsets){if(detail)g.setDrawRange(start,far?detail.kept:detail.count);return}
  const {min,max}=g.boundingBox;
  const u=x<min.x-.08?0:x>max.x+.08?2:-1,v=z<min.z-.08?1:z>max.z+.08?3:-1;
- if(u<0&&v<0){g.setDrawRange(0,offsets[5]);return}
+ if(u<0&&v<0){g.setDrawRange(start,offsets[5]);return}
  let first=u<0?v:v<0?u:Math.min(u,v),last=Math.max(u,v);
  // The non-axis triangles separate north and east. Retain the smaller bin.
  if(last-first===3){
    if(offsets[1]>offsets[4]-offsets[3])last=0;else first=3;
  }
- g.setDrawRange(offsets[last+1],offsets[5]-offsets[last+1]+offsets[first]);
+ g.setDrawRange(start+offsets[last+1],offsets[5]-offsets[last+1]+offsets[first]);
 }
 function campusBuilder(T,scene,interior=null){
  const mobile=typeof document!=='undefined'&&document.documentElement?.dataset?.edition==='mobile';
@@ -122,7 +140,7 @@ function campusBuilder(T,scene,interior=null){
      }
    }
    const batch=batches.get(group);
-   if(!batch.has(m))batch.set(m,{p:[],uv:[],n:[],c:[],i:[]});
+   if(!batch.has(m))batch.set(m,{p:[],uv:[],n:[],c:[],i:[],keep:[],kept:0});
    const b=batch.get(m),off=b.p.length/3;
    const lit=!m.isMeshBasicMaterial||m.envMap,texture=m.map||m.isShaderMaterial;
    model.compose(p,rotation,scale);
@@ -151,13 +169,30 @@ function campusBuilder(T,scene,interior=null){
        else b.c.push(color.r,color.g,color.b);
      }
    }
+   const start=b.i.length;
    for(let i=0;i<(idx?idx.count:position.count);i++)b.i.push(off+(idx?idx.getX(i):i));
+   if(interior&&!m.transparent&&m.side===T.FrontSide){
+     let x=scale.x,y=scale.y,z=scale.z;
+     if(g!==cube){
+       if(!g.boundingBox)g.computeBoundingBox();
+       const bb=g.boundingBox;
+       x*=bb.max.x-bb.min.x;y*=bb.max.y-bb.min.y;z*=bb.max.z-bb.min.z;
+     }
+     if(Math.max(x,y,z)>3.2||Math.max(x*y,y*z,x*z)>=.38){
+       const k=b.keep.length;
+       if(k&&b.keep[k-1]===start)b.keep[k-1]=b.i.length;
+       else b.keep.push(start,b.i.length);
+       b.kept+=b.i.length-start;
+     }
+   }
  }
  function flush(){
    for(const [parent,batch] of batches)for(const [m,b] of batch){
      const g=new T.BufferGeometry();
      for(const [key,a,dim] of [['position',b.p,3],['normal',b.n,3],['uv',b.uv,2],['color',b.c,3]])if(a.length)g.setAttribute(key,new T.Float32BufferAttribute(a,dim));
-     bindStaticIndex(T,g,b.i,m);g.computeBoundingSphere();const obj=new T.Mesh(g,m);
+     bindStaticIndex(T,g,b.i,m);
+     if(interior)addFarRange(T,g,b,m);
+     g.computeBoundingSphere();const obj=new T.Mesh(g,m);
      obj.castShadow=!m.transparent&&!m.isMeshBasicMaterial;
      obj.receiveShadow=!m.isMeshBasicMaterial;
      obj.matrixAutoUpdate=false;parent.add(obj);
@@ -217,7 +252,7 @@ function campusBuilder(T,scene,interior=null){
      w.left=(u-w.half)/r;w.right=(u+w.half)/r;
      w.low=(w.base-eye)/r;w.high=(w.top-eye)/r;
      projected.push(w);
-     if(r<=12&&Math.abs(u)<=w.half+6)nearby.push(w);
+     if(r<=12&&Math.abs(u)<=w.half+6||r<=60&&w.half>=4&&Math.abs(u)<=w.half+r)nearby.push(w);
    }
  }
  function covered({min,max},{x,z,eye},list=projected){
@@ -232,7 +267,8 @@ function campusBuilder(T,scene,interior=null){
    }
    return false;
  }
- function cull(f,eye,blocked){
+ function cull(f,eye,blocked,zoom=1){
+   const distant=(mobile?58:82)*Math.max(zoom,1);
    if(walls.length)projectWalls(eye);
    for(const parent of batches.keys()){
      if(!parent.visible||parent===groups.horizon)continue;
@@ -242,7 +278,10 @@ function campusBuilder(T,scene,interior=null){
        const g=mesh.geometry;
        const box=offset?translated.copy(g.boundingBox).translate(delta):g.boundingBox;
        mesh.visible=f.intersectsBox(box)&&(!blocked||!blocked(box))&&(!nearby.length||!covered(box,eye,nearby));
-       if(mesh.visible)faceCamera(g,local);
+       if(mesh.visible){
+         const far=g.userData.detail&&box.distanceToPoint(eye)>distant;
+         faceCamera(g,local,far);
+       }
      }
    }
  }

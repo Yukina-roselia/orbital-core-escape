@@ -2,7 +2,7 @@
 // Bake with the same collision and patrol rules as the playable map. This
 // optional step has no dependency on a browser, npm, or generated files.
 const fs=require('node:fs'),path=require('node:path');
-const source=['labFloor','district','layout','navigation']
+const source=['labFloor','district','coast','portSector','testSector','launchSector','layout','navigation']
  .map(name=>fs.readFileSync(path.join(__dirname,'..','src',name+'.js'),'utf8')).join('\n');
 const {createLayout,createNavigation}=new Function(source+'\nreturn {createLayout,createNavigation}')();
 

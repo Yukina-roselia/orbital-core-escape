@@ -24,6 +24,8 @@
 | 困难人机 | 1–4 人 | 选择「困难」→「人机对战」。可以单刷，也可以点「好友合作」。每人一条命，绿色补给箱能回血补弹。从航天基地北广场出发，西侧通往宿舍庭院和二楼连廊，中路可走中控桥上层或桥下通道，东侧沿黄管进入二员。上层桥头与中控楼二楼之间有双向滑索，按 F（手机点交互）乘坐，途中再按可换向。二员东面的货运门和补给室侧门都通工业区。沿铁轨穿过吊装室可到罐装区，西侧东桥通往蓝室外的北广场。 |
 | 玩家对战 | 2–8 人 | 选择「玩家对战」。房主可改分数、时长和生命上限，双方各有一人就能开始。选大头模式时，头部超过初始的 2.5 倍后，每增大 0.5 倍，当前生命和上限各增加基础生命的 3%，最多增加 30%。 |
 
+**[航天基地全图](docs/space-base-map.jpg)**　从南广场穿过中心花园，向西走到码头，向南过飞升桥到发射区，向东进入水平试车场的丢包点。沿西岸可从码头回到离心、西大门和宿舍，沿东岸可从试车场回到黑室和罐装区。电脑按 Tab 后按 1 看全图，手机点小地图后选 1F。
+
 **邀请朋友**　填好昵称创建房间，把邀请链接或 8 位邀请码发给朋友。房主需要保持页面打开，离开后房间会解散。异地联机请使用上方的在线入口。
 
 <details>
@@ -90,6 +92,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory source
 | --- | --- |
 | 大厅、游戏循环与界面 | [lobby.js](source/src/lobby.js) · [game.js](source/src/game.js) · [hud.js](source/src/hud.js) |
 | 航天基地、装卸货场与斗牛场 | [layout.js](source/src/layout.js) · [yardLayout.js](source/src/yardLayout.js) · [duelLayout.js](source/src/duelLayout.js) |
+| 南岸、西区和试车场 | [coast.js](source/src/coast.js) · [portSector.js](source/src/portSector.js) · [launchSector.js](source/src/launchSector.js) · [testSector.js](source/src/testSector.js) |
 | 守卫、难度和行动路线 | [mission.js](source/src/mission.js) · [guards.js](source/src/guards.js) · [navigation.js](source/src/navigation.js) |
 | 第一人称武器与命中效果 | [viewmodel.js](source/src/viewmodel.js) · [raid.js](source/src/raid.js) · [ballistics.js](source/src/ballistics.js) |
 | 键鼠、触控与陀螺仪 | [controls.js](source/src/controls.js) · [touch.js](source/src/touch.js) · [touchGyro.js](source/src/touchGyro.js) |

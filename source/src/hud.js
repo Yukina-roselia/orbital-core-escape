@@ -76,7 +76,8 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      labels:[['总裁室',0,5],['西廊',-17,-16],['浮力',-26,-30],['爬梯',-26.5,-12.8],['楼梯',-33,-40],['东廊',22,1],['黑室',38.09,6.657],['东梯',54,6]],
      links:[[-33,-38],[30.4,6.5],[54,7]]}];
  const buildingIds={蓝室:'H1',浮力:'H2',离心:'H3',黑室:'H4'};
- const charts=new Map(),E=L.extra;
+ const charts=new Map(),E=L.extra,coast=E.coast;
+ const shoreFill={westShore:'#416477',eastShore:'#416477',waterfront:'#336b69',pier:'#2e6685',testStand:'#3c695c',launchPad:'#76583e'};
  if(E.north){
    Object.assign(plans[1],{title:'核心区与外围',mx:26.5,mz:-48.5,spanX:182,spanZ:168});
    plans[1].labels.push(['宿舍楼',-42,-100],['宿舍沙地',-16,-96],['中控门厅',0,-110],
@@ -121,12 +122,54 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  second.edges.push(...stairEdges);
  first.labels.push([poolLabel,-34.8,-20.6],['货运廊',-31.85,-3.15]);
  second.labels.push(['大厅 1F',-41.28,-38.7]);
+ if(coast){
+   // Both charts use the same north-up projection, including when the
+   // active floor changes halfway up a flight of stairs.
+   const {left,right,top,bottom}=coast.bounds;
+   const frame={mx:(right+left)*.5,mz:(bottom+top)*.5,spanX:right-left+12,spanZ:bottom-top+12};
+   for(const plan of [first,second]){
+     Object.assign(plan,frame);
+     plan.links.push(...coast.paths);
+   }
+   // Draw the principal landmarks first. The last field sets the
+   // minimum detail tier (preview, main map, large main map).
+   const core=[['浮力',-39,-37],['离心',-39,14],['蓝室',38,-34],
+     [poolLabel,-34.8,-21,1],['货运廊',-31.85,-3.15,1]];
+   Object.assign(first,{title:'全域总览',labels:[
+     ['发射区',-18,96],['码头',-58,53],['丢包点',42,77],['水平试车场',73,65],
+     ...core,['黑室',38,2],['中心花园',-5,42],['飞升桥',0,70],['西大门',-77,-30.6],
+     ['中控桥',0,-73],['宿舍楼',-42,-100],['二员',44,-95],
+     ['工业区',78,-115],['罐装区',91,-19],
+     ['中庭',0,0,1],['中控门厅',0,-110,1],['北广场',0,-52,1],['南广场',2,25,1],
+     ['停车场',-86,-68,1],['停机坪',-93,-1,1],['驳船',-91,51,1],
+     ['打印室',94,-97,1],['组装室',98,-67,1],['吊装室',73,-69,1],
+     ['整备库',-42,117,1],['燃料场',5,120,1],['货运站',38,-17.5,1],
+     ['宿舍沙地',-18,-94,2],['牢区沙地',21,-96,2],['黄管',49,-70,2],
+     ['北阶花园',0,-37,2],['展厅',63,4,2],['接待厅',-19,12,2]
+   ]});
+   Object.assign(second,{title:'连廊与检修层',labels:[
+     ['发射台',-19,117],['码头·观景廊',-61,48],['试车控制室',70,86],
+     ...core,['黑室·观察室',50,6],['中控桥',0,-72],['宿舍楼',-42,-99],
+     ['中控二楼',0,-111],['打印室',92,-97.5],['组装室',100,-67],['检修桥',91,-25],
+     ['指挥舱',-18,136,1],['整备库',-42,117,1],['数据中心',48,-15,1],
+     ['滑索',E.north.cable.x,(E.north.cable.n+E.north.cable.s)/2,1]
+   ]});
+ }
  // Ground-level entrances and outdoor links share a common north-up plan.
  for(const r of L.east.rooms)plans[r.level===2?1:3].rooms.push(r);
  plans[3].rooms.push({x:30.35,z:5.9,w:2.7,d:4.2});
  plans[3].edges.push(...L.east.solids.filter(b=>b.x<28||b.z>=8&&b.h>0||b.z>=3.8&&b.x<=31.8));
  plans[1].edges.push(...L.east.solids.filter(b=>b.x>=28&&b.z<=8&&b.base< -1.75));
+ let westSpur;
  for(const r of E.floors){
+   if(r.group==='coast'){
+     if(r.style==='coastStep'){first.rooms.push(r);second.rooms.push(r)}
+     else plans[r.story||1].rooms.push(r);
+     // The west spur runs level into H3's freight hall, but its local
+     // story changes at the door. Keep the same slab on both charts.
+     if(r.area==='westShore'&&r.r===-54&&r.n< -2&&r.s> -2){westSpur=r;second.rooms.push(r)}
+     continue;
+   }
    const n=E.level(r.group,r.x,r.z,r.h+r.rise/2);
    plans[n].rooms.push(r);
    if(n===2&&r.group==='spin'&&r.style==='freight')first.rooms.push(r);
@@ -138,6 +181,21 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  }
  for(const b of E.solids){
    if(b.kind==='deck'||b.kind==='beam')continue;
+   if(b.group==='coast'){
+     // Use the floor under a solid, not the level at its centre. A rail
+     // can straddle two decks. The flight already includes its banisters.
+     if(b.kind==='step'||b.style==='banister'||b.style==='stairFoot')continue;
+     let low=false,high=false;
+     for(const f of coast.areas.get(b.area).floors){
+       if(f.rise||b.x2<f.l-.08||b.x1>f.r+.08||b.z2<f.n-.08||b.z1>f.s+.08||
+          b.h<=f.h+.04||b.base>=f.h+2.1)continue;
+       if(f.story===2)high=true;else low=true;
+     }
+     if(low)first.edges.push(b);
+     const spurRail=westSpur&&b.area===westSpur.area&&b.rail&&b.x2>=westSpur.r&&b.x1<=westSpur.l&&b.z>=westSpur.n&&b.z<=westSpur.s;
+     if(high||spurRail)second.edges.push(b);
+     continue;
+   }
    const n=E.level(b.group,b.x,b.z,b.base),top=E.level(b.group,b.x,b.z,b.h-.05);
    plans[n].edges.push(b);
    if(n===2&&b.group==='spin'&&b.z<2&&b.base< -5.44)first.edges.push(b);
@@ -157,12 +215,17 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    const level=L.levelAt(b.x,b.z,b.y);
    return level===2&&L.east.inside(b.x,b.z)&&!E.section(b.x,b.z,b.y)?1:level;
  }
- function soloMapHeight(){
-   return Math.min(645,H-142,touch?(W-2*touch.mapEdge/scale-10)/(arena?1:1.53):W*.6);
+ function soloMapSize(){
+   const tall=coast&&H>W*.97,ratio=tall?.64:arena?1:1.53;
+   const h=Math.min(tall?965:645,H-142,touch?(W-2*touch.mapEdge/scale-10)/ratio:tall?(W-42)/ratio:W*.6);
+   return {w:ratio*h+10,h};
+ }
+ function matchMapSize(){
+   const portrait=H>W*.97;
+   return {portrait,w:portrait?696:848,h:portrait?(coast?936:456):554};
  }
  function prepareMap(a){
-   const portrait=H>W*.97,h=a.pvp?(portrait?456:554):soloMapHeight();
-   const w=a.pvp?(portrait?696:848):h+(arena?0:h*.53)+10;
+   const {w,h}=a.pvp?matchMapSize():soloMapSize();
    // Each floor can be the main chart or one of the two smaller panels.
    // Rasterize both sizes outside combat, never on the first wheel event.
    if(arena)floorPanels(a,0,0,w,h,true);
@@ -171,15 +234,145 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  function floorPanels(a,x,y,w,h,preparing=false){
    if(arena){map(a,x,y,w,h,true,1,false,preparing);return}
    const main=a.mapFloor||onFloor(a.p),other=[1,2,3].filter(i=>i!==main);
+   if(coast&&h>w){
+     // Use the free vertical space on narrow phones. Keep the two
+     // smaller panes below the main map, clear of the floor controls.
+     const top=(h-9)*.70,preview=h-top-9,split=(w-9)/2;
+     map(a,x,y,w,top,true,main,false,preparing);
+     map(a,x,y+top+9,split,preview,true,other[0],true,preparing);
+     map(a,x+split+9,y+top+9,split,preview,true,other[1],true,preparing);
+     return;
+   }
    const left=w*.63,right=w-left-9,half=(h-9)/2;
    map(a,x,y,left,h,true,main,false,preparing);
    map(a,x+left+9,y,right,half,true,other[0],true,preparing);
    map(a,x+left+9,y+half+9,right,half,true,other[1],true,preparing);
  }
+ const labelInk={'码头':'#a0e7ff','驳船':'#a0e7ff','码头·观景廊':'#a0e7ff','发射区':'#ffce92','发射台':'#ffce92',
+   '水平试车场':'#acffce','试车控制室':'#acffce','丢包点':'#ffe271','西大门':'#a9e8ff',
+   '中心花园':'#99ffe0','飞升桥':'#99ffe0',[poolLabel]:'#adf4ff','货运廊':'#b1ffed'};
+ function shoreLabels(plan,X,Z,k,w,h,header,secondary,cache){
+   const placed=[],tier=secondary?0:k>=1.8&&!touch?2:1,compact=!secondary&&k<1.85;
+   // Keep the turquoise through-route visible alongside its labels.
+   // Compact panels carry only district names, never the room list.
+   for(const [label,u,v,detail=0] of plan.labels){
+     if(detail>tier)continue;
+     const name=secondary&&k<.9&&label==='水平试车场'?'试车场':label;
+     const size=secondary?(touch?11:10):detail?(touch?13:11):(touch?15:13);
+     const rightOf=name==='货运廊'?-39.86:name===poolLabel?-44.62:name==='浮力'?-48.35:null;
+     g.font='bold '+size+'px "Microsoft YaHei",sans-serif';
+     const pad=secondary||k<1.32?2:4,half=Math.ceil(g.measureText(name).width*.5)+pad,r=size*.5+(secondary?2:3);
+     // Put narrow links beside their names. On small screens a three-
+     // character plate is wider than the whole H2–H3 transfer corridor.
+     let left=rightOf==null?3:X(rightOf)+2,right=w-3,ax=X(u),base=Z(v),minY=header+2+r,maxY=h-2-r;
+     if(!secondary){
+       if(name==='滑索')left=X(8.55)+3;
+       if(name==='飞升桥'||name==='中控桥')right=X(name==='飞升桥'?-7:-3)-1;
+       if(name==='丢包点')base=minY=Z(v)+r+9;
+       if(name==='整备库')right=X(-48)-2;
+       if(compact){
+         if(name==='码头')right=X(-51.3)-4;
+         if(name==='驳船')right=X(-51.3)-2*half-9;
+         if(name==='货运廊'){ax=X(-51.6);left=3;right=X(-51.6)-3;maxY=base=Z(-3.7)-r-2}
+         if(name==='发射台')right=X(-5)-4;
+         if(name==='北广场')base=Z(-58.2)+r+4;
+         if(name==='数据中心'||name==='货运站')left=X(54)+3;
+         if((name==='组装室'||name==='打印室')&&X(97)+4+half*2<=right)left=X(97)+4;
+         if(name==='检修桥'||name==='罐装区')base-=r;
+         if(name==='检修桥')right=X(99.27)-4;
+         if(plan===plans[2]&&name==='浮力')base=Z(-43);
+         if(plan===plans[2]&&name===poolLabel)base=Z(L.lab.ladder.z)-r-4;
+         if(name==='黑室·观察室')base+=r;
+       }
+     }
+     const x=Math.max(half+left,Math.min(right-half,ax));
+     if(x+half>right+.01)continue;
+     const gallery=!secondary&&(name==='试车控制室'||name==='码头·观景廊');
+     for(const offset of (gallery?[-r*2.4,-r*1.8,0]:[0,-r*.42,r*.42,-r*.8,r*.8,-r*1.45,r*1.45])){
+       const y=base+offset;
+       if(y<minY||y>maxY||placed.some(b=>Math.abs(b.x-x)<b.half+half+2&&Math.abs(b.y-y)<b.r+r+2))continue;
+       const color=labelInk[name]||(v< -60?(name.includes('沙地')?'#ffcf92':'#a4f4eb'):detail?'#dbecf4':white);
+       placed.push({x,y,half,r,left,right,minY,maxY,name,size,color,ax,ay:Z(v)});
+       if(secondary){
+         plate(x-half,y-r,2*half,2*r,'#061522eb',2);
+         text(name,x,y+.35,size,color,'center');
+       }
+       break;
+     }
+   }
+   if(!secondary&&k>1){
+     // The open water south of the test stand is clear on both floors.
+     const end=X(98),start=end-20*k,y=Z(137);
+     path([[start,y-4],[start,y],[end,y],[end,y-4]],soft,1.3);
+     text('20 m',(end+start)/2,y-11,12,soft,'center');
+     path([[start-20,y-14],[start-15,y-1],[start-20,y-4],[start-25,y-1]],white);
+     text('N',start-20,y-21,13,white,'center',true);
+   }
+   if(secondary)return;
+   // The primary map can move a label aside when an operator walks
+   // through it. Cache the glyphs once, in a strip only as wide as
+   // the longest caption. Alternate positions cannot cover other homes.
+   const strip=document.createElement('canvas'),target=g;
+   strip.width=Math.max(1,...placed.map(b=>4*b.half));
+   strip.height=placed.reduce((n,b)=>n+4*b.r+4,0);
+   g=strip.getContext('2d');g.scale(2,2);
+   const gates=plan.links.map(([x,z])=>[X(x),Z(z)]);
+   if(plan===plans[2])gates.push([X(L.lab.ladder.x),Z(L.lab.ladder.z)]);
+   let row=0;
+   for(const b of placed){
+     const {x,y,half,r,left,right,name,size,color}=b;
+     b.row=row;b.options=[];
+     plate(0,row,2*half,2*r,'#061522eb',3);
+     text(name,half,row+r+.35,size,color,'center');
+     row+=2*r+2;
+     for(const dy of [0,-.7*r,.7*r,-1.5*r,1.5*r,-1.85*r,1.85*r,-2.4*r,2.4*r])for(const dx of [0,-r,r,-2.4*r,2.4*r]){
+       const u=x+dx,v=y+dy;
+       if(Math.abs(dx)+Math.abs(dy)>r*3)continue;
+       if(u-half<left-.01||u+half>right+.01||v<b.minY||v>b.maxY)continue;
+       if(placed.some(t=>b!==t&&Math.abs(t.x-u)<t.half+half+2&&Math.abs(t.y-v)<t.r+r+2))continue;
+       let cost=Math.abs(dx)+Math.abs(dy);
+       for(const [a,c] of gates)if(Math.abs(a-u)<half+3&&Math.abs(c-v)<r+3)cost+=25;
+       b.options.push({x:u,y:v,cost});
+     }
+     b.options.sort((a,b)=>a.cost-b.cost);
+   }
+   g=target;cache.signs={strip,placed,pins:[]};
+ }
+ function placeSigns({strip,placed,pins}){
+   for(let i=0;i<placed.length;i++){
+     const b=placed[i],{half,r}=b;
+     let best=Infinity;
+     for(const pt of b.options){
+       const {x,y}=pt;
+       let cost=pt.cost;
+       if(cost>=best)break;
+       for(let j=0;j<i;j++){
+         const p=placed[j];
+         if(Math.abs(p.u-x)<p.half+half+2&&Math.abs(p.v-y)<p.r+r+2){cost=Infinity;break}
+       }
+       if(cost>=best)continue;
+       for(let j=0;j<pins.length;j+=3){
+         const rad=pins[j+2];
+         if(Math.abs(pins[j]-x)<half+rad&&Math.abs(pins[j+1]-y)<r+rad)cost+=rad*18;
+       }
+       if(cost<best){b.u=x;b.v=y;best=cost}
+     }
+     if(Math.abs(b.u-b.ax)>half+2||Math.abs(b.v-b.ay)>r+2){
+       path([[b.ax,b.ay],[b.u,b.v]],'#051622ec',2.5);
+       path([[b.ax,b.ay],[b.u,b.v]],b.color,1);
+       if(b.name==='丢包点'){
+         circle(b.ax,b.ay,4.5,'#19232b');
+         circle(b.ax,b.ay,3,b.color,1.7);
+       }
+     }
+   }
+   for(const b of placed)g.drawImage(strip,0,2*b.row,4*b.half,4*b.r,b.u-b.half,b.v-b.r,2*b.half,2*b.r);
+ }
  function map(a,x,y,w,h,expanded,level=onFloor(a.p),secondary=false,preparing=false){
    const {p,bots,st,pvp}=a,plan=plans[level],here=level===onFloor(p);
    const own=pvp?teams[pvp.team]:null,tone=own?.color??accent;
    const header=expanded?(w<200?24:31):0,k=expanded?Math.min(w/plan.spanX,(h-header)/plan.spanZ):w/(arena?Math.max(arena.d,arena.w)+3:37);
+   const full=coast&&level<=2,icon=full&&expanded?Math.max(.42,Math.min(.88,k*.42)):1;
    const mx=expanded||arena?plan.mx:p.x,mz=expanded||arena?plan.mz:p.z;
    const X=x=>(x-mx)*k+w/2,Z=z=>(z-mz)*k+(h+header)/2;
    if(!preparing){
@@ -209,9 +402,27 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    if(fixed)g.drawImage(cached.sheet,(cached.x-mx)*k-border,(cached.z-mz)*k-border,w+2*border,h+2*border);
    function terrain(w,h){
    const X=x=>(x-mx)*k+w/2,Z=z=>(z-mz)*k+(h+header)/2;
+   if(full&&level===2&&(expanded||mz>12||mx< -44)){
+     // Muted ground footprints locate the independent upper decks,
+     // without putting ground obstacles or ground markers on this floor.
+     for(const r of expanded?plans[1].rooms:plans[1].roomsAt(mx,mz)){
+       if(expanded||r.group==='coast')rect(X(r.x-r.w/2),Z(r.z-r.d/2),r.w*k+.25,r.d*k+.25,'#152a38');
+     }
+   }
    for(let r of expanded?plan.rooms:plan.roomsAt(mx,mz)){
      const x1=X(r.x-r.w/2),z1=Z(r.z-r.d/2);
      if(!expanded&&(x1>w||z1>h||x1+r.w*k<0||z1+r.d*k<0))continue;
+     if(r.group==='coast'){
+       const stairs=r.style==='coastStep';
+       rect(x1,z1,r.w*k+.32,r.d*k+.32,stairs?'#a57535':shoreFill[r.area]);
+       if(stairs&&!expanded){
+         const d=r.axis==='z'?PI/2:0;
+         g.save();g.translate(X(r.x),Z(r.z));g.rotate(d+(r.rise<0?PI:0));
+         for(const j of [-4,2])path([[j-1,-3.6],[j+2,0],[j-1,3.6]],'#fff0b1',1.5);
+         g.restore();
+       }
+       continue;
+     }
      const outdoor=r.group==='road'||r.group==='court'||r.group==='south'&&r.z>15;
      const building=r.group==='lab'?(r.style==='water'?'#1b8199':'#365f89'):r.group==='north'?({sand:'#947453',trench:'#254b59',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70',works:'#626679',tankPad:'#39686f',tankWalk:'#369d9b'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
        L.east.inside(r.x,r.z)||r.group==='fold'?'#346361':r.group==='court'&&Math.abs(r.z)<=16?'#546875':
@@ -219,7 +430,11 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      rect(x1,z1,r.w*k+.32,r.d*k+.32,r.style==='ring'?'#546d7e':r.style==='pit'&&!r.rise?'#1b3656':
        r.rise&&r.style!=='grade'&&r.style!=='ramp'?'#987038':building);
    }
-   for(let j=E.north&&level!==3?-135:-65;j<=(E.north&&level!==3?120:70);j+=5){rect(X(j),0,1,h,'#ffffff0e');rect(0,Z(j),w,1,'#ffffff0e')}
+   const grid=full&&expanded?10:5;
+   for(let j=full?-150:E.north&&level!==3?-135:-65;j<=(full?170:E.north&&level!==3?120:70);j+=grid){
+     if(X(j)>=0&&X(j)<w)rect(X(j),0,1,h,'#ffffff0e');
+     if(Z(j)>=0&&Z(j)<h)rect(0,Z(j),w,1,'#ffffff0e');
+   }
    if(duel){
      for(const t of [-1,1])rect(X(-11.92),Z(t>0?9.8:-13.88),23.84*k,4.08*k,t>0?'#ff842940':'#27afff47');
      circle(X(0),Z(0),3.33*k,'#f8c785bb',expanded?2:1);circle(X(0),Z(0),1.87*k,'#9bcfc8ac',1);
@@ -238,13 +453,18 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    for(let b of expanded?plan.edges:plan.edgesAt(mx,mz)){
      if(b.kind==='beam'||b.kind==='deck'||b.group==='north'&&b.z===-60&&b.style==='pier'||b.kind==='planter'&&b.base>0||b.style==='h1array'||b.style==='h1dishes')continue;
      if(!expanded&&(X(b.x1)>w||Z(b.z1)>h||X(b.x2)<0||Z(b.z2)<0))continue;
+     if(full&&expanded&&b.kind==='prop'&&Math.max(b.w,b.d)*k<1.5)continue;
+     if(b.group==='coast'&&b.rail){
+       const t=expanded?.65:1.15;
+       rect(X(b.x1),Z(b.z1),Math.max(t,b.w*k),Math.max(t,b.d*k),'#b9ddeda0');continue;
+     }
      if(b.kind==='step'){
        if(b.style==='ramp')continue;
        rect(X(b.x1),Z(b.z1),b.w<b.d?Math.max(.5,b.w*k*.47):b.w*k,b.w<b.d?b.d*k:Math.max(.5,b.d*k*.47),'#dfb870b0');continue;
      }
      const wall=b.kind==='wall'||b.kind==='link'&&b.h===4,c=wall?'#afbfca':!arena?'#92a3ac81':b.kind==='pallet'?'#d5974e':b.kind==='shell'?'#7ce3d5':b.kind==='truck'?'#efbc55':'#8ba2b5';
-     if(b.kind==='pot'||b.kind==='statue'||b.detail==='reservoir')circle(X(b.x),Z(b.z),b.w*k*.5,c);
-     else rect(X(b.x1),Z(b.z1),Math.max(wall?1.5:1,b.w*k),Math.max(wall?1.5:1,b.d*k),c);
+     if(b.kind==='pot'||b.kind==='statue'||b.detail==='reservoir'||b.group==='coast'&&b.rounding>=b.w*.49)circle(X(b.x),Z(b.z),b.w*k*.5,c);
+     else rect(X(b.x1),Z(b.z1),Math.max((wall?1.5:1)*icon,b.w*k),Math.max((wall?1.5:1)*icon,b.d*k),c);
    }
    // The same surveyed route is cached in both Tab and the moving radar.
    // Follow the west steps and the pool rim, then branch at the two doors.
@@ -252,9 +472,9 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const main=[[-48.35,-41.35],[-48.35,-23.34],[-44.62,-23.34],[-44.62,-10.51],
        [-39.86,-10.51],[-39.86,4.8]];
      const side=[[-39.86,-3.3],[-50.62,-3.3],[-50.62,4.8]];
-     const width=Math.max(1.5,Math.min(2.5,k*.55));
+     const width=Math.max(secondary&&full?1:1.5,Math.min(2.5,k*.55));
      g.save();g.lineCap='round';g.lineJoin='round';
-     for(const [ink,weight] of [['#042634de',width+1.9],['#6ff6dc',width]]){
+     for(const [ink,weight] of [['#042634de',width+1.9*icon],['#6ff6dc',width]]){
        for(const leg of [main,side])path(leg.map(([u,v])=>[X(u),Z(v)]),ink,weight);
      }
      for(const [u,v] of [[-48.35,-29.9],[-39.86,-8],[-39.86,2],[-50.62,2]]){
@@ -262,7 +482,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        rect(X(u)-r,Z(v)-.88,2*r,1.76,'#d5fff7');
      }
      g.restore();
-     if(!expanded){
+     if(!expanded&&!full){
        const caption=(word,u,v,half=18)=>{
          const x=X(u),y=Z(v);
          plate(x-half,y-7,half*2,14,'#071824e0',2);
@@ -276,37 +496,40 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    if(level===1&&expanded&&!arena){
      // Mark the two walk-through portals below the executive floor.
      for(const [u,v,d] of [...(E.north?[[-30,-60,0],[0,-60,0],[49.5,-60,0],[56,-97.5,1],[56,-86.7,1],[59.5,-52.5,1]]:[]),[0,-45,0],[0,18,0],[-24,25.9,1],[27,24.4,1]]){
-       g.save();g.translate(X(u),Z(v));g.rotate(d*PI*.5);
+       g.save();g.translate(X(u),Z(v));g.scale(icon,icon);g.rotate(d*PI*.5);
        for(const dir of [-1,1])path([[-3,dir*2],[0,dir*4],[3,dir*2]],'#8de1e7',1.55);
        g.restore();
      }
    }
    if(expanded)for(const [x,z] of plan.links){
      const u=X(x),v=Z(z);
-     rect(u-4,v-4,8,8,'#ffb446');rect(u-2,v-2,4,4,'#1e2c36');
+     rect(u-4*icon,v-4*icon,8*icon,8*icon,'#ffb446');rect(u-2*icon,v-2*icon,4*icon,4*icon,'#1e2c36');
    }
    if(!arena&&level!==3){
      const u=X(E.rope.x),v=Z(E.rope.z);
-     circle(u,v,expanded?3:4,accent);
+     circle(u,v,expanded?3*icon:4,accent);
      if(!expanded){rect(u-1,v-3,2,6,shade);rect(u-3,v-1,6,2,shade)}
    }
    if(level===2&&E.north){
      const cable=E.north.cable,u=X(cable.x),v=Z(cable.n),last=Z(cable.s);
      if(u>=-6&&u<w+6){
-       rect(u-1,v,2,last-v,'#ffcc62');
-       for(const y of [v,last]){circle(u,y,3.55,'#101e27');circle(u,y,2.4,'#ffcc62')}
+       rect(u-icon,v,2*icon,last-v,'#ffcc62');
+       for(const y of [v,last]){circle(u,y,3.55*icon,'#101e27');circle(u,y,2.4*icon,'#ffcc62')}
      }
    }
    if(level>=2){
      const u=X(L.lab.ladder.x),v=Z(L.lab.ladder.z);
      if(u>=-6&&u<=w+6&&v>=-7&&v<=h+7){
        const gold='#ffd470';
+       g.save();g.translate(u,v);g.scale(icon,icon);g.translate(-u,-v);
        rect(u-5.5,v-7,11,14,'#17232b');
        for(const side of [-1,1])rect(u+side*3.3-.8,v-6,1.6,12,gold);
        for(let j=-1;j<=1;j++)rect(u-3.3,v+j*3.5-.64,6.6,1.28,gold);
+       g.restore();
      }
    }
-   if(expanded)for(let [name,u,v] of plan.labels){
+   if(expanded&&full)shoreLabels(plan,X,Z,k,w,h,header,secondary,cached);
+   else if(expanded)for(let [name,u,v] of plan.labels){
      if(w<380&&['数据中心','楼梯','东梯','滑索','爬梯','西廊','东廊','北阶花园','南门'].includes(name))continue;
      const pool=name===poolLabel;
      if(secondary&&k<2.15&&['大厅 1F','货运廊',poolLabel].includes(name))continue;
@@ -322,34 +545,62 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      text(title,posX,Z(v),font,color,'center');
    }
    }
+   // Do not stamp a clipped waypoint on the edge of the moving radar,
+   // or put a long sign underneath the player's direction arrow.
+   if(full&&!expanded){
+     // Text stays in the live viewport. Cached glyphs would scroll
+     // behind the floor badge and north mark at the west crossing.
+     const caption=(name,u,v,half=name.length*5.5+4,ink=labelInk[name]||white)=>{
+       const x=X(u),y=Z(v);
+       if(x<half+2||x>w-half-2||y<23||y>h-9||Math.abs(x-w/2)<half+9&&Math.abs(y-h/2)<17)return;
+       plate(x-half,y-8,2*half,16,'#061522dd',2);
+       text(name,x,y+.4,11,ink,'center',false,2*half-4);
+     };
+     if(p.x< -16&&p.x> -56&&p.z<32&&p.z> -57){
+       caption('浮力',-39.75,-38.3,18,'#b5fff0');
+       caption('离心',-39,14,18,'#b5fff0');
+       caption(poolLabel,-36.35,-19.5,6.1*k);
+     }
+     if(p.z>12||p.x< -50)for(const [name,u,v] of plan.labels)if(v>=30||u<=-70)caption(name,u,v);
+   }
+   if(cached.signs){
+     const pins=cached.signs.pins;pins.length=0;
+     if(here&&!(pvp?.spawnIn>0))pins.push(X(p.x),Z(p.z),9);
+     for(const b of st?.supplies??[])if(b.mesh.visible&&onFloor(b)===level)pins.push(X(b.x),Z(b.z),5*icon);
+     for(const b of bots)if(b.hp>0&&onFloor(b)===level&&(!pvp||b.team===pvp.team||a.actions?.reveal&&a.hp))
+       pins.push(X(b.x),Z(b.z),(b.roof?8:5)*icon);
+     for(const b of a.allies||[])if(b.hp>0&&b!==a.follow&&onFloor(b)===level)pins.push(X(b.x),Z(b.z),6*icon);
+     placeSigns(cached.signs);
+   }
    if(here&&!(pvp?.spawnIn>0)){
-     g.save();g.translate(X(p.x),Z(p.z));g.rotate(p.angle);
+     g.save();g.translate(X(p.x),Z(p.z));g.scale(icon,icon);g.rotate(p.angle);
      const grad=g.createRadialGradient(0,0,1,0,0,62),cone=pvp?tone:'#ffac4d';grad.addColorStop(0,cone+'88');grad.addColorStop(1,cone+'00');
      g.beginPath();g.moveTo(0,0);g.arc(0,0,62,-2.4,-.74);g.closePath();g.fillStyle=grad;g.fill();g.restore();
    }
    for(let b of st?.supplies??[])if(b.mesh.visible&&onFloor(b)===level){
-     const x=X(b.x),y=Z(b.z);rect(x-5,y-1.35,10,2.7,green);rect(x-1.35,y-5,2.7,10,green);
+     const x=X(b.x),y=Z(b.z),s=Math.max(icon,.6);
+     rect(x-5*s,y-1.35*s,10*s,2.7*s,green);rect(x-1.35*s,y-5*s,2.7*s,10*s,green);
    }
    let live=0;
    for(let b of bots)if(b.hp>0&&onFloor(b)===level){
      const opponent=pvp&&b.team!==pvp.team;
      if(opponent&&(!a.actions?.reveal||!a.hp))continue;
      if(!opponent)++live;
-     const x=X(b.x),y=Z(b.z);circle(x,y,expanded?6:4,'#08131f');circle(x,y,expanded?4.7:3.1,pvp&&!opponent?tone:red);
+     const x=X(b.x),y=Z(b.z);circle(x,y,expanded?6*icon:4,'#08131f');circle(x,y,expanded?4.7*icon:3.1,pvp&&!opponent?tone:red);
      if(b.roof){
-       const u=expanded?8:6;
-       path([[x,y-u-2],[x+u,y+u-2],[x-u,y+u-2],[x,y-u-2]],'#ffbe76',1.8);
+       const u=expanded?8*icon:6;
+       path([[x,y-u-2],[x+u,y+u-2],[x-u,y+u-2],[x,y-u-2]],'#ffbe76',Math.max(1,1.8*icon));
      }
-     if(pvp&&b.shield>0)circle(x,y,expanded?7.2:5.7,white,1.1);
-     if(!pvp&&b.flash>.01)circle(x,y,11,red,1.6);
+     if(pvp&&b.shield>0)circle(x,y,expanded?7.2*icon:5.7,white,1.1);
+     if(!pvp&&b.flash>.01)circle(x,y,11*icon,red,1.6);
    }
    for(const b of a.allies||[])if(b.hp>0&&b!==a.follow&&onFloor(b)===level){
      const x=X(b.x),y=Z(b.z);
-     circle(x,y,6,'#061322');circle(x,y,4.6,'#53f4fc');
-     if(expanded)text(b.name,x,y-13,12,'#90f6ff','center',false,78);
+     circle(x,y,6*icon,'#061322');circle(x,y,4.6*icon,'#53f4fc');
+     if(expanded&&!(full&&secondary))text(b.name,x,y-13,12,'#90f6ff','center',false,78);
    }
    if(here&&!(pvp?.spawnIn>0)){
-     g.save();g.translate(X(p.x),Z(p.z));g.rotate(p.angle+(a.actions?.turn||0));
+     g.save();g.translate(X(p.x),Z(p.z));g.scale(Math.max(.7,icon),Math.max(.7,icon));g.rotate(p.angle+(a.actions?.turn||0));
      path([[0,-10],[7,8],[0,5],[-7,8]],'#071116');path([[0,-8],[5.7,6.7],[0,4],[-5.7,6.7]],pvp?white:accent);g.restore();
    }
    g.restore();
@@ -359,6 +610,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      text(level+'F',w<200?7:13,y,w<200?14:18,here?tone:white,'left',true);
      text(title,w<200?30:44,y,w<200?11:14);
      if(here&&w>=270)text('当前位置',w-65,y,12,tone,'right');
+     else if(full&&here&&w>=222)text('当前',w-59,y,12,tone,'right');
      if(w>=200){circle(w-38,y,3.8,pvp?tone:live?red:green);text(live,w-17,y,16,white,'center',true)}
    }else{
      rect(0,0,31,22,'#08131fbc');text(level+'F',16,11,15,tone,'center',true);
@@ -545,8 +797,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    });
  }
  function matchMap(a){
-   const v=a.pvp,portrait=H>W*.97;
-   const w=portrait?696:1220,mapWidth=portrait?w:848,h=portrait?456:554;
+   const v=a.pvp,{portrait,w:mapWidth,h}=matchMapSize(),w=portrait?mapWidth:1220;
    const k=Math.min(1.12,(W-(touch?2*touch.mapEdge/scale:32))/w,(H-24)/(h+139+(portrait?256:0)));
    rect(0,0,W,H,'#030d14e8');
    g.save();g.translate(W/2-w*k/2,H/2-(h+(portrait?256:0))*k/2+14*k);g.scale(k,k);
@@ -927,6 +1178,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    const here=arena?z.name:p.climb?.rail?'黑室 · 检修梯':p.climb?'浮力 · 黄梯':zone===2&&p.z> -20?'浮力 · 连廊':z.name;
    if(touch)touch.update(a,zone===9?'黑室一楼':here,onFloor(p));
    if(v&&a.bigMap){matchMap(a);scanWarning(v,H-42);return}
+   if(coast&&a.bigMap){missionMap(a,here);return}
    g.save();
    if(camera&&a.party&&!a.bigMap)squadMarks(a,camera);
    if(camera&&!v&&hp>0&&!a.bigMap)warnings(a,camera);
@@ -1220,21 +1472,25 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      g.rotate(a.from-p.angle);g.drawImage(arcMark,-48,-126,96,28);g.restore();
    }
    g.restore();
-   if(a.bigMap){
-     rect(0,0,W,H,'#030d14cc');
-     const h=soloMapHeight(),side=arena?0:h*.53,left=cx-(h+side+10)/2,top=cy-h/2-11;
-     floorPanels(a,left,top,h+side+10,h);
+   if(a.bigMap)missionMap(a,here);
+ }
+ function missionMap(a,here){
+     const {p,bots,kills}=a,cx=W/2,cy=H/2;
+     rect(0,0,W,H,coast?'#030d14e2':'#030d14cc');
+     const {w,h}=soloMapSize(),left=cx-w/2,top=cy-h/2-11;
+     floorPanels(a,left,top,w,h);
      text(duel?'日晷庭院   /   '+here:yard?'07 号泊位   /   '+here:'航天基地   /   '+here,left,top-25,19,white);
-     text(closeChart(true),left+h+side+10,top-25,15,soft,'right');
-     const bottom=top+h,row=(h+side+10)/L.sectors.length;
+     text(closeChart(true),left+w,top-25,15,soft,'right');
+     const bottom=top+h,row=w/L.sectors.length;
      const leftByZone=L.sectors.map(()=>0),totalByZone=leftByZone.slice();
      for(const b of bots){totalByZone[b.sector]++;if(b.hp>0)leftByZone[b.sector]++}
      for(let i=0;i<L.sectors.length;i++){
        const x=left+i*row,n=leftByZone[i],q=L.sectors[i],active=L.sectorAt(p.x,p.z,p.y)===i;
        rect(x,bottom+8,row-3,34,active?'#493623':'#0c1f2c');
        if(active)rect(x,bottom+8,3,34,accent);
-       text(q.name,x+row*.38,bottom+25,row<100?12:15,n?white:green,'center');
-       text(n?String(n)+' / '+totalByZone[i]:'已清',x+row*.76,bottom+25,row<100?12:15,n?accent:green,'center',!!n);
+       const stack=coast&&row<114,size=stack||row<100?12:15;
+       text(q.name,x+row*(stack?.5:coast?.34:.38),bottom+(stack?17:25),size,n?white:green,'center',false,coast?row*(stack?.88:.56):undefined);
+       text(n?String(n)+' / '+totalByZone[i]:'已清',x+row*(stack?.5:coast?.81:.76),bottom+(stack?33:25),size,n?accent:green,'center',!!n,coast?row*(stack?.88:.28):undefined);
      }
      const y=bottom+64;
      circle(cx-187,y,4.8,red);text('剩余守卫  '+(bots.length-kills),cx-174,y,14,white);
@@ -1250,7 +1506,6 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        path([[cx+174,y-7],[cx+181,y+6],[cx+167,y+6],[cx+174,y-7]],'#ffbe76',1.8);
        text('屋顶狙击兵',cx+188,y,14,white);
      }
-   }
  }
  resize();
  return {prepareMap,draw,resize,clock,onFloor,clear(){g.clearRect(0,0,W,H)}};

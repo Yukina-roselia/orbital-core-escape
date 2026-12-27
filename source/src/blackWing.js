@@ -175,7 +175,8 @@ function detailBlackWing(K,G,plan,A){
  box(63.05,1.455,14.027,9.993,.096,.078,green);
  box(63.08,2.533,12.352,7.926,1.63,.368,frame);
  plate(63.08,2.54,12.56,5.692,'H4   /   参观入口','VISITOR   ENTRANCE',0,'#9be782');
- for(const z of [17.39,25.66]){
+ // Keep the H4 exterior pilaster on the solid return beside the new bridge.
+ for(const z of [17.39,plan.coast?28.12:25.66]){
    box(67.91,-1.773,z,.271,5.458,1.33,iron);
    box(67.761,-.293,z,.096,1.44,.698,green);
  }
@@ -339,12 +340,12 @@ function detailBlackWing(K,G,plan,A){
    if(f.n!==5)continue;
    const rest=start+f.rise;
    // Carry the handrails and glass across the level break in each run.
-   box(wall-.067*q,rest+.384,7,.034,1.029,.7,0x9b5624);
-   box(u,rest+.511,7,.023,.874,.676,glassRail);
-   box(u,rest-.028,7,.112,.112,.7,iron);
-   for(const x of [u,wall-.147*q])rod([x,rest+1.029,6.65],[x,rest+1.029,7.35],.043,cream);
-   box(f.x,rest+.011,7,f.w-.121,.01,.669,up?0x866242:0x494a46);
-   for(const z of [6.69,7.31])box(f.x,rest+.019,z,f.w-.12,.009,.025,honey);
+   box(wall-.067*q,rest+.384,7,.034,1.029,.4,0x9b5624);
+   box(u,rest+.511,7,.023,.874,.376,glassRail);
+   box(u,rest-.028,7,.112,.112,.4,iron);
+   for(const x of [u,wall-.147*q])rod([x,rest+1.029,6.8],[x,rest+1.029,7.2],.043,cream);
+   box(f.x,rest+.011,7,f.w-.121,.01,.369,up?0x866242:0x494a46);
+   for(const z of [6.84,7.16])box(f.x,rest+.019,z,f.w-.12,.009,.025,honey);
    sign(wall-q*.115,rest+1.58,7,1.861,2.999,up?warm:cone,-q*half);
    sign(wall-q*.099,M+2.32,5.43,3.93,5.71,redSpill,-q*half);
    if(up)sign(wall-q*.114,rest+1.946,8.647,3.764,5.34,warm,-q*half);

@@ -218,10 +218,10 @@ function createMatch(L,name,invitation,events,operation=null){
    L=level;mapId=next;return true;
  }
  const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
- // Older tabs would silently reject an over-base HP frame, or walk into a
- // closed gate. Keep mixed versions playable on the unaffected rule sets.
- const compatible=(next,heads,party,p)=>!(heads||party&&next==='core')||
-     p.northRules===1&&(!party||next!=='core'||p.bridgeLayout===2);
+ // Both peers must agree on the harbour, tank and launch gates before
+ // entering the base. Unaffected arenas can still mix compatible clients.
+ const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
+     (next!=='core'||p.bridgeLayout===3&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
@@ -320,7 +320,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;m.bridgeLayout=2;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=3;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -389,11 +389,11 @@ function createMatch(L,name,invitation,events,operation=null){
       (m.phase==='lobby'||Array.isArray(b.pos)&&b.pos.length===7&&b.pos.every(Number.isFinite))))return;
    const me=m.players.find(b=>b.id===id);
    if(!me){if(joined)events.error('已离开房间，请重新加入');return}
-   if(!isHost&&m.phase==='lobby'&&!compatible(m.mapId,m.bigHead,m.coop,m)){
+   const next=m.mapId??'core';
+   if(!isHost&&m.phase==='lobby'&&!compatible(next,m.bigHead,m.coop,m)){
      events.error('房主还在使用旧版，请房主刷新游戏后重新开房。');return;
    }
    if(!isHost&&m.phase==='lobby')armory=m.armory===kit.length?kit.length:4;
-   const next=m.mapId??'core';
    if(m.phase==='play'&&phase==='play'&&m.round===round&&next!==mapId)return;
    if(!selectMap(next))return;
    if(fx)for(const e of fx)deliver(e);
@@ -818,7 +818,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:2});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:3});
      }
    }
  }

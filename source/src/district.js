@@ -1,7 +1,7 @@
 'use strict';
 // The hard raid opens three cuts in the north parapet. All elevations are
 // world heights, so the two side approaches meet the old grade exactly.
-function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
+function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore}){
  const first=zones.length;
  for(const [name,tone] of [
    ['中控桥','#ffb65b'],['中控桥 · 桥下','#70d2df'],['中控 · 门厅','#ffcb71'],
@@ -303,7 +303,10 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    }
  }
  X(-117,-55,56,floor,floor+4.9,'perimeter');
- Z(-55,-117,-82,floor,floor+4.2,'perimeter');
+ if(shore){
+   Z(-55,-117,-102,floor,floor+4.2,'perimeter');
+   Z(-55,-96,-82,floor,floor+4.2,'perimeter');
+ }else Z(-55,-117,-82,floor,floor+4.2,'perimeter');
  // The south lip of the bank looks over the channel. Leave a view through
  // from both ramps, with low railings interrupted by short concrete screens.
  for(const [l,r] of [[-27,-21],[22,46.5],[52.5,56]]){
@@ -614,7 +617,10 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY}){
    item(67.25,-47.59,2.56,1.52,floor,.69,'rim');
    part='tanks';
    Z(112,-46,9,floor,-3.1,'perimeter');
-   X(9,70,112,floor,-3.1,'perimeter');
+   if(shore){
+     X(9,70,76,floor,-3.1,'perimeter');
+     X(9,86,112,floor,-3.1,'perimeter');
+   }else X(9,70,112,floor,-3.1,'perimeter');
    Z(70,-46,9,-12.12,floor,'pier');
    rail(70,70.14,-46,9,floor,'parapet');
  }

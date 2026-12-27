@@ -77,7 +77,7 @@ function dockCells(x,z,visit){
 function planterInset(w,d){
   return [Math.min(.34,w*.044),d*.113];
 }
-function createLayout(hard=false){
+function createLayout(full=typeof createCoast==='function'){
   // North is -Z. The two links are aligned to the supplied overhead plan.
   const zones=[{x:0,z:0,w:24,d:32,name:'总裁室',en:'EXECUTIVE',tone:'#ff8a39'}];
   const gates=[{x:-15.85,z:-6.55,w:7.7,d:5.1,to:'浮力室'},{x:15.85,z:-6.55,w:7.7,d:5.1,to:'黑室'}];
@@ -90,7 +90,7 @@ function createLayout(hard=false){
     {name:'浮力 · 实验池',tone:'#5ce2de'},{name:'浮力 · 大厅',tone:'#6bacff'},{name:'浮力 · 楼梯',tone:'#eac476'});
   zones.push({name:'总裁室 · 东廊',tone:'#66daba'},{name:'黑室 · 观景廊',tone:'#ffa848'},
     {name:'黑室 · 实验厅',tone:'#85de79'});
-  const extra=createExpansion(zones,hard);
+  const extra=createExpansion(zones,full);
   const inLab=(x,z)=>z> -45&&(x<=-19&&z< -14.4||x<=-23&&z< -8);
   const ceiling=6.35,hall=4.86,landing=1.05,office=1.65,suite=1.35;
   function add(kind,x,z,w,d,h,base=0,rot=0){
@@ -249,10 +249,12 @@ function createLayout(hard=false){
   const roofs=extra.roofs;
   sectors.push({name:'室外',posts:roofs.map(q=>[q.x,q.z,2,q.y])});
   if(extra.north)sectors.push({name:'外围',posts:[]});
+  if(extra.coast)sectors.push({name:'南岸与西区',posts:[]});
   const spawns=sectors.flatMap(({posts},id)=>posts.map(([x,z,t,y])=>[x,z,t,y,id]));
   function sectorAt(x,z,y){
     const group=extra.section(x,z,y);
     if(group==='north')return 6;
+    if(group==='coast')return 7;
     if(group==='blue')return 4;
     if(group==='spin')return 3;
     if(group==='fold'||group==='south'&&z<=15||!group&&x>=28)return 2;
@@ -933,6 +935,7 @@ function createEastPlan(jambs=[]){
 // Survey coordinates use real world height. Render meshes, footsteps, ray tests
 // and both clients' map overlays are generated from this one set of surfaces.
 function createExpansion(zones,hard=false){
+ const shore=hard&&typeof createCoast==='function';
  const first=zones.length;
  for(const [name,tone] of [
    ['北广场','#f6c568'],['离心 · 货运廊','#ffad53'],['离心 · 实验厅','#63cbff'],
@@ -947,6 +950,7 @@ function createExpansion(zones,hard=false){
  const rope={x:49.86,z:-37.5,end:52,bottom:-5.4,top:-1.4,duration:1.72};
 
  function section(x,z,y=0){
+   if(coast&&(x<=-53||z>=29||x>=68&&z>=9)&&coast.region(x,z))return 'coast';
    if(north&&(z< -60&&z>=-117&&x>=-55&&x<=56||north.inWorks(x,z)))return 'north';
    if(z<=-45&&z>=-60&&x>=-53&&x<=55)return 'road';
    if(z>=30.35&&z<=31&&x>=-1.35&&x<=8.55)return 'court';
@@ -966,6 +970,7 @@ function createExpansion(zones,hard=false){
    return '';
  }
  function level(group,x,z,y){
+   if(group==='coast')return coast.level(x,z,y);
    if(group==='north'||north&&group==='road'&&north.southSpan(x,z))return north.level(x,z,y);
    if(group==='blue')return y>=-2.96?2:1;
    if(group==='spin')return z<2&&!(x> -38.15&&z> -1.9)?2:y>=-5.28?2:1;
@@ -973,6 +978,7 @@ function createExpansion(zones,hard=false){
    return 1;
  }
  function zone(group,x,z,y){
+   if(group==='coast')return coast.zone(x,z,y);
    if(group==='north'||north&&group==='road'&&north.southSpan(x,z)&&north.level(x,z,y)===2)return north.zone(x,z,y);
    if(group==='court')return first+(z< -16?14:z>16?16:15);
    if(group==='blue'){
@@ -1091,7 +1097,9 @@ function createExpansion(zones,hard=false){
    wx(-45,l+i*2,l+i*2+2,y-.38,Math.max(y+1.02,-6.07),'plaza');
  }
  wx(-45,17,24,B,3,'facade');wx(-45,54,55,B,3,'facade');
- wz(-53,-60,-45,lo,lo+3,'fence');
+ if(shore){
+   wz(-53,-60,-56,lo,lo+3,'fence');wz(-53,-50,-45,lo,lo+3,'fence');
+ }else wz(-53,-60,-45,lo,lo+3,'fence');
  wz(55,-60,-55.5,B,B+3,'fence');wz(55,-49.5,-45,B,B+3,'fence');
  if(!hard)wz(55,-55.5,-49.5,B,B+3,'fence').sealed=true;
  // The four passages share one switchable render batch, including the
@@ -1118,7 +1126,11 @@ function createExpansion(zones,hard=false){
  // South doorway below the suspended blue cabin leads to a cargo transfer.
  begin('spin');
  surface(-54,-30,-8,2,C,'freight');roof(-54,-30,-8,2,C+5.25);
- wz(-54,-8,2,C,C+5.25,'dock');wz(-30,-8,2,C,C+5.25,'dock');
+ if(shore){
+   wz(-54,-8,-3.7,C,C+5.25,'dock');wz(-54,-.3,2,C,C+5.25,'dock');
+   sideHead(-54,-3.7,-.3,C+3.3,C+5.25);
+ }else wz(-54,-8,2,C,C+5.25,'dock');
+ wz(-30,-8,2,C,C+5.25,'dock');
  wx(-8,-54,-46,C,C+5.25,'dock');
  prop(-52.64,-5.58,2.15,3.1,C,2.8);prop(-46.82,.491,2.51,1.987,C,1.96);
  prop(-46.253,.487,1.27,1.77,C+1.96,1.31);
@@ -1269,7 +1281,9 @@ function createExpansion(zones,hard=false){
  // Treat both concrete caps as part of the guard. The side cap sits
  // above the lowest treads, and the return is too narrow to land on.
  wx(6.45,-21.03,-17.97,C,C+1.98,'slate').rail=true;
- wz(-17.97,6.45,10.94,C,V-.2,'slate').rail=true;
+ // Keep the east face flush with the tread boundary, so a shoe at
+ // the inside edge follows the slope instead of catching the wall cap.
+ wz(-18.06,6.45,10.94,C,V-.2,'slate').rail=true;
  wx(10.94,-17.97,-15,C,V-.2,'slate');
  wx(10.94,-24,-17.97,V,V+4,'blue');
  rail(-23.94,15.97,-15.1,15.97,V);rail(-21.01,6.45,-17.99,6.45,C+2);
@@ -1481,7 +1495,7 @@ function createExpansion(zones,hard=false){
  head(-12,40.24,42.44,H+2.58,H+4.25);
  prop(33.36,-20.98,3.61,2.64,B,3.16);prop(36.42,-17.35,1.83,1.99,B,1.83,'h1tug');
  prop(44.86,-21.43,3.61,2.18,B,2.43);prop(46.62,-18.07,2.64,2.76,B,2.2,'h1cargo');
- prop(37.72,-14,2.71,3.8,H,3.9,'shaft');prop(46.96,-13.94,2.87,1.89,H,2.17);
+ prop(37.72,-13.4,2.71,2.4,H,3.9,'shaft');prop(46.96,-13.94,2.87,1.89,H,2.17);
  // The new stair returns to the *east* end of the existing gallery. Its
  // lower passage runs under the landing and opens onto the satellite bay.
  begin('fold');
@@ -1492,14 +1506,15 @@ function createExpansion(zones,hard=false){
  // the arrival heights and the working clearances of the connecting rooms.
  for(const [l,r,a,b] of [[51,54.5,-2.1,H],[54.5,58,-2.1,0]]){
    const y=(a+b)*.5;
-   flight(l,r,5,6.65,a,y,6,'z','stair',false);
-   surface(l,r,6.65,7.35,y,'rest');
-   flight(l,r,7.35,9,y,b,6,'z','stair',false);
+   // At the survey stride of .30 m each rise stays below the .185 m limit.
+   flight(l,r,5,6.8,a,y,6,'z','stair',false);
+   surface(l,r,6.8,7.2,y,'rest');
+   flight(l,r,7.2,9,y,b,6,'z','stair',false);
  }
  // Follow the two actual flights, including their level rest. In
  // particular, the rail at 51 no longer extends to the third floor.
  for(const x of [51,54.5,58])for(let i=0;i<13;i++){
-   const dz=i===6?.7:.275,z=i===6?7:5+(i+.5)*dz+(i>6?.425:0);
+   const dz=i===6?.4:.3,z=i===6?7:5+(i+.5)*dz+(i>6?.1:0);
    const rise=Math.min(1,(i+.5-(i>6?1:i===6?.5:0))/12);
    const top=-2.1+(x===51?-2.1:2.1)*rise;
    prop(x,z,.092,dz,H,top-H+1.055,'banister');
@@ -1575,7 +1590,11 @@ function createExpansion(zones,hard=false){
  flight(27,51,15,19,H,H-.8,12,'z','ramp',false);surface(27,51,19,29,H-.8,'pave');
  wx(15,27,33,H-1,6,'facade');wx(15,43,51,H-1,6,'facade');
  wz(27,15,21,H-1,2,'facade');wz(27,27.8,29,H-1,2,'facade');wz(51,12,19,H-1,4,'facade');
- surface(51,68,12,29,H-.8,'pave');wz(68,12,29,H-1,4,'facade');wx(29,51,68,H-1,H+1.89,'fence');
+ surface(51,68,12,29,H-.8,'pave');
+ if(shore){
+   wz(68,12,22,H-1,4,'facade');wz(68,27,29,H-1,4,'facade');
+ }else wz(68,12,29,H-1,4,'facade');
+ wx(29,51,68,H-1,H+1.89,'fence');
  solid('wall',51,58,11.94,12.86,H-.8,4,'facade',false);
  for(const x of [61.333,64.917])for(const z of [14.55,17.23])
    solid('prop',x-.117,x+.117,z-.117,z+.117,H-.8,H-.145,'bollard',false);
@@ -1584,7 +1603,9 @@ function createExpansion(zones,hard=false){
  prop(56.2,17.88,4.09,2.04,H-.8,.77,'palm');prop(66.25,20.1,2.59,2.71,H-.8,.79,'palm');
  prop(53.76,27.15,2.49,2.61,H-.8,.79,'palm');
  prop(59.56,26.96,4.69,2.68,H-.8,1.96);
- wx(29,27,51,H-1,H+1.89,'fence');
+ if(shore){
+   wx(29,27,38,H-1,H+1.89,'fence');wx(29,46,51,H-1,H+1.89,'fence');
+ }else wx(29,27,51,H-1,H+1.89,'fence');
  prop(31,21,5.2,2.55,H-.8,2.54);prop(30.12,21.1,2.31,2.24,H-.8+2.54,1.98);prop(48.05,22.75,3.3,2.82,H-.8,2.66);
  prop(40.1,25.67,7,2.8,H-.8,2.72,'truck');prop(29.26,26.36,2,2,H-.8,.8,'palm');
  prop(34.05,12.95,1.63,2.28,H,2.27,'bulk');prop(42.16,10.81,1.37,2.18,H,2.43,'bulk');
@@ -1636,7 +1657,9 @@ function createExpansion(zones,hard=false){
  prop(-3.43,6.85,3.98,2.36,B,2.17);
  prop(3.91,7.07,5.86,2.52,B,2.5,'truck');
  wx(21,-24,-12,C,6,'apron');wx(21,12,27,C,6,'apron');
- wx(31,-24,12,C,C+2.48,'fence');
+ if(shore){
+   for(const [l,r] of [[-24,-21.6],[-15,-9.4],[-5.6,12]])wx(31,l,r,C,C+2.48,'fence');
+ }else wx(31,-24,12,C,C+2.48,'fence');
  for(let i=0;i<6;i++){
    const y=C+(H-.8-C)*(i+.5)/6;
    wx(31,12+i*2,14+i*2,y-.29,y+2.48,'fence');
@@ -1647,7 +1670,23 @@ function createExpansion(zones,hard=false){
  prop(-12.41,29,4.19,2.23,C,1.87);
  prop(-3.18,29.32,3.21,2.87,C,.82,'palm');
  prop(8.86,28.73,3.41,2.71,C,.78,'palm');
- const north=hard?createNorthDistrict(zones,{begin,solid,surface,flight,roadY}):null;
+ const north=hard?createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore}):null;
+ const coast=shore?createCoast(zones,{begin,solid,surface,stairs}):null;
+ if(coast){
+   // Mirror only the solids at the lips of a crossing. A body and a
+   // crouched camera can overlap both sides of a join for several frames.
+   for(const [id,axis,edge,l,r] of [['north','x',-55,-102,-96],['north','z',9,76,86],
+       ['road','x',-53,-56,-50],['spin','x',-54,-3.7,-.3],['south','x',68,22,27],
+       ['south','z',29,38,46],['court','z',31,-23,12]]){
+     const side=axis==='z'?'x':'z';
+     const near=b=>b[axis+'1']<edge+1&&b[axis+'2']>edge-1&&b[side+'1']<r+1&&b[side+'2']>l-1;
+     for(const list of ['blocks','roofs']){
+       const before=pieces[id][list].filter(b=>b.group===id&&near(b));
+       pieces[id][list].push(...pieces.coast[list].filter(b=>b.group==='coast'&&near(b)));
+       pieces.coast[list].push(...before);
+     }
+   }
+ }
  if(north){
    // The stair landings and the two ends of the sloping east bridge
    // must see the same door jambs from either side of each join.
@@ -1687,6 +1726,7 @@ function createExpansion(zones,hard=false){
    for(const f of pieces[k].floorsAt(x,z)){
      if(x<f.l-1e-6||x>f.r+1e-6||z<f.n-1e-6||z>f.s+1e-6)continue;
      const h=f.elevation?f.elevation(x,z):f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
+     if(f.closed&&h<=f.closedTo+.00001)return h;
      if(h<=y+.185)best=Math.max(best,h);else next=Math.min(next,h);
    }
    // A cable is not a floating floor. Movement in the shaft has its own
@@ -1748,5 +1788,5 @@ function createExpansion(zones,hard=false){
    p.y=B+(U-B)*ease((t-.34)/.86);
    if(t===rope.duration||t===0){p.ride=null;p.onGround=true}
  }
- return {north,roadY,roofs,section,zone,level,can,support,overhead,overShaft,nearRope,mountRope,ascend,rope,art,solids,floors,stairs,pieces};
+ return {north,coast,roadY,roofs,section,zone,level,can,support,overhead,overShaft,nearRope,mountRope,ascend,rope,art,solids,floors,stairs,pieces};
 }

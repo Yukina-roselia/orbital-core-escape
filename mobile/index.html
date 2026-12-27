@@ -123,7 +123,7 @@
   // Classic script execution errors go to window.onerror, not the loader's
   // promise. The client clears this flag synchronously once handlers exist.
   if($('lobby').hasAttribute('data-loading'))throw new Error('Client did not start');
-})([{"url":"../static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"../static/maps.6a6f1361547d95a8.js","bytes":816280},{"url":"../static/scene.ab320d2616c0f8cd.js","bytes":491245},{"url":"../static/play.086b73dd29a2cc21.js","bytes":185103},{"url":"../static/client.84ff84bc80eee7e7.js","bytes":201173}]).catch(()=>{
+})([{"url":"../static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"../static/maps.1cc4f22df97173ed.js","bytes":1005669},{"url":"../static/scene.72853b6a73ed8d51.js","bytes":515435},{"url":"../static/play.55c29b596e30fc97.js","bytes":185907},{"url":"../static/client.653abc8b2c839bf4.js","bytes":201198}]).catch(()=>{
   document.getElementById('bootLabel').textContent='加载失败';
   const retry=document.getElementById('fetchRetry');
   retry.hidden=false;retry.onclick=()=>location.reload();
@@ -1433,7 +1433,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.28.3</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.29.0</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -1563,7 +1563,7 @@ const lobbyScreen=(()=>{
   <button class="close" aria-label="关闭"><svg><use href="#close"/></svg></button>
   <div id="guide" hidden>
     <div class="guide-heading"><h2 id="guideTitle">操作指南</h2><button class="quiet" data-mode-help="solo">人机说明</button><button class="quiet" data-mode-help="team">联机说明</button><button id="guideKeys" class="quiet"><svg><use href="#padHand"/></svg>自定义键位<svg><use href="#arrow"/></svg></button></div>
-    <p>普通模式共 26 名守卫。室外屋顶有 3 名狙击兵，总裁室 5 人，浮力 6 人，黑室、离心、蓝室各 4 人。沿总裁室两侧连廊前往浮力和黑室。浮力二楼的实验池南门通往离心货运廊。北广场通蓝室。蓝室一楼沿橙线可进入黑室。绿色补给箱可恢复生命和弹药。</p>
+    <p>普通模式共 26 名守卫，3 名狙击兵在屋顶。浮力二楼的实验池通往离心，蓝室一楼通往黑室。南广场穿过中心花园，向西去码头，向南过飞升桥去发射区，向东去水平试车场和丢包点。沿外围道路可绕回宿舍和工业区。绿色补给箱可恢复生命和弹药。</p>
     <div id="bindings"></div>
     <div class="tip"></div>
   </div>
@@ -1739,6 +1739,10 @@ const lobbyScreen=(()=>{
 
 
 
+
+
+
+
 <!-- The touch edition uses the same gameplay commands as the desktop game. -->
 <svg class="pad-symbols" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
   <symbol id="padFire" viewBox="0 0 32 32">
@@ -1832,6 +1836,7 @@ const lobbyScreen=(()=>{
     <button id="padFold" aria-label="收起工具栏" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="m5 14 7-6 7 6"/></svg></button>
   </div>
 </dialog>
+
 
 
 

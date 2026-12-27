@@ -6,7 +6,7 @@ const touch=controls.touch;
 const width=()=>touch?.width??innerWidth,height=()=>touch?.height??innerHeight;
 const prefsKey=touch?'orbital.mobile.game.v1':'orbital.executive.v2';
 const actionPopups=createActionPopups($('actionPopups'));
-let L=createLayout(),hud=createHUD($('hud'),L,key,touch);
+let L=createLayout(true),hud=createHUD($('hud'),L,key,touch);
 const worlds={
  core:{L,hud},
  yard:{L:createYardLayout(),build:yardSections},
@@ -283,9 +283,9 @@ async function buildCore(w){
    east=createEastLink(T,renderer,L.east);
    preparePrograms(east.scene);
    await bootProgress(57);
-   // Share the GPU scene. Separate immutable layouts keep the open passages
-   // out of PvP, ordinary rounds and their bullet tests and minimaps.
-   w.hardL=createLayout(true);
+   // One immutable plan drives solo play, PvP, co-op and the host validator.
+   // Never bake paths for doorways a different client will consider closed.
+   w.hardL=L;w.hardHud=w.hud;
    expansion=await createExpansionScene(T,renderer,L.extra,w.hardL.extra.north,t=>bootProgress(57+8*t));
    for(const {scene:wing} of [west,east,expansion]){
      // Static groups have their final local transforms after construction.
@@ -2322,7 +2322,7 @@ function render(dt){
  const behindEastBend=!L.arena&&(v.x>=28||v.x>20&&!cameraFrustum.intersectsBox(east.door)&&!cameraFrustum.intersectsBox(east.courtyard));
  camera.layers.mask=L.arena||section||behindEastBend?1:west.visibleLayers(cameraFrustum,v);
  const throughGlass=station.cull(camera,cameraFrustum);
- const visible=L.arena?{}:expansion.prepare(section,v,cameraFrustum,!!L.extra.north,throughGlass);
+ const visible=L.arena?{}:expansion.prepare(section,v,cameraFrustum,!!L.extra.north,throughGlass,opticalScale());
  // Restore the detailed rig when the suit fills the scope, even if it is
  // far across the yard. The simplified rig never changes hit detection.
  const detailRange=Math.max(11,1.8*view.height*a.projectScale/115);

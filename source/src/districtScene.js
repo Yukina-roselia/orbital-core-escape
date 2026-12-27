@@ -1921,7 +1921,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    box(x,h-8,-125.26,9.94,.44,11.62,iron);
    for(let i=0;i<4;i++)box(x,h-9.2-i*.24,-119.48,8.97,.13,.22,metal);
  }
- for(const [x,z] of [[-61,-82],[-67,-97],[-70,-114]]){
+ for(const [x,z] of [[-105,-82],[-98,-100],[-74,-114]]){
    const h=11+rand()*8;
    box(x,-9+h/2,z,10.2,h,11.4,stone);
    for(let j=0;j<Math.floor((h-2.6)/3);j++){
@@ -3192,7 +3192,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    span:[-49,43,-102,-56,-14,3],westLink:[-56,-20,-82,-59,-12,2],eastLink:[22,64,-84,-58,-14,4],
    dorm:[-56,-22,-118,-81,-10,6],hub:[-15,15,-130,-81,-9,14],staff:[33,61,-123,-81,-10,10],
    skyline:[-50,46,-46,-38,3,17],westPlants:[-26,-9,-117,-84,-9,4],eastPlants:[10,34,-117,-82,-9,4],
-   sand:[-78,58,-133,-70,-11,13],
+   sand:[-112,58,-133,-70,-11,13],
    works:[53,113,-131,-80,-13,15], eastBridge:[54,113,-83,-44,-14,8],
    printing:[78,111,-128,-84,-9,9],assembly:[65,110,-81,-53,-9,7],tanks:[69,114,-47,10,-10,12],
    estuary:[51,120,-61,29,-14,13],railBack:[55,130,-147,-58,-14,22]
