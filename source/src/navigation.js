@@ -15,7 +15,8 @@ async function createNavigation(L,progress){
  const bands={north:[-10.6,-8,-4.4],road:outside,dock:outside,blue:[-7.92,-5.4,-3.4,-1.4,.47],spin:[-7.34,-5.34,-3.34],fold:[-5,-2.1,0],south:[-5,0]};
  function floors(x,z){
    const k=L.extra.section(x,z);
-   if(k==='north'&&z<=-82&&(x< -52||x> -33.3||z< -112||z> -86))return outside;
+   if(k==='north'&&z<=-82&&!L.extra.north.multilevel(x,z))return outside;
+   if(k==='road'&&L.extra.north&&z<=-56.3&&Math.abs(x)<=11.5)return bands.north;
    if(k)return bands[k]||none;
    // Two walkable layers share the bridge footprint. Keep the outdoor
    // court below its ceiling and the executive rooms on the upper layer.

@@ -220,14 +220,15 @@ function createMatch(L,name,invitation,events,operation=null){
  const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
  // Older tabs would silently reject an over-base HP frame, or walk into a
  // closed gate. Keep mixed versions playable on the unaffected rule sets.
- const needsUpdate=(next,heads,party)=>heads||party&&next==='core';
+ const compatible=(next,heads,party,p)=>!(heads||party&&next==='core')||
+     p.northRules===1&&(!party||next!=='core'||p.bridgeLayout===1);
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
    const next=m.mapId??mapId,changed=next!==mapId;
    const nextHead=!coop&&(m.bigHead??bigHead)===true;
    if(Array.from(roster.values()).some(p=>p.id!==id&&(
-     needsUpdate(next,nextHead,coop)&&!p.northRules||changed&&(next==='yard'&&p.legacy||next==='duel'&&!p.duel)))){
+     !compatible(next,nextHead,coop,p)||changed&&(next==='yard'&&p.legacy||next==='duel'&&!p.duel)))){
      events.notice?.('房间里有旧版本玩家，请刷新游戏后重新加入。');return false;
    }
    if(!selectMap(next))return false;
@@ -319,7 +320,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=1;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -388,7 +389,7 @@ function createMatch(L,name,invitation,events,operation=null){
       (m.phase==='lobby'||Array.isArray(b.pos)&&b.pos.length===7&&b.pos.every(Number.isFinite))))return;
    const me=m.players.find(b=>b.id===id);
    if(!me){if(joined)events.error('已离开房间，请重新加入');return}
-   if(!isHost&&m.phase==='lobby'&&needsUpdate(m.mapId,m.bigHead,m.coop)&&m.northRules!==1){
+   if(!isHost&&m.phase==='lobby'&&!compatible(m.mapId,m.bigHead,m.coop,m)){
      events.error('房主还在使用旧版，请房主刷新游戏后重新开房。');return;
    }
    if(!isHost&&m.phase==='lobby')armory=m.armory===kit.length?kit.length:4;
@@ -524,7 +525,7 @@ function createMatch(L,name,invitation,events,operation=null){
  // Input snapshots carry a life number. Late packets from before a respawn
  // cannot move the new character back to the previous location.
  function validPosition(x,y,z,low,high){
-   if(L.lab.ladder.contains(x,y,z))return true;
+   if(L.lab.ladder.contains(x,y,z)||L.extra.north?.cable.contains(x,y,z))return true;
    return L.can(x,z,y,.35,null,low,high)&&y>=L.ground(x,z,.358,y)-.08&&
      L.airOK(x,z,y,L.ground(x,z,.362,y),high)&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
  }
@@ -754,12 +755,12 @@ function createMatch(L,name,invitation,events,operation=null){
        if(phase!=='lobby'||roster.size>=limit){
          net.send(other,{kind:'reject',full:roster.size>=limit});return;
        }
-       if(needsUpdate(mapId,bigHead,coop)&&m.northRules!==1||
+       if(!compatible(mapId,bigHead,coop,m)||
           coop&&m.coop!==2||mapId==='yard'&&m.maps!==1||mapId==='duel'&&(m.maps!==1||m.duel!==1)){
          net.send(other,{kind:'reject',update:true});
          events.notice?.('有玩家使用旧版，请把新版邀请链接发给对方。');return;
        }
-       b=member(other,m.name,coop||count(0)<=count(1)?0:1);b.northRules=m.northRules===1;b.legacy=m.maps!==1;b.duel=!b.legacy&&m.duel===1;b.loaded=m.mapId===mapId?mapId:'';
+       b=member(other,m.name,coop||count(0)<=count(1)?0:1);b.northRules=m.northRules;b.bridgeLayout=m.bridgeLayout;b.legacy=m.maps!==1;b.duel=!b.legacy&&m.duel===1;b.loaded=m.mapId===mapId?mapId:'';
        publish(true);return;
      }
      if(!b)return;
@@ -817,7 +818,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:1});
      }
    }
  }

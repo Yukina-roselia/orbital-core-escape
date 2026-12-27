@@ -52,7 +52,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
      if(hard){
        $('modeBasics').innerHTML=
          row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'可设血量和出发位置。选「好友合作」后发链接或邀请码，全队从同一区域出发。阵亡后可观战，全队阵亡则失败。')+
-         supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'北广场向北，西路通宿舍楼，中路过中控桥，东路进二员。两侧沙地可以绕行，注意屋顶狙击兵。':'留意身后和两翼。'))+
+         supplies+row('mapIcon','查找目标',chart+'和守卫。'+(base?'从北广场往西走到宿舍楼，往东沿黄管进二员。中控桥可走桥下或两侧楼梯，桥头上层有往返中控二楼的滑索。两侧沙地可以绕行。':'留意身后和两翼。'))+
          row('keys','武器切换',touch?'点武器栏切刀或换枪，AWM 支持三档倍率。':k('Digit3')+' 切刀，'+k('Digit4')+' AWM，'+k('Digit5')+' 霰弹枪。'+k('KeyV')+' 切换倍率。'+wheel);
      }
      if(base){

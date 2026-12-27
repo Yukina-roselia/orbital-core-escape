@@ -72,7 +72,7 @@ const mission=(()=>{
    duel:[[-9.15,-.35,0,2],[7.05,6.85,0,-1],null]
  };
  const districtEntries=entries.core.concat([
-   [-30,-85.5,-8,0],[.45,-101,-8,4],[20.4,-97.35,-8,2],[49.5,-88.45,-8,0]
+   [-30,-85.5,-8,0],[.45,-101,-8,4],[20.4,-97.35,-8,2],[49.5,-88.45,-8,4]
  ]);
  const entryList=L=>L.extra?.north?districtEntries:entries[L.id];
  function startLabel(id){return id==='core'?'总裁室':id==='yard'?'南闸':'南庭'}

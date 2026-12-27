@@ -759,6 +759,19 @@ function attachMovement(layout){
       let near=Math.max(0,((dx>=0?b.x1:b.x2)-x)*ix,((dy>=0?b.base:b.h)-y)*iy,((dz>=0?b.z1:b.z2)-z)*iz);
       if(near>dist)continue;
       let far=Math.min(((dx>=0?b.x2:b.x1)-x)*ix,((dy>=0?b.h:b.base)-y)*iy,((dz>=0?b.z2:b.z1)-z)*iz);
+      if(b.bank&&near<=far){
+        // Clip the shot against the two triangles of this sand cell. A
+        // coarse box alone would catch rounds above the downslope.
+        const q=b.bank,u=x-b.x1,v=z-b.z1;
+        for(let j=0;j<6;j+=3){
+          const den=dy-dx*q[j+1]-dz*q[j+2];
+          if(Math.abs(den)<1e-10)continue;
+          const t=(q[j]+q[j+1]*u+q[j+2]*v-y)/den;
+          const side=u+v+(dx+dz)*t;
+          if(t>=near-1e-6&&t<=far+1e-6&&(j?side>=1-1e-6:side<=1+1e-6))dist=Math.min(dist,Math.max(0,t));
+        }
+        continue;
+      }
       if(b.kind==='fin'){
         const slope=1.89/b.h,A=dz+dy*slope,B=b.z2-z-y*slope;
         if(A>0)far=Math.min(far,B/A);else if(A<0)near=Math.max(near,B/A);else if(B<0)continue;
@@ -953,14 +966,14 @@ function createExpansion(zones,hard=false){
    return '';
  }
  function level(group,x,z,y){
-   if(group==='north')return north.level(x,z,y);
+   if(group==='north'||north&&group==='road'&&north.southSpan(x,z))return north.level(x,z,y);
    if(group==='blue')return y>=-2.96?2:1;
    if(group==='spin')return z<2&&!(x> -38.15&&z> -1.9)?2:y>=-5.28?2:1;
    if(group==='fold')return y>=-1.03?3:y>=-3.24?2:1;
    return 1;
  }
  function zone(group,x,z,y){
-   if(group==='north')return north.zone(x,z,y);
+   if(group==='north'||north&&group==='road'&&north.southSpan(x,z)&&north.level(x,z,y)===2)return north.zone(x,z,y);
    if(group==='court')return first+(z< -16?14:z>16?16:15);
    if(group==='blue'){
      if(y< -6.02)return first+22;
@@ -1634,9 +1647,13 @@ function createExpansion(zones,hard=false){
  prop(8.86,28.73,3.41,2.71,C,.78,'palm');
  const north=hard?createNorthDistrict(zones,{begin,solid,surface,flight,roadY}):null;
  if(north){
+   // The upper crossing ends above the old forecourt. Keep the original
+   // road below, and give both sides the same landing and stair geometry.
    const seam=b=>b.z2>=-61&&b.z1<=-59;
    const ends=pieces.road.blocks.filter(seam);
-   pieces.road.blocks.push(...pieces.north.blocks.filter(seam));
+   pieces.road.blocks.push(...pieces.north.blocks.filter(b=>b.z2>=-61));
+   pieces.road.roofs.push(...pieces.north.roofs.filter(b=>b.z2>=-61));
+   pieces.road.floors.push(...pieces.north.floors.filter(f=>f.s>=-60));
    pieces.north.blocks.push(...ends);
  }
  // Door jambs are shared on both sides, even if the aperture is oblique.
@@ -1665,10 +1682,10 @@ function createExpansion(zones,hard=false){
    let best=-Infinity,next=Infinity;
    for(const f of pieces[k].floorsAt(x,z)){
      if(x<f.l-1e-6||x>f.r+1e-6||z<f.n-1e-6||z>f.s+1e-6)continue;
-     const h=f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
+     const h=f.elevation?f.elevation(x,z):f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
      if(h<=y+.185)best=Math.max(best,h);else next=Math.min(next,h);
    }
-      // A cable is not a floating floor. Movement in the shaft has its own
+   // A cable is not a floating floor. Movement in the shaft has its own
    // bounded height check and ends on the same decks used for walking.
    return best!==-Infinity?best:next;
  }
@@ -1693,18 +1710,21 @@ function createExpansion(zones,hard=false){
  }
  function nearRope(p){
    if(!p.onGround)return 0;
+   if(north&&p.z< -82)return north.cable.near(p);
    if(Math.abs(p.y-B)<.12&&Math.hypot(p.x-rope.x,p.z-rope.z)<1.49)return 1;
    const edge=p.x<rope.x?49.3-p.x:p.x-50.42;
    if(Math.abs(p.y-U)<.08&&edge>=-.001&&edge<2.03&&Math.abs(p.z-rope.z)<1.45)return -1;
    return 0;
  }
  function mountRope(p,dir){
+   if(north&&p.z< -82)return north.cable.mount(p,dir);
    const down=dir<0;
    p.ride={dir,time:down?rope.duration:0,x:down?rope.x:p.x,z:down?rope.z:p.z,
      end:down?p.x:rope.end,join:down?Math.abs(p.z-rope.z)/3.7:0,offset:p.z-rope.z};
    p.prone=false;p.onGround=false;p.peek=null;p.vx=p.vy=p.vz=0;
  }
  function ascend(p,dt){
+   if(p.ride.crossing)return north.cable.advance(p,dt);
    const r=p.ride,ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
    p.vx=p.vy=p.vz=0;p.onGround=false;
    if(r.join>0){
