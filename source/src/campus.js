@@ -35,10 +35,23 @@ function pavingAtlas(T){
 // prefix lets a camera outside a batch skip its far faces with one contiguous
 // draw, no buffer edits, extra draw calls or per-frame allocations. Sloped,
 // double-sided and transparent faces always retain their original coverage.
-function bindStaticIndex(T,g,indices,material){
+function bindStaticIndex(T,g,indices,material,foliage){
  const p=g.attributes.position.array,n=indices.length;
  const Index=p.length/3>65535?Uint32Array:Uint16Array;
  g.computeBoundingBox();
+ // Double-sided leaves cannot use the compass bins. Append a coarse grid
+ // to their shared index so switching distance never uploads new geometry.
+ if(foliage&&p.length/3%foliage.stride===0){
+   const {stride,indices:pattern,range}=foliage,kept=p.length/3/stride*pattern.length;
+   const index=new Index(n+kept);
+   index.set(indices);
+   for(let v=0,j=n;v<p.length/3;v+=stride){
+     for(let k=0;k<pattern.length;k++)index[j++]=v+pattern[k];
+   }
+   g.setIndex(new T.BufferAttribute(index,1));g.setDrawRange(0,n);
+   g.userData.detail={start:n,count:n,kept,range};
+   return;
+ }
  if(n<1250||material.transparent||material.side!==T.FrontSide){
    g.setIndex(new T.BufferAttribute(new Index(indices),1));return;
  }
@@ -110,8 +123,11 @@ function campusBuilder(T,scene,interior=null){
  const model=new T.Matrix4(),normal=new T.Matrix3(),unit=new T.Vector3(1,1,1);
  const pos=new T.Vector3(),size=new T.Vector3();
  const panels=new Map();
- let group,lighting;
- function layer(id){
+ let group,lighting,frame;
+ const site=new T.Matrix4();
+ function layer(id,placement){
+   frame=placement;
+   if(frame)site.makeRotationY(frame.yaw).setPosition(frame.ox,0,frame.oz);
    if(!groups[id]){let g=new T.Group();scene.add(g);groups[id]=g;batches.set(g,new Map())}
    group=groups[id];lighting=interior&&interior.groups.has(id)?interior.paint:null;
  }
@@ -144,6 +160,7 @@ function campusBuilder(T,scene,interior=null){
    const b=batch.get(m),off=b.p.length/3;
    const lit=!m.isMeshBasicMaterial||m.envMap,texture=m.map||m.isShaderMaterial;
    model.compose(p,rotation,scale);
+   if(frame)model.premultiply(site);
    if(lit){
      normal.getNormalMatrix(model);
      if(!g.attributes.normal)g.computeVertexNormals();
@@ -171,6 +188,9 @@ function campusBuilder(T,scene,interior=null){
    }
    const start=b.i.length;
    for(let i=0;i<(idx?idx.count:position.count);i++)b.i.push(off+(idx?idx.getX(i):i));
+   // The same feather texture is also used on non-grid backdrop geometry.
+   if(!start)b.foliage=g.userData.foliage;
+   else if(b.foliage!==g.userData.foliage)b.foliage=null;
    if(interior&&!m.transparent&&m.side===T.FrontSide){
      let x=scale.x,y=scale.y,z=scale.z;
      if(g!==cube){
@@ -190,8 +210,8 @@ function campusBuilder(T,scene,interior=null){
    for(const [parent,batch] of batches)for(const [m,b] of batch){
      const g=new T.BufferGeometry();
      for(const [key,a,dim] of [['position',b.p,3],['normal',b.n,3],['uv',b.uv,2],['color',b.c,3]])if(a.length)g.setAttribute(key,new T.Float32BufferAttribute(a,dim));
-     bindStaticIndex(T,g,b.i,m);
-     if(interior)addFarRange(T,g,b,m);
+     bindStaticIndex(T,g,b.i,m,interior&&b.foliage);
+     if(interior&&!b.foliage)addFarRange(T,g,b,m);
      g.computeBoundingSphere();const obj=new T.Mesh(g,m);
      obj.castShadow=!m.transparent&&!m.isMeshBasicMaterial;
      obj.receiveShadow=!m.isMeshBasicMaterial;
@@ -209,8 +229,9 @@ function campusBuilder(T,scene,interior=null){
  const walls=[],nearby=[];
  function box(x,y,z,w,h,d,m,ry=0,rz=0,rx=0){
    geom(cube,m,x,y,z,ry,rz,rx,w,h,d);
-   if(interior&&h>=2.3&&Math.max(w,d)>=3&&Math.min(w,d)>.07&&
+   if(interior&&!frame?.yaw&&h>=2.3&&Math.max(w,d)>=3&&Math.min(w,d)>.07&&
       !rx&&!ry&&!rz&&!m.transparent&&!m.alphaTest&&m.depthWrite!==false){
+     if(frame){x+=frame.ox;z+=frame.oz}
      const across=w>d;
      walls.push({group,across,pos:across?z:x,depth:Math.min(w,d)*.5,
        mid:across?x:z,half:Math.max(w,d)*.5-.08,base:y-h*.5+.08,top:y+h*.5-.08,
@@ -268,7 +289,10 @@ function campusBuilder(T,scene,interior=null){
    return false;
  }
  function cull(f,eye,blocked,zoom=1){
-   const distant=(mobile?58:82)*Math.max(zoom,1);
+   const magnification=Math.max(zoom,1),distant=(mobile?58:82)*magnification;
+   // Keep full leaf detail in both sniper scopes. At lower magnification
+   // use two metres of hysteresis to avoid flicker near the transition.
+   const plantZoom=magnification>=3.5?Infinity:magnification;
    if(walls.length)projectWalls(eye);
    for(const parent of batches.keys()){
      if(!parent.visible||parent===groups.horizon)continue;
@@ -279,7 +303,9 @@ function campusBuilder(T,scene,interior=null){
        const box=offset?translated.copy(g.boundingBox).translate(delta):g.boundingBox;
        mesh.visible=f.intersectsBox(box)&&(!blocked||!blocked(box))&&(!nearby.length||!covered(box,eye,nearby));
        if(mesh.visible){
-         const far=g.userData.detail&&box.distanceToPoint(eye)>distant;
+         const detail=g.userData.detail;
+         const far=detail&&box.distanceToPoint(eye)>(detail.range?
+           detail.range*plantZoom+(g.drawRange.start===0?2:0):distant);
          faceCamera(g,local,far);
        }
      }

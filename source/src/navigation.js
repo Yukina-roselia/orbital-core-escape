@@ -47,12 +47,15 @@ async function createNavigation(L,progress,collect){
  function links(cell,x,y,z){
    let bits=0;
    for(let q=first[cell];q<first[cell+1];q++){
-     if(Math.abs(y-Y[q])<=.185&&L.can((x+X[q])*.5,(z+Z[q])*.5,Math.min(y,Y[q]),.35))
+     // A 15 cm half-step can graze a rotated corner between clear nodes.
+     // Keep a 36 cm player clear even at the closest point of that arc.
+     if(Math.abs(y-Y[q])<=.185&&L.can((x+X[q])*.5,(z+Z[q])*.5,Math.min(y,Y[q]),.37))
        bits|=1<<(q-first[cell]);
    }
    return bits;
  }
  function survey(cell,x,z,levels){
+   if(shore&&z>98&&z<134&&shore.tornEdge(x,z))return;
    next:for(let k=0;k<levels.length;k++){
      const y=L.floorY(x,z,levels[k]);
      if(!Number.isFinite(y)||Math.abs(L.floorY(x,z,y)-y)>.01)continue;

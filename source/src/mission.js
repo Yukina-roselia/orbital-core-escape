@@ -56,9 +56,9 @@ const mission=(()=>{
  // Fallback for layouts built without the southern and western extensions.
  const districtPosts=[
    n=>n.z> -60&&n.z< -45, n=>n.z> -22&&n.z<16, n=>n.z>21,
-   n=>n.x< -23&&n.z< -82, n=>Math.abs(n.x)>10&&Math.abs(n.x)<23&&n.z< -82,
-   n=>n.x>34&&n.x<70&&n.z< -82, n=>Math.abs(n.x)<4.8&&n.z< -61&&n.z> -82&&n.y> -8.3,
-   n=>n.x>=70&&n.x<=109.5&&n.z< -54&&n.z>=-110, n=>n.x>70&&n.z> -46
+   n=>n.x< -83&&n.z< -62, n=>Math.abs(n.x)>10&&Math.abs(n.x)<23&&n.z< -82,
+   n=>n.x>53&&n.x<82&&n.z< -82, n=>Math.abs(n.x)<4.8&&n.z< -61&&n.z> -82&&n.y> -8.3,
+   n=>n.x>=96&&n.x<=135.5&&n.z< -54&&n.z>=-110, n=>n.x>96&&n.z> -46
  ];
  // Reassign existing actor slots, never their weapon or model. Leave 3, 4,
  // 3, 4, 3 indoors including one corner candidate in each building. Preserve
@@ -68,45 +68,56 @@ const mission=(()=>{
    [5,1, n=>n.z< -46],
    [5,44,n=>Math.abs(n.x)<16&&n.z> -29&&n.z<16],
    // Dorms, bank, control, bridge, sand and staff checkpoints.
-   [6,4, n=>n.x< -24&&n.z< -83],
-   [6,6, n=>n.x< -12&&n.z>=-82],
-   [6,8, n=>Math.abs(n.x)<9&&n.z< -99],
+   [6,4, n=>n.x< -83&&n.z< -63],
+   [6,6, n=>n.x>=-82&&n.x< -27&&n.z< -81],
+   [6,8, n=>Math.abs(n.x)<14&&n.z< -99],
    [6,9, n=>Math.abs(n.x)<5&&n.z> -83&&n.z< -61&&n.y> -8.3],
-   [6,14,n=>n.x>10&&n.x<34&&n.z< -83],
-   [6,16,n=>n.x>35&&n.x<55&&n.z< -82],
-   // Print shop, loading, cranes, assembly and both halves of the tank farm.
-   [6,19,n=>n.x>=81&&n.x<109&&n.z> -110&&n.z< -85],
-   [6,22,n=>n.x>56&&n.z< -96&&(n.x<80||n.z< -111)],
-   [6,26,n=>n.x>=64&&n.x<83&&n.z> -81&&n.z< -54],
-   [6,27,n=>n.x>=85&&n.z> -81&&n.z< -54],
-   [6,28,n=>n.x>70&&n.z>=-46&&n.z< -20],
-   [6,29,n=>n.x>70&&n.z>=-20],
+   [6,14,n=>n.x>24&&n.x<53&&n.z< -83],
+   [6,16,n=>n.x>53&&n.x<81&&n.z< -79],
+   // Factory checks use the same local axes as the buildings.
+   [6,19,n=>n.x>=81&&n.x<109&&n.z> -110&&n.z< -85,'factory'],
+   [6,22,n=>n.x>56&&n.z< -96&&(n.x<80||n.z< -111),'factory'],
+   [6,26,n=>n.x>=64&&n.x<83&&n.z> -81&&n.z< -54,'factory'],
+   [6,27,n=>n.x>=85&&n.z> -81&&n.z< -54,'factory'],
+   [6,28,n=>n.x>70&&n.z>=-46&&n.z< -20,'tanks'],
+   [6,29,n=>n.x>70&&n.z>=-20,'tanks'],
    // West parking, west gate and helipad. Guard the garden and ascent bridge.
-   [7,30,n=>n.x< -55&&n.z< -57],
-   [7,31,n=>n.x< -55&&n.z>=-57&&n.z< -14],
+   [7,30,n=>n.x< -116&&n.z< -57],
+   [7,31,n=>n.x< -74&&n.x> -116&&n.z>=-57&&n.z< -14],
    [7,32,n=>n.x< -72&&n.z>=-12&&n.z<24],
    [7,33,n=>n.x> -23&&n.x<12&&n.z>31&&n.z<=51],
-   [7,34,n=>Math.abs(n.x)<7&&n.z>=54&&n.z<87],
+   [7,34,n=>Math.abs(n.x)<5.8&&n.z>=-46&&n.z<22&&n.y> -4.5,'railway'],
    // Barge, transfer hall and south quay.
-   [7,35,n=>n.x< -83&&n.z>=30&&n.z<69],
-   [7,13,n=>n.x> -68&&n.x< -49&&n.z>45&&n.z<62],
-   [7,36,n=>n.x> -80&&n.x< -38&&n.z>=63&&n.z<76],
+   [7,35,n=>n.x< -83&&n.z>=30&&n.z<69,'pier'],
+   [7,13,n=>n.x> -68&&n.x< -49&&n.z>45&&n.z<62,'pier'],
+   [7,36,n=>n.x> -80&&n.x< -38&&n.z>=63&&n.z<76,'pier'],
    // Drop, test bay, north apron and south access road.
-   [7,37,n=>n.x>36&&n.x<48&&n.z>71&&n.z<83],
-   [7,38,n=>n.x>54&&n.x<92&&n.z>66&&n.z<88],
-   [7,45,n=>n.x>66&&n.z>50&&n.z<65],
-   [7,46,n=>n.x>=30&&n.z>=89],
+   [7,37,n=>n.x>36&&n.x<48&&n.z>71&&n.z<83,'testStand'],
+   [7,38,n=>n.x>54&&n.x<92&&n.z>66&&n.z<88,'testStand'],
+   [7,45,n=>n.x>66&&n.z>50&&n.z<65,'testStand'],
+   [7,46,n=>n.x>=30&&n.x<100&&n.z>=89&&n.z<=103,'testStand'],
    // Hangar, upper launch platform, control cabin and eastern tank yard.
-   [7,47,n=>n.x< -36&&n.z>=88],
-   [7,2, n=>n.x>=-36&&n.x< -9&&n.z>108&&n.z<132&&n.y> -4],
-   [7,48,n=>n.x> -34&&n.x< -9&&n.z>=132],
-   [7,49,n=>n.x>=0&&n.x<=14&&n.z>=88]
+   [7,47,n=>n.x< -36&&n.z>=88,'launchPad'],
+   [7,2, n=>n.x>=-36&&n.x< -9&&n.z>108&&n.z<132&&n.y> -4,'launchPad'],
+   [7,48,n=>n.x> -34&&n.x< -9&&n.z>=132,'launchPad'],
+   [7,49,n=>n.x>=0&&n.x<=14&&n.z>=88,'launchPad']
  ];
  const postCache=new WeakMap();
- function postPools(points){
+ function postPools(L,points){
    if(!postCache.has(points)){
      const lists=[];
-     for(const [sector,slot,inside] of fieldPosts)lists[slot]=points[sector].filter(inside);
+     const locations=new Map();
+     for(const n of points[7]){
+       const area=L.extra.coast.region(n.x,n.z,n.y);
+       if(!area)continue;
+       if(!locations.has(area.id))locations.set(area.id,[]);
+       locations.get(area.id).push(n);
+     }
+     for(const [sector,slot,inside,site] of fieldPosts){
+       const frame=(site==='factory'||site==='tanks')?L.extra.north[site]:L.extra.coast.areas.get(site)?.frame;
+       const source=sector===7&&site?(locations.get(site)||[]):points[sector];
+       lists[slot]=frame?source.filter(n=>inside({x:frame.U(n.x,n.z),z:frame.V(n.x,n.z),y:n.y})):source.filter(inside);
+     }
      postCache.set(points,lists);
    }
    return postCache.get(points);
@@ -123,13 +134,28 @@ const mission=(()=>{
    duel:[[-9.15,-.35,0,2],[7.05,6.85,0,-1],null]
  };
  const districtEntries=entries.core.concat([
-   [-30,-85.5,-8,0],[.45,-101,-8,4],[20.4,-97.35,-8,2],[49.5,-88.45,-8,4],
-   [74,-97.5,-8,4],[74,-67,-8,0],[74,-38,-8,0]
+   [-40,-85.5,-8,0,'dorm'],[.45,-101,-8,4],[35,-98.65,-8,2],[67.5,-88.45,-8,4],
+   [74,-97.5,-8,4,'factory'],[74,-67,-8,0,'factory'],[74,-38,-8,0,'tanks']
  ]);
  const coastEntries=districtEntries.concat([
-   [-76,36,-7.34,4],[-16,93,-7.34,4],[42,60,-7.34,4],[-77,-31,-7.34,4]
+   [-76,36,-7.34,4,'pier'],[-16,93,-7.34,4,'launchPad'],[42,60,-7.34,4,'testStand'],[-100.5,-26.5,-7.34,4]
  ]);
- const entryList=L=>L.extra?.coast?coastEntries:L.extra?.north?districtEntries:entries[L.id];
+ const placed=new WeakMap();
+ function sites(L){
+   if(!placed.has(L)){
+     const {coast,north}=L.extra;
+     const convert=([x,z,y,turn,site])=>{
+       if(!site)return turn==null?[x,z,y]:[x,z,y,turn];
+       const frame=site==='dorm'?north.parcels.dorm:(site==='factory'||site==='tanks')?north[site]:coast.areas.get(site).frame;
+       const q=frame.point(x,z,y);
+       if(turn!=null)q.push(turn-frame.yaw*4/Math.PI);
+       return q;
+     };
+     placed.set(L,{entries:(coast?coastEntries:districtEntries).map(convert),drops:(coast?coastDrops:districtDrops).map(convert)});
+   }
+   return placed.get(L);
+ }
+ const entryList=L=>L.extra?.north?sites(L).entries:entries[L.id];
  function startLabel(id){return id==='core'?'总裁室':id==='yard'?'南闸':'南庭'}
  function pads(L,seed,randomStart=false){
    if(!randomStart)return L.teamPads?.[0]||[0,-1.33,1.33,-2.66].map(d=>[L.spawn.x+d,L.spawn.z,0,L.spawn.angle]);
@@ -168,7 +194,7 @@ const mission=(()=>{
      [[37.35,3.75,-4.2],[66.15,14.55,-5],[55.35,-6.15,-4.2],[29.25,-10.65,-4.2],[50.85,10.05,-4.2],[41.85,-7.95,-4.2],[65.25,2.85,-5],[29.25,10.95,0]],
      [[-49.95,16.35,-3.34],[-16.65,12.75,-3.34],[-40.05,-7.95,-7.34],[-31.95,28.05,-3.34],[-33.75,9.15,-7.34],[-52.65,1.05,-7.34],[-44.55,28.05,-3.34],[-39.15,19.05,-7.34]],
      [[30.15,-34.05,-1.4],[52.65,-15.15,0.47],[51.75,-43.95,-1.4],[34.65,-15.15,0.47],[52.65,-28.65,-5.4],[37.35,-44.85,-5.4],[39.15,-25.95,-5.4],[25.65,-20.55,-1.4]],
-     [[39.15,19.95,-5],[-27.45,-49.35,-10.6],[49.95,-58.35,-5.4],[-22.95,28.95,-7.34],[5.85,-14.25,-5.4],[5.85,-55.65,-8],[7.65,22.65,-7.34],[67.05,28.05,-5],[-51.75,-56.55,-10.6],[28.35,-47.55,-5.4]]
+     [[39.15,19.95,-5],[-27.45,-49.35,-10.6],[49.95,-58.35,-5.4],[-22.95,28.95,-7.34],[5.85,-14.25,-5.4],[5.85,-55.65,-8],[7.65,22.65,-7.34],[54.15,22.65,-5],[-51.75,-56.55,-10.6],[28.35,-47.55,-5.4]]
    ],
    yard:[
      [[-5.25,-3.45,0],[15.45,16.35,0],[16.35,-16.95,0],[-16.95,-16.95,0],[-1.65,13.65,0],[-16.95,8.25,0],[10.95,0.15,0],[1.05,-16.95,0],[-16.95,-3.45,0],[7.35,9.15,0],[-0.75,4.65,0],[-7.95,-16.95,0]]
@@ -178,21 +204,21 @@ const mission=(()=>{
    ]
  };
  const districtDrops=[
-   [-41.53,-105.59,-4.4],[-46.05,-99,-8],[-30,-99.25,-8],[-14.89,-91.56,-8],
-   [2.98,-108.71,-8],[-7.75,-68,-10.6],[19,-105,-8],[38.52,-92.73,-8],[49.4,-106.42,-8],
-   [72.6,-85.4,-8],[90,-97.5,-4.4],[99.7,-67,-4.4],[73.8,-65.4,-8],
-   [82.1,-11.85,-4.4],[104,-24.95,-8]
+   [-41.53,-105.59,-4.4,null,'dorm'],[-46.05,-99,-8,null,'dorm'],[-30,-99.25,-8,null,'dorm'],[-14.89,-91.56,-8],
+   [2.98,-108.71,-8],[-7.75,-68,-10.6],[38,-105,-8],[56.52,-92.73,-8],[67.4,-106.42,-8],
+   [72.6,-85.4,-8,null,'factory'],[90,-97.5,-4.4,null,'factory'],[99.7,-67,-4.4,null,'factory'],
+   [73.8,-65.4,-8,null,'factory'],[82.1,-11.85,-4.4,null,'tanks'],[104,-24.95,-8,null,'tanks']
  ];
  const coastDrops=districtDrops.concat([
-   [-65,50,-3.74],[-91,50,-7.34],[69,86,-3.74],[81,59,-7.34],
-   [-18,135,-3.74],[-44,111,-3.74],[-88,-70,-8],[1,42,-7.34]
+   [-65,50,-3.74,null,'pier'],[-91,50,-7.34,null,'pier'],[69,86,-3.74,null,'testStand'],[81,59,-7.34,null,'testStand'],
+   [-18,135,-3.74,null,'launchPad'],[-44,111,-3.74,null,'launchPad'],[-134,-79,-4.4],[1,42,-7.34]
  ]);
  const supplyCount=L=>Math.max(1,L.supply.length-2);
  function drops(L,seed){
    const rand=rng(seed^0x2d71bb53),zones=supplyZones[L.id].slice();
    const count=supplyCount(L),out=[];
    const peripheral=L.extra?.north?Math.floor(rand()*count):-1;
-   const outside=L.extra?.coast?coastDrops:districtDrops;
+   const outside=L.extra?.north?sites(L).drops:null;
    for(let i=0;i<count;i++){
      if(i===peripheral){out.push(outside[Math.floor(rand()*outside.length)]);continue}
      const zone=zones.splice(Math.floor(rand()*zones.length),1)[0];
@@ -243,7 +269,7 @@ const mission=(()=>{
    }
    // A spawn must share the same walkable network as the main plaza.
    const outdoorIsland=L.arena?null:points[5].find(n=>n.z< -45&&Math.abs(n.x)<7)?.island;
-   const pools=L.extra?.coast?postPools(points):null,occupied=[];
+   const pools=L.extra?.coast?postPools(L,points):null,occupied=[];
    // Keep the inner loop on three coordinates per guard. Actor objects have
    // different layouts for every weapon and include full combat state.
    const verticalWeight=pools?3:1.6;

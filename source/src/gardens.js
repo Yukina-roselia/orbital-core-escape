@@ -79,6 +79,20 @@ function createGardens(K){
       c.fillStyle=i%2?'#ffffff25':'#20202022';c.fillRect(w*rnd(),h*rnd(),1,128);
     }
   });
+  // Reuse the same coloured vertices and UVs at distance. Every blade keeps
+  // its root, centre fold and tip. Trunks keep the flared base and crown.
+  function farGrid(width,height,columns,rows,range){
+    const indices=[];
+    for(let j=1;j<rows.length;j++)for(let i=1;i<columns.length;i++){
+      const a=width*rows[j-1],b=width*rows[j],l=columns[i-1],r=columns[i];
+      indices.push(a+l,a+r,b+r,a+l,b+r,b+l);
+    }
+    return {stride:width*height,indices,range};
+  }
+  const frondSteps=K.mobile?5:9,bladeSteps=K.mobile?3:6;
+  const fronds=farGrid(3,frondSteps+1,[0,1,2],K.mobile?[0,2,3,5]:[0,3,6,9],K.mobile?46:62);
+  const blades=farGrid(3,bladeSteps+1,[0,1,2],K.mobile?[0,1,3]:[0,2,4,6],K.mobile?32:44);
+  const trunks=farGrid(13,12,[0,2,4,6,8,10,12],[0,1,3,6,8,9,11],K.mobile?48:68);
   function patch(){
     const p=[],rgb=[],uv=[],idx=[];
     function v(x,y,z,u,t,clr,k){
@@ -86,8 +100,9 @@ function createGardens(K){
       return p.length/3-1;
     }
     function quad(i,row){idx.push(i-row-1,i-row,i,i-row-1,i,i-1)}
-    function send(mat,x,y,z){
+    function send(mat,x,y,z,grid){
       const g=new T.BufferGeometry();
+      if(grid)g.userData.foliage=grid;
       for(const [key,a,n] of [['position',p,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(key,new T.Float32BufferAttribute(a,n));
       g.setIndex(idx);g.computeVertexNormals();mesh(g,mat,x,y,z);
     }
@@ -106,7 +121,7 @@ function createGardens(K){
         if(i&&j)trunk.quad(id,13);
       }
     }
-    trunk.send(bark,x,y,z);
+    trunk.send(bark,x,y,z,trunks);
     const shift=h*sin(.71*1.9);
     // Curve the fronds in three dimensions and fold each side over its own midrib.
     for(let j=0;j<33;j++){
@@ -118,7 +133,7 @@ function createGardens(K){
         t<.43?pick([0x778324,0x7d8116,0x59711c,0x697c17]):
         pick([0x869a1f,0xa8af1d,0x8eac1b,0x7e9617]));
       const width=h*(dead?.04:.058+.025*rnd()),curl=(rnd()-.5)*.11;
-      const segments=K.mobile?5:9;
+      const segments=frondSteps;
       for(let k=0;k<=segments;k++){
         const f=k/segments,dist=f*spread;
         const yy=h*(.66+.08*t+rise*f-bend*f*f);
@@ -132,7 +147,7 @@ function createGardens(K){
         }
       }
     }
-    crown.send(feather,x,y,z);
+    crown.send(feather,x,y,z,fronds);
   }
   function bush(x,y,z,h,red=false){
     const clump=patch(),start=rnd()*PI;
@@ -142,7 +157,7 @@ function createGardens(K){
       const base=new T.Color(red?pick([0x9f2c0b,0xc03d0e,0xc95519,0x9c5b16]):
         pick([0x959b18,0x677e18,0x789219,0x819127,0x9ca622]));
       const radius=(.06+.045*rnd())*h;
-      const segments=K.mobile?3:6;
+      const segments=bladeSteps;
       for(let k=0;k<=segments;k++){
         const f=k/segments,dist=h*d*f,high=h*(rise*f+4*arc*f*(1-f));
         const wid=radius*(k===segments?.016:.42+.58*sin(f*PI));
@@ -153,7 +168,7 @@ function createGardens(K){
         }
       }
     }
-    clump.send(lance,x,y,z);
+    clump.send(lance,x,y,z,blades);
   }
   function hedge(x,y,z,w,d,h){
     const clip=patch();

@@ -156,7 +156,7 @@ function detailBlackWing(K,G,plan,A){
  mesh(new T.PlaneGeometry(2.323,.711),whitepaint,38,H+.044,10.68,0,0,-half);
  // Exterior forecourt and sunlit glass entrance, visible from the stair.
  for(const x of [61.333,64.917]){
-   box(x,B+.011,20.39,.089,.018,16.398,ice);
+   box(x,B+.011,plan.coast?16.49:20.39,.089,.018,plan.coast?8.598:16.398,ice);
    box(x,B+.012,13.269,.268,.027,2.466,steel);
    for(const z of [14.55,17.23]){
      cyl(x,B+.328,z,.089,.653,dark,12);cyl(x,B+.573,z,.091,.071,silver,12);
@@ -168,17 +168,18 @@ function detailBlackWing(K,G,plan,A){
  box(54.5,B+1.08,12.445,7.026,.144,.845,green);
  box(54.51,1.689,12.236,6.978,11.66,.243,steel);
  for(let i=0;i<8;i++)box(51.789+i*.745,1.489,12.512,.472,10.672,.617,0x818d92,-.128);
- box(62.945,5.719,12.113,10.092,4.86,.638,0x56636d);
- for(let i=0;i<27;i++)box(58.166+i*.365,5.713,12.475,.083,4.706,.148,iron);
+ const top=plan.coast?6.52:8.149,lip=3.289;
+ box(62.945,(top+lip)/2,12.113,10.092,top-lip,.638,0x56636d);
+ for(let i=0;i<27;i++)box(58.166+i*.365,(top+lip)/2,12.475,.083,top-lip-.154,.148,iron);
  box(63.08,1.439,12.925,10.113,.287,2.172,iron);
  for(const x of [59.09,63.061,66.84])fixture(x,1.329,13.31,2.177);
  box(63.05,1.455,14.027,9.993,.096,.078,green);
  box(63.08,2.533,12.352,7.926,1.63,.368,frame);
  plate(63.08,2.54,12.56,5.692,'H4   /   参观入口','VISITOR   ENTRANCE',0,'#9be782');
  // Keep the H4 exterior pilaster on the solid return beside the new bridge.
- for(const z of [17.39,plan.coast?28.12:25.66]){
-   box(67.91,-1.773,z,.271,5.458,1.33,iron);
-   box(67.761,-.293,z,.096,1.44,.698,green);
+ for(const [x,z] of [[67.91,17.39],plan.coast?[60.91,28.12]:[67.91,25.66]]){
+   box(x,-1.773,z,.271,5.458,1.33,iron);
+   box(x-.149,-.293,z,.096,1.44,.698,green);
  }
  for(let j=0;j<7;j++)box(51+.743*j,B+.019,22.075,.399,.016,3.399,ice);
  // Seams are drawn once from a common group for both maps.

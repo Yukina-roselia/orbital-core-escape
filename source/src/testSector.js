@@ -29,16 +29,30 @@ function createTestSector(S){
  slab(30,50,65,89,F,0x899699);
  slab(94,100,65,89,F,0x899699);
  slab(30,100,89,103,F,0x899699);
+ // The launch causeway stays on its original line. This offset apron
+ // mates the 7 m south portal to rail coordinates (50.1..57.1,60).
+ slab(58.5,72.1,103,111.7,F,0x899699);
+ rail(58.5,103,58.5,111.7,F);rail(72.1,103,72.1,111.7,F);
+ rail(58.5,111.7,64,111.7,F);rail(71,111.7,72.1,111.7,F);
  for(const [l,r,n,s] of [[50,94,65,84.2],[50,94,87.8,89],[57.2,86.8,84.2,87.8]])
    slab(l,r,n,s,F,0x515f69);
- for(const [l,r] of [[30,38],[46,76],[86,100]])rail(l,50.09,r,50.09,F);
+ // Leave the entire width of the eastern portal clear of the last
+ // oxidizer tank. Derive rail breaks, markings and lintels from it.
+ const eastGate=82.5,eastHalf=3.5;
+ for(const [l,r] of [[30,38],[46,eastGate-eastHalf],[eastGate+eastHalf,100]])rail(l,50.09,r,50.09,F);
  for(const [n,s] of [[50,55],[63,92],[99,103]])rail(30.09,n,30.09,s,F);
- rail(99.91,50,99.91,103,F);rail(30,102.91,100,102.91,F);
+ // The outer service apron follows the angled sea wall. Preserve the
+ // two perimeter lanes and a direct crossing from the test bay.
+ const apron=[[100,54],[115,63],[114,95],[100,103]];
+ S.plaza(apron,F,0x7d8a8f);
+ for(let i=1;i<apron.length;i++)rail(...apron[i-1],...apron[i],F);
+ for(const [n,s] of [[50,55],[63,71.2],[82,92],[99,103]])rail(99.91,n,99.91,s,F);
+ rail(30,102.91,58.5,102.91,F);rail(65.5,102.91,100,102.91,F);
 
  // Raised wayfinding portals. The posts are outboard of the bridge rails.
- const gates=[[42,50.61,8,0],[81,50.61,10,1],[30.61,59,8,2],[30.61,95.5,7,3]];
+ const gates=[[42,50.61,8,0],[eastGate,50.61,2*eastHalf,1],[30.61,59,8,2],[30.61,95.5,7,3],[62,102.44,7,4]];
  for(const [x,z,w,id] of gates){
-   const along=id<2;
+   const along=id<2||id===4;
    for(const k of [-1,1]){
      const u=k*(w*.5+.19);
      prop(x+(along?u:0),z+(along?0:u),.38,.38,F,4.62,navy);
@@ -55,9 +69,10 @@ function createTestSector(S){
  const cranePosts=[[52.6,52.4],[52.6,57.3],[70.4,52.4],[70.4,57.3]];
  for(const [x,z] of cranePosts)prop(x,z,.44,.56,F,6.58,yellow);
  beam(52.14,70.86,54.35,55.35,F+6.58,F+7.36,yellow);
- prop(61.5,54.85,14.92,4.26,F,.67,navy);
- prop(61.5,54.85,14.45,3.88,F+.67,3.03,false);
- prop(61.5,54.85,14.1,2.34,F+3.7,.4,false).caseTop=false;
+ const skid=57.8;
+ prop(skid,54.85,7.2,4.26,F,.67,navy);
+ prop(skid,54.85,6.9,3.88,F+.67,3.03,false);
+ prop(skid,54.85,6.64,2.34,F+3.7,.4,false).caseTop=false;
 
  // Each portal has a real opening up to its lintel. The west and east bays
  // have a cargo opening beside the independent stairs to the control deck.
@@ -77,6 +92,9 @@ function createTestSector(S){
    wall(prev,94,z-.13,z+.13,F,R,zinc);
  }
  beam(49.55,94.45,64.55,89.45,R,R+.36,slate);
+ // Keep the lower cargo wings and stairs intact under the central cap.
+ const roofTop=R+1.26;
+ beam(57.3,86.7,61.7,92.3,R+.36,roofTop,slate);
  // Overhead travelling rails and the load block. Keep the high flight path
  // and the long view from the observation desk free of stray collision.
  for(const z of [68.5,81.6])beam(50,94,z-.17,z+.17,F+8.03,F+8.47,navy);
@@ -132,18 +150,31 @@ function createTestSector(S){
  // Slotted flame deflector opposite the bell. The service path between
  // nozzle and deflector is wide enough to cross the firing axis on foot.
  for(let i=0;i<4;i++)prop(87.38+i,77,1,8,F,1.21+i*1.68,i%2?slate:navy);
- const fuelRacks=[[57.8,100.59],[61.1,100.59],[64.4,100.59]];
- for(const [x,z] of fuelRacks)prop(x,z,2.71,2.71,F,4.85,false).rounding=1.355;
+ // Tank centre lines also drive the pipework and equipment markings.
+ const fuelRacks=[
+   {y:roofTop,r:1.55,rows:[[74.7,60.8,65],[79.2,60.8,65],[84.2,60.8,65],[88.95,60.8,65]]},
+   {y:F,r:1.355,rows:[[51.9,63.7,73.3],[56.3,63.7,73.3],[52.1,77.35]]},
+   {y:F,r:1.355,rows:[[109.5,62.4,69.9]]}
+ ];
+ for(const {y,r,rows} of fuelRacks)for(const [z,...xs] of rows)for(const x of xs)
+   prop(x,z,2*r,2*r,y,4.85,false).rounding=r;
+ // Flatbed service truck. The cab, engine pallet and lower bed are
+ // separate colliders so the empty tail and the gap above it stay usable.
+ const truckX=110.65,truckZ=79.5;
+ prop(truckX,truckZ,2.68,8.24,F,1.13,false);
+ prop(truckX,truckZ-2.93,2.58,2.38,F+1.13,1.72,false);
+ prop(truckX,truckZ+1.11,2.19,3.92,F+1.13,1.04,false);
  const cases=[
-   [34.63,53.06,2.88,1.74,1.57],[49.63,55.29,2.6,2.42,1.68],[73.91,55.82,2.2,3.1,1.27],
+   [34.63,53.06,2.88,1.74,1.57],[49.63,55.29,2.6,2.42,1.68],[69,53.82,2.2,3.1,1.27],
    [89.38,54.2,3.9,2.13,1.61],[90.2,60.28,2.45,2.32,1.08],[93,60.28,2.41,2.32,2.13],
-   [38,65.73,2.5,3.25,1.75],[47.22,62.88,3.79,1.67,1.17],[34.5,85.55,3.44,2.33,1.75],
+   [38,65.73,2.5,3.25,1.75],[50.22,62.88,3.79,1.67,1.17],[34.5,85.55,3.44,2.33,1.75],
    [45.9,89.23,2.67,1.55,1.08],[47.87,89.23,1.17,1.55,1.73],[38.82,100.3,2.3,1.41,1.04],
    [51.82,68.27,2.5,2.18,1.28],[63.93,69.71,3.5,1.95,1.01],[75.91,66.51,2.04,1.74,1.8],
    [90.6,68.35,3.41,2.62,1.47],[53.64,81.81,3.51,1.82,1.23],[66.41,85.55,4.03,1.95,1.53],
    [79.61,87.32,2.22,2.25,1.04],[95.8,82.25,1.41,2.73,1.25],
    [53.34,92.08,4.44,2.47,1.58],[67.95,91.1,2.41,1.7,1.04],[73.64,99.65,2.74,2,1.74],
-   [90.56,93.04,4.39,2.09,1.89],[95.87,100.09,3.09,2.19,1.15]
+   [90.56,93.04,4.39,2.09,1.89],[95.87,100.09,3.09,2.19,1.15],
+   [108.55,66.26,2.95,1.89,1.41],[110.45,90.62,2.67,2.11,1.19],[108.47,90.55,1.24,1.94,1.85]
  ];
  for(const [i,[x,z,w,d,h]] of cases.entries())crate(x,z,w,d,F,h,[0x768791,0xa89c87,0x527488,0x8faba9][i%4]);
 
@@ -160,8 +191,8 @@ function createTestSector(S){
    // Eight signs and the stencil share a single cutout atlas. Reusing its
    // UV windows keeps the sign set at one draw on both editions.
    const labels=[
-     ['黑室','CORE  /  H4'],['罐装区','TANK FARM'],['中心花园','GARDEN'],['发射区','LAUNCH PAD'],
-     ['水平试车场','T-07    HOT FIRE TEST'],['丢包点','D-1   BAG DROP'],['试车控制室','02   TEST CONTROL'],['排焰区','JET DEFLECTOR']
+     ['黑室','CORE  /  H4'],['东区吊桥','EAST BRIDGE'],['中心花园','GARDEN'],['发射区','LAUNCH PAD'],
+     ['水平试车间','T-07    HOT FIRE TEST'],['丢包点','D-1   BAG DROP'],['试车控制室','02   TEST CONTROL'],['排焰区','JET DEFLECTOR']
    ];
    const atlas=K.stamp((c,w,h)=>{
      c.scale(w/1024,h/768);
@@ -206,8 +237,13 @@ function createTestSector(S){
    }
    // Quay edge, guiding paint and direction boards.
    B(65,-1.86,76.5,69.97,3.32,52.97,slate);
+   // Cover every rotated T-joint with a shallow steel expansion plate.
+   // The end of the pier meets a much longer slab at each threshold.
+   for(const [x,z,w,d] of [[42,50,8,.16],[eastGate,50,eastHalf*2,.16],
+       [30,59,.16,8],[30,95.5,.16,7],[100,78.5,.16,49],[62,103,7,.16],[67.5,111.7,7,.16]])
+     B(x,.005,z,w,.014,d,slate);
    for(const [x,z,w,id] of gates){
-     const a=id<2?0:half;
+     const a=id<2||id===4?0:half;
      for(const k of [-1,1]){
        const u=k*(w*.5+.19),px=x+u*cos(a),pz=z-u*sin(a);
        B(px,.66,pz,.4,1.32,.4,yellow);
@@ -215,13 +251,19 @@ function createTestSector(S){
        B(px,4.65,pz,.41,.16,.41,blue);
      }
      tag(id,x+.23*sin(a),4.66,z+.23*cos(a),4.4,a);
-     tag(id===0||id===2?5:4,x-.23*sin(a),4.66,z-.23*cos(a),4.4,a+PI);
+     tag(id===4?3:id===0||id===2?5:4,x-.23*sin(a),4.66,z-.23*cos(a),4.4,a+PI);
      B(x,4.34,z,w*.72,.095,.15,white,a);
    }
    for(const k of [-1,1]){
      line(42+k*2.96,61, .11,22,ivory);line(42+k*2.96,88.4,.11,14,ivory);
-     line(81+3*k,57.5,.13,15,ivory);
-     line(65,95.5+2.82*k,69.4,.14,ivory);line(55.43,59+2.13*k,50.72,.13,yellow);
+     line(eastGate+(eastHalf-.72)*k,57.5,.13,15,ivory);
+     if(k<0)line(65,92.68,69.4,.14,ivory);
+     else {
+       line(44.72,98.32,28.84,.14,ivory);
+       line(82.28,98.32,34.84,.14,ivory);
+     }
+     line(62+k*2.86,100.66,.14,4.69,ivory);
+     line(55.43,k<0?58.12:61.13,50.72,.13,yellow);
      line(50.66,77+k*3.19,19.11,.11,yellow);
      line(71.55,77+k*3.47,22.7,.12,yellow);
      line(58+2.27*k,77,.12,23.5,ivory);
@@ -230,6 +272,62 @@ function createTestSector(S){
    for(const z of [63.45,90.55])for(let i=0;i<6;i++)line(56.02+i*.79,z,.39,1.15,ivory);
    for(let i=0;i<11;i++)line(32+i*6.3,95.5,2.73,.12,yellow);
    for(const [x,z,w,d] of cases)patch(x+.24,F,z-.14,w*1.86,d*1.94);
+   // Service apron. Only paint marks the vehicle bay. Walkers can cut
+   // through the central opening or continue beside the retaining wall.
+   for(let i=1;i<apron.length;i++){
+     const [x,z]=apron[i-1],[u,v]=apron[i],d=Math.hypot(u-x,v-z);
+     B((x+u)*.5,.022,(z+v)*.5,d,.014,.14,yellow,Math.atan2(z-v,u-x));
+   }
+   for(const k of [-1,1]){
+     line(truckX+k*2.04,truckZ,.19,12.08,teal);
+     line(truckX,truckZ+k*6.04,4.27,.19,teal);
+     for(let i=-2;i<=2;i++)line(truckX+i*.8,truckZ+7*k,.39,.78,ivory);
+   }
+   for(let i=0;i<7;i++)line(103.6,62+i*5,.13,2.43,yellow);
+   for(const z of [59,77,95.5])line(100,z,3.5,.12,yellow);
+   // A cab-over utility carrier with a strapped generator on the flatbed.
+   const truck=(dx,y,dz,w,h,d,m)=>B(truckX+dx,y,truckZ+dz,w,h,d,m);
+   patch(truckX,F,truckZ,4.37,10.6);
+   truck(0,.647,0,2.06,.68,8.09,dark);
+   truck(0,1.017,0,2.68,.224,8.24,slate);
+   truck(0,1.59,-2.93,2.58,.94,2.38,yellow);
+   truck(0,2.39,-2.93,2.49,.75,2.31,navy);
+   truck(0,2.78,-2.93,2.58,.14,2.38,yellow);
+   truck(0,2.91,-2.41,.68,.12,.29,amber);
+   truck(0,1.56,-4.123,1.48,.61,.069,ink);
+   for(const y of [1.41,1.56,1.71])truck(0,y,-4.163,1.39,.042,.025,slate);
+   truck(0,2.38,-4.086,.071,.68,.05,dark);
+   truck(0,2.699,-4.124,2.59,.086,.16,slate);
+   truck(0,.68,4.055,2.54,.16,.093,steel);
+   sign(truckX,F+.688,truckZ+4.106,1.66,.124,hazard);
+   truck(0,1.65,1.11,2.19,1.04,3.92,teal);
+   truck(0,2.13,1.11,2.22,.1,3.94,zinc);
+   truck(0,1.631,3.074,1.51,.64,.051,navy);
+   for(let i=-2;i<=2;i++)truck(i*.261,1.631,3.106,.036,.59,.031,steel);
+   truck(0,2.218,1.11,1.39,.09,1.41,slate);
+   for(let i=-2;i<=2;i++)truck(0,2.262,i*.22+1.11,1.18,.038,.096,navy);
+   const tire=new T.CylinderGeometry(.46,.46,.41,mobile?8:12);
+   const hub=new T.CylinderGeometry(.225,.225,.065,8);
+   for(const k of [-1,1]){
+     truck(k*1.212,2.39,-4.016,.14,.72,.14,yellow);
+     truck(k*1.23,2.39,-2.01,.11,.72,.47,yellow);
+     truck(k*1.212,1.12,1.19,.14,.18,5.86,yellow);
+     truck(k*1.298,1.39,-2.931,.043,.154,2.35,rust);
+     truck(k*1.295,1.835,-2.36,.061,.074,.343,slate);
+     truck(k*1.296,2.435,-3.748,.381,.065,.073,dark);
+     truck(k*1.482,2.32,-3.782,.157,.34,.089,slate);
+     truck(k*1.216,.601,.42,.18,.37,1.61,steel);
+     truck(k*1.348,.99,1.114,.038,.079,4.65,ivory);
+     truck(k*.989,1.398,-4.128,.42,.21,.056,white);
+     truck(k*.988,.89,4.119,.43,.19,.063,red);
+     truck(k*1.098,1.67,1.11,.054,.65,2.03,ink);
+     for(let i=-2;i<=2;i++)truck(k*1.13,1.67,1.11+i*.32,.063,.65,.089,slate);
+     truck(0,1.68,1.11+k*1.43,2.249,1.094,.137,rust);
+     for(const dz of [-3,1.96,3.17]){
+       mesh(tire,ink,truckX+k*1.13,F+.46,truckZ+dz,0,half);
+       mesh(hub,steel,truckX+k*1.334,F+.46,truckZ+dz,0,half);
+     }
+   }
    // Bag-transfer awning with illuminated perimeter blades, a handling
    // rack and a large physical marker that's visible from either bridge.
    patch(42,F,77,18,15);
@@ -305,6 +403,19 @@ function createTestSector(S){
        for(let i=0;i<6;i++)B(x+k*.31,4.19+.5*i,v,.05,.21,.93,slate);
      }
    }
+   // Cooling intakes for the turbine hall. Use the same solid wall spans
+   // as the three south openings, leaving the full doorway width clear.
+   for(const [l,r] of [[50,57.28],[61.6,71.3],[75.5,82.4],[86.5,94]]){
+     const x=l+2.37,m=(l+r)*.5;
+     B(m,.67,89.162,r-l-.58,1.34,.056,teal);
+     B(m,1.425,89.162,r-l-.58,.083,.056,slate);
+     B(x,4.71,89.17,2.74,1.29,.12,slate);
+     B(x,4.71,89.24,2.56,1.13,.047,dark);
+     for(let i=0;i<5;i++)B(x,4.32+i*.2,89.277,2.52,.078,.081,steel,0,0,-.21);
+     B(x-1.543,4.07,89.207,.161,8.14,.158,navy);
+     B(x-1.543,1.29,89.222,.178,.48,.18,yellow);
+     B(x+.989,4.004,89.211,.524,.089,.099,yellow);
+   }
    // Truss lines over the traverse. The upper galleries face the rig.
    for(const x of [51,59,67,75,83,91]){
      B(x,9.65,77,.22,1.01,24,slate);
@@ -315,10 +426,19 @@ function createTestSector(S){
        B(x,8.91,z,4.58,.06,.3,white);
      }
    }
+   const cap=roofTop-F;
+   for(const k of [-1,1]){
+     B(72,cap-.29,77+k*15.31,29.47,.23,.13,teal);
+     B(72+k*14.71,cap-.29,77,.13,.23,30.63,teal);
+     B(72,cap,77+k*15.28,29.55,.13,.22,ivory);
+     B(72+k*14.69,cap,77,.22,.13,30.64,ivory);
+     for(const x of [58.9,65.5,72.1,78.7,85.3])
+       brace(x,9.24,77+k*12.38,x,cap-.98,77+k*15.11,.145,steel);
+   }
    for(const z of [67.2,73,79.2,85.28]){
-     B(72,10.64,z,31.4,.35,2.14,steel);
-     B(72,10.88,z,30.8,.15,1.93,navy);
-     for(let i=0;i<8;i++)B(58.35+i*3.9,11.01,z,3.74,.27,1.85,0x48788c,0,0,.11);
+     B(77.1,cap+.13,z,17.48,.35,2.14,steel);
+     B(77.1,cap+.37,z,17.14,.15,1.93,navy);
+     for(let i=0;i<5;i++)B(70.25+i*3.43,cap+.5,z,3.31,.27,1.85,0x48788c,0,0,.11);
    }
 
    for(const k of [-1,1]){
@@ -445,18 +565,18 @@ function createTestSector(S){
 
    // The transfer vessel echoes the trial hardware without a second nozzle.
    const tank=(x,r,w,c)=>cylinder(x,2.32,54.85,r,w,c,N,half);
-   tank(61.5,1.79,14.18,ivory);
-   for(const x of [54.5,55.67,58.91,62.1,65.29,67.33,68.5]){
-     tank(x,1.89,.19,slate);
-     if(x===55.67||x===67.33)tank(x+.26,1.84,.33,teal);
+   tank(skid,1.79,6.54,ivory);
+   for(const dx of [-3.19,-2.49,-1.52,1.52,2.49,3.19]){
+     tank(skid+dx,1.89,.16,slate);
+     if(Math.abs(dx)===2.49)tank(skid+dx+.19,1.84,.21,teal);
    }
    for(const k of [-1,1]){
-     tank(61.5+7.08*k,1.69,.28,steel);
-     tank(61.5+7.28*k,.84,.26,navy);
-     tank(61.5+7.42*k,.57,.09,yellow);
-     B(61.5,2.32,54.85+k*1.8,2.57,.87,.132,teal);
-     for(let i=0;i<3;i++)B(60.91+i*.54,2.32,54.85+k*1.89,.27,.53,.056,ivory,0,-.28);
-     tube(54.76,1.12,54.85+k*1.86,68.2,1.12,54.85+k*1.86,.086,steel);
+     tank(skid+3.28*k,1.69,.23,steel);
+     tank(skid+3.44*k,.84,.19,navy);
+     tank(skid+3.55*k,.57,.09,yellow);
+     B(skid,2.32,54.85+k*1.8,2.57,.87,.132,teal);
+     for(let i=0;i<3;i++)B(skid-.54+i*.54,2.32,54.85+k*1.89,.27,.53,.056,ivory,0,-.28);
+     tube(skid-3.11,1.12,54.85+k*1.86,skid+3.11,1.12,54.85+k*1.86,.086,steel);
    }
    for(const [x,z] of cranePosts){
      B(x,.67,z,.49,1.34,.605,dark);B(x,.86,z,.51,.16,.612,yellow);
@@ -468,17 +588,50 @@ function createTestSector(S){
    }
    B(61.5,7.42,54.85,18.76,.144,1.14,navy);
    B(61.5,6.56,54.85,18.76,.15,1.17,slate);
-   B(63.17,6.32,54.85,2.45,.47,1.57,navy);
-   sign(63.17,F+6.32,55.65,2.06,.28,hazard);
-   for(const k of [-1,1])tube(63.17+k*.83,6.21,54.85,63.17+k*.6,4.02,54.85,.038,slate);
-   for(const [x,z] of fuelRacks){
-     cylinder(x,2.43,z,1.29,4.62,zinc);
-     for(const h of [.23,.86,4.04,4.69])cylinder(x,h,z,1.355,.24,h===.86?yellow:navy);
-     cylinder(x,4.81,z,.54,.24,teal);
-     tube(x,4.84,z,x,5.51,z,.116,steel);
-     patch(x,F,z,4.48,4.98);
+   B(skid,6.32,54.85,2.45,.47,1.57,navy);
+   sign(skid,F+6.32,55.65,2.06,.28,hazard);
+   for(const k of [-1,1])tube(skid+k*.83,6.21,54.85,skid+k*.6,4.02,54.85,.038,slate);
+   for(const {y,r,rows} of fuelRacks){
+     const h=y-F,top=h+5.51,n=mobile?10:16;
+     // Reuse open rings. Joining at the collision radius avoids a gap
+     // behind the bands, and hidden caps don't accumulate in the batch.
+     const rings=[];
+     let low=0;
+     for(const [high,color] of [[.24,navy],[.74,zinc],[.98,yellow],[3.92,zinc],[4.16,teal],[4.57,zinc],[4.81,navy]]){
+       rings.push([new T.CylinderGeometry(r,r,high-low,n,1,true),color,(high+low)*.5]);
+       low=high;
+     }
+     const lid=new T.CircleGeometry(r,n);
+     let previous=new Map();
+     for(const [z,...xs] of rows){
+       for(const x of xs){
+         for(const [part,color,Y] of rings)mesh(part,color,x,y+Y,z);
+         mesh(lid,zinc,x,y+4.81,z,0,0,-half);
+         cylinder(x,h+4.83,z,.54,.09,teal,n);
+         tube(x,h+4.82,z,x,top,z,.116,steel);
+         patch(x,y,z,3.72,3.72);
+         for(const k of [-1,1]){
+           const a=r+.32;
+           line(x,z+k*a,2*a,.097,yellow,h);
+           line(x+k*a,z,.097,2*a,yellow,h);
+         }
+         if(previous.has(x))tube(x,top,previous.get(x),x,top,z,.116,steel);
+       }
+       if(xs.length>1)tube(xs[0],top,z,xs.at(-1),top,z,.116,steel);
+       else tube(rows[0].at(-1),top,rows[0][0],xs[0],top,z,.116,steel);
+       previous=new Map(xs.map(x=>[x,z]));
+     }
    }
-   tube(57.8,5.51,100.59,64.4,5.51,100.59,.116,steel);
+   // Mark the dogleg between the tanks rather than directing traffic
+   // straight at the first vessel outside the gate.
+   for(let i=0;i<6;i++)line(60.04+i*.784,99.58,.39,1.12,ivory);
+   for(const k of [-1,1]){
+     const a=62+k*2.86,b=66.15+k*1.94,c=67.5+k*2.95;
+     for(const [x,z,u,v] of [[a,103,a,104.65],[a,104.65,b,108],[b,108,b,110.25],[b,110.25,c,111.7]])
+       brace(x,.021,z,u,.021,v,.062,yellow);
+   }
+   for(const [x,z,a] of [[62,103.45,0],[63.92,106.26,.89],[66.15,109.48,0]])
+     B(x,.027,z,.12,.014,1.37,ivory,a);
  }
  return {names,points,zone,level,draw};
 }

@@ -7,12 +7,12 @@ function indexFootprints(items,pad=.5,cellSize=3){
   for(const b of items){
     const r=cell((b.x2??b.r)+pad),s=cell((b.z2??b.s)+pad);
     for(let x=cell((b.x1??b.l)-pad);x<=r;x++)for(let z=cell((b.z1??b.n)-pad);z<=s;z++){
-      const id=x*128+z;
+      const id=x*256+z;
       if(!cells.has(id))cells.set(id,[]);
       cells.get(id).push(b);
     }
   }
-  return (x,z,r=0)=>r>pad?items:cells.get(cell(x)*128+cell(z))||empty;
+  return (x,z,r=0)=>r>pad?items:cells.get(cell(x)*256+cell(z))||empty;
 }
 // Store a tight oriented rectangle inside its broad-phase bounds. The
 // trigonometry is precomputed once for the liner and inclined hatch.
@@ -23,20 +23,83 @@ function orientBox(b,yaw){
   b.x1=b.x-w;b.x2=b.x+w;b.z1=b.z-d;b.z2=b.z+d;
   return b;
 }
+// Local x follows the short edge, local z the long edge. The same rigid
+// transform is baked into the meshes and every surveyed surface at load.
+function siteFrame(tx,tz,yaw=0,px=0,pz=0){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const ox=tx-px*c-pz*s,oz=tz+px*s-pz*c;
+  const X=(x,z)=>ox+x*c+z*s,Z=(x,z)=>oz-x*s+z*c;
+  const U=(x,z)=>(x-ox)*c-(z-oz)*s,V=(x,z)=>(x-ox)*s+(z-oz)*c;
+  const point=(x,z,...tail)=>[X(x,z),Z(x,z),...tail];
+  function move(b){
+    const x=b.x,z=b.z;
+    b.x=X(x,z);b.z=Z(x,z);
+    if(b.l!==undefined){
+      const w=(Math.abs(c)*b.w+Math.abs(s)*b.d)/2,d=(Math.abs(s)*b.w+Math.abs(c)*b.d)/2;
+      b.l=b.x-w;b.r=b.x+w;b.n=b.z-d;b.s=b.z+d;
+      if(yaw)b.orient={c,s,u:b.w*.5,v:b.d*.5};
+      if(yaw&&b.rise){
+        const useX=b.axis==='x';
+        b.elevation=(a,h)=>b.h+b.rise*(.5+(useX?(U(a,h)-x)/b.w:(V(a,h)-z)/b.d));
+      }
+    }else if(b.x1!==undefined){
+      if(yaw&&!(b.rounding&&Math.abs(2*b.rounding-b.w)<1e-6&&Math.abs(b.w-b.d)<1e-6)){
+        orientBox(b,yaw+(b.orient?Math.atan2(b.orient.s,b.orient.c):0));
+        if(b.bank){
+          const [h,u,v]=b.bank;
+          b.plane=[h+(u*b.w+v*b.d)/2,u*c+v*s,v*c-u*s];
+          b.bank=null;
+        }
+      }else{
+        b.x1+=b.x-x;b.x2+=b.x-x;b.z1+=b.z-z;b.z2+=b.z-z;
+      }
+    }
+    return b;
+  }
+  return {X,Z,U,V,ox,oz,point,move,c,s,yaw};
+}
+// A quay can have a bevelled end. Each edge stores an inward unit
+// normal, so both a shot and a moving foot test the same shoreline.
+function inQuay(edges,x,z,pad=0){
+  for(const e of edges)if(e.x*x+e.z*z<e.d-pad-1e-6)return false;
+  return true;
+}
+function onSurface(f,x,z){
+  if(x<f.l-1e-6||x>f.r+1e-6||z<f.n-1e-6||z>f.s+1e-6)return false;
+  if(f.edges)return inQuay(f.edges,x,z);
+  if(f.orient){
+    const {c,s,u,v}=f.orient,a=x-f.x,b=z-f.z;
+    return Math.abs(a*c-b*s)<=u+1e-6&&Math.abs(a*s+b*c)<=v+1e-6;
+  }
+  return true;
+}
 function localDistance(v,h){return v-Math.max(-h,Math.min(h,v))}
 function orientedRange(b,x,z,dx,dz,pad,near,far,dist){
   const {c,s,u,v}=b.orient;
   const X=(x-b.x)*c-(z-b.z)*s,Z=(x-b.x)*s+(z-b.z)*c;
-  const i=1/(dx*c-dz*s||1e-12),j=1/(dx*s+dz*c||1e-12);
-  const a=(-u-pad-X)*i,A=(u+pad-X)*i,h=(-v-pad-Z)*j,H=(v+pad-Z)*j;
-  near=Math.max(near,Math.min(a,A),Math.min(h,H));
-  return near<dist&&near<=Math.min(far,Math.max(a,A),Math.max(h,H))?near:dist;
+  // A 45° track is parallel to common compass shots. A tiny residual in
+  // one component must not turn a grazing hit into a miss several metres on.
+  const dx1=dx*c-dz*s,dz1=dx*s+dz*c;
+  if(Math.abs(dx1)<1e-11){if(Math.abs(X)>u+pad+1e-8)return dist}
+  else{
+    const a=(-u-pad-X)/dx1,A=(u+pad-X)/dx1;
+    near=Math.max(near,Math.min(a,A));far=Math.min(far,Math.max(a,A));
+  }
+  if(Math.abs(dz1)<1e-11){if(Math.abs(Z)>v+pad+1e-8)return dist}
+  else{
+    const h=(-v-pad-Z)/dz1,H=(v+pad-Z)/dz1;
+    near=Math.max(near,Math.min(h,H));far=Math.min(far,Math.max(h,H));
+  }
+  // A corner projected onto both diagonal axes can give two distances
+  // differing only by roundoff. Count the shared edge like an axial face.
+  if(near>=dist||near>far+1e-8)return dist;
+  return b.rounding?cornerRange(b,X,Z,dx1,dz1,pad,near,far,dist,0,0):near;
 }
 // Refine a broad-phase box entry only when it lies beyond a rounded
 // corner. The first contact is then on that corner's circular arc.
-function cornerRange(b,x,z,dx,dz,pad,near,far,dist){
+function cornerRange(b,x,z,dx,dz,pad,near,far,dist,cx=b.x,cz=b.z){
   const r=b.rounding+pad,u=b.w*.5-b.rounding,v=b.d*.5-b.rounding;
-  const px=localDistance(x+dx*near-b.x,u),pz=localDistance(z+dz*near-b.z,v);
+  const px=localDistance(x+dx*near-cx,u),pz=localDistance(z+dz*near-cz,v);
   const gap=px*px+pz*pz-r*r;
   if(gap<=1e-11)return near;
   const speed=dx*dx+dz*dz,dot=px*dx+pz*dz;
@@ -49,10 +112,12 @@ function cornerRange(b,x,z,dx,dz,pad,near,far,dist){
 // a point (or a square in the east), leaving the edge of the body inside beams.
 function touchesBody(b,x,z,r){
   if(x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)return false;
+  if(b.edges)return inQuay(b.edges,x,z,r);
   if(b.orient){
     const {c,s,u,v}=b.orient;
-    const dx=localDistance((x-b.x)*c-(z-b.z)*s,u),dz=localDistance((x-b.x)*s+(z-b.z)*c,v);
-    return dx*dx+dz*dz<r*r||r===0&&!dx&&!dz;
+    const k=b.rounding||0;
+    const dx=localDistance((x-b.x)*c-(z-b.z)*s,u-k),dz=localDistance((x-b.x)*s+(z-b.z)*c,v-k);
+    return dx*dx+dz*dz<(r+k)**2||r===0&&!dx&&!dz;
   }
   if(b.rounding){
     const dx=localDistance(x-b.x,b.w*.5-b.rounding),dz=localDistance(z-b.z,b.d*.5-b.rounding);
@@ -354,7 +419,10 @@ function attachMovement(layout){
   // The narrow circular machine feet can support a jump, but leave
   // no space for a two-handed pull past the central column.
   const ledgesAt=indexFootprints([...new Set([...tops,...props,...lab.solids,...east.solids,...extra.solids].filter(b=>b.stand))],1.4,2.4);
-  const lipsAt=indexFootprints(extra.solids.concat(lab.solids).filter(b=>b.kind==='deck'||b.kind==='step'));
+  // A bank's .h is the maximum at one end, never a horizontal landing.
+  // Rotated banks store the same incline as a world-space plane.
+  const lipsAt=indexFootprints(extra.solids.concat(lab.solids).filter(b=>
+    (b.kind==='deck'||b.kind==='step')&&!b.bank&&!b.plane));
   // Jump height is proportional to the square of take-off speed. Keep the
   // same gravity and share the arc with the room's ledge checks.
   const jump={speed:5.65,gravity:17.5,giantHeight:2.5};
@@ -369,6 +437,23 @@ function attachMovement(layout){
   function airOK(x,z,y,h,high=false){
     if(y<=h+2.75)return true;
     const rise=high?addedRise:0,v=high?jump.giantSpeed:jump.speed;
+    // A jump down a bank gains ground clearance while the character is
+    // still rising. Count only the height available on the current bank.
+    if(high&&y<=h+2.75+rise&&!arena){
+      const lane=extra.pieces[extra.section(x,z,h)];
+      if(lane)for(const f of lane.floorsAt(x,z))if((f.rise||f.elevation)&&onSurface(f,x,z)){
+        const base=f.elevation?f.elevation(x,z):f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
+        if(Math.abs(h-base)>.04)continue;
+        if(f.rise&&y<=Math.max(f.h,f.h+f.rise)+2.75)return true;
+        if(f.style==='sand'){
+          // Sand heights live on metre vertices. Probe a take-off radius
+          // only for the short interval when a downhill jump needs it.
+          const reach=7.48*v/jump.gravity+.85;
+          for(let u=Math.ceil(x-reach);u<=x+reach;u++)for(let w=Math.ceil(z-reach);w<=z+reach;w++)
+            if((x-u)**2+(z-w)**2<=reach**2&&onSurface(f,u,w)&&y<=f.elevation(u,w)+2.75)return true;
+        }
+      }
+    }
     // At the return above the passage in the black hall the last
     // tiles project beyond the wall. Allow the complete descent arc.
     if(arena&&y>arenaTop+.93+rise)return false;
@@ -444,8 +529,8 @@ function attachMovement(layout){
     for(const bias of [0,.19,-.19,.327,-.327]){
       for(const b of near){
         if(b.h<p.y+.022||b.h>p.y+1.91)continue;
-        const alongZ=b.style==='banister'||b.w<b.d&&!b.orient;
-        const nx=b.orient?.s??(alongZ?1:0),nz=b.orient?.c??(alongZ?0:1);
+        const alongZ=b.orient?b.w<b.d:b.style==='banister'||b.w<b.d;
+        const nx=alongZ?(b.orient?.c??1):(b.orient?.s??0),nz=alongZ?-(b.orient?.s??0):(b.orient?.c??1);
         const dist=(b.x-p.x)*nx+(b.z-p.z)*nz,sgn=dist>0?1:-1;
         const fx=nx*sgn,fz=nz*sgn,facing=dx*fx+dz*fz;
         const thick=alongZ?b.w:b.d,span=(alongZ?b.d:b.w)/2,gap=Math.abs(dist)-thick*.5;
@@ -512,10 +597,10 @@ function attachMovement(layout){
       if(b.rounding||b.noPull||b.stepOnly||b.kind==='truck'&&Math.min(b.w,b.d)<.6)continue;
       const step=b.h-p.y;
       if(step<.29||step>1.57||step<=stepHeight+.001&&canStepOn(b))continue;
-      const xSide=p.x<b.x1?1:p.x>b.x2?-1:0,zSide=p.z<b.z1?1:p.z>b.z2?-1:0;
-      if(!(xSide||zSide))continue;
-      const gapX=xSide*(b.x-p.x)-b.w/2,gapZ=zSide*(b.z-p.z)-b.d/2;
-      const useX=gapX>gapZ,fx=useX?xSide:0,fz=useX?0:zSide;
+      const c=b.orient?.c??1,s=b.orient?.s??0,ax=b.x-p.x,az=b.z-p.z;
+      const u=ax*c-az*s,v=ax*s+az*c,gapX=Math.abs(u)-b.w/2,gapZ=Math.abs(v)-b.d/2;
+      const useX=gapX>gapZ,sign=Math.sign(useX?u:v);
+      const fx=sign*(useX?c:s),fz=sign*(useX?-s:c);
       const depth=useX?gapX:gapZ,facing=dx*fx+dz*fz;
       if(depth<.3599||depth>1.04||facing<.58)continue;
       const span=useX?b.d:b.w,edgeX=p.x+depth*dx/facing,edgeZ=p.z+depth*dz/facing;
@@ -524,7 +609,7 @@ function attachMovement(layout){
       const value=depth/facing+Math.abs(off)*.055+step*.04;
       if(value>=cost)continue;
       const sideSpace=Math.max(0,span*.5-.315),side=Math.max(-sideSpace,Math.min(sideSpace,off));
-      const lipX=b.x-fx*b.w*.5-fz*side,lipZ=b.z-fz*b.d*.5+fx*side;
+      const half=(useX?b.w:b.d)*.5,lipX=b.x-fx*half-fz*side,lipZ=b.z-fz*half+fx*side;
       const inset=Math.min(.465,(useX?b.w:b.d)*.5);
       const m={x:p.x,y:p.y,z:p.z,top:b.h,fx,fz,lipX,lipZ,
         waitX:lipX-fx*Math.min(depth,.371),waitZ:lipZ-fz*Math.min(depth,.371),endX:lipX+fx*inset,endZ:lipZ+fz*inset,
@@ -653,12 +738,12 @@ function attachMovement(layout){
       const b=hit.block,g=hit.guard;
       if(!b&&!g)break;
       let nx=x-(g?g.x:Math.max(b.x1,Math.min(b.x2,x))),nz=z-(g?g.z:Math.max(b.z1,Math.min(b.z2,z)));
-      if(b?.rounding){
+      if(b?.rounding&&!b.orient){
         nx=localDistance(x-b.x,b.w*.5-b.rounding);
         nz=localDistance(z-b.z,b.d*.5-b.rounding);
       }else if(b?.orient){
-        const {c,s,u,v}=b.orient;
-        const du=localDistance((x-b.x)*c-(z-b.z)*s,u),dv=localDistance((x-b.x)*s+(z-b.z)*c,v);
+        const {c,s,u,v}=b.orient,k=b.rounding||0;
+        const du=localDistance((x-b.x)*c-(z-b.z)*s,u-k),dv=localDistance((x-b.x)*s+(z-b.z)*c,v-k);
         nx=du*c+dv*s;nz=dv*c-du*s;
       }
       const dist=Math.sqrt(nx*nx+nz*nz);
@@ -747,7 +832,7 @@ function attachMovement(layout){
       else dist=Math.min(dist,(-10.7-y)/dy);
     }
     if(dy>0&&!extra.section(x,z,y))dist=Math.min(dist,((east.inside(x,z)?7.8:ceiling)-y)/dy);
-    const ix=1/(dx||1e-9),iy=1/(dy||1e-9),iz=1/(dz||1e-9);
+    const ix=dx?1/dx:0,iy=dy?1/dy:0,iz=dz?1/dz:0;
     // Visit occupied cells in ray order. Stop as soon as a nearer hit
     // precedes the next boundary. Overlap padding covers exact corner ties.
     let u=Math.floor(x/cellSize),w=Math.floor(z/cellSize);
@@ -758,9 +843,28 @@ function attachMovement(layout){
     // One step per crossed grid line, plus the origin and possible end ties.
     for(let remaining=2+Math.ceil(range*(Math.abs(dx)+Math.abs(dz))/cellSize);remaining>0;remaining--){
       for(const b of rayAt((u+.5)*cellSize,(w+.5)*cellSize)){
+      // A parallel ray lying on a face stays in that slab. Faking a
+      // direction makes a shot grazing the lip of a crate skip its far face.
+      if(!dx&&(x<b.x1||x>b.x2)||!dy&&(y<b.base||y>b.h)||!dz&&(z<b.z1||z>b.z2))continue;
       let near=Math.max(0,((dx>=0?b.x1:b.x2)-x)*ix,((dy>=0?b.base:b.h)-y)*iy,((dz>=0?b.z1:b.z2)-z)*iz);
       if(near>dist)continue;
-      let far=Math.min(((dx>=0?b.x2:b.x1)-x)*ix,((dy>=0?b.h:b.base)-y)*iy,((dz>=0?b.z2:b.z1)-z)*iz);
+      let far=Math.min(dx?((dx>0?b.x2:b.x1)-x)*ix:Infinity,dy?((dy>0?b.h:b.base)-y)*iy:Infinity,dz?((dz>0?b.z2:b.z1)-z)*iz:Infinity);
+      if(b.edges&&near<=far){
+        for(const e of b.edges){
+          const v=e.x*dx+e.z*dz,g=e.d-e.x*x-e.z*z;
+          if(v>1e-10)near=Math.max(near,g/v);
+          else if(v< -1e-10)far=Math.min(far,g/v);
+          else if(g>1e-6){near=Infinity;break}
+        }
+      }
+      if(b.plane&&near<=far){
+        const [h,px,pz]=b.plane,den=dy-dx*px-dz*pz;
+        if(Math.abs(den)>1e-10){
+          const t=(h+px*(x-b.x)+pz*(z-b.z)-y)/den;
+          if(t>=near-1e-6&&t<=far+1e-6&&touchesBody(b,x+dx*t,z+dz*t,0))dist=Math.min(dist,Math.max(0,t));
+        }
+        continue;
+      }
       if(b.bank&&near<=far){
         // Clip the shot against the two triangles of this sand cell. A
         // coarse box alone would catch rounds above the downslope.
@@ -950,8 +1054,8 @@ function createExpansion(zones,hard=false){
  const rope={x:49.86,z:-37.5,end:52,bottom:-5.4,top:-1.4,duration:1.72};
 
  function section(x,z,y=0){
-   if(coast&&(x<=-53||z>=29||x>=68&&z>=9)&&coast.region(x,z))return 'coast';
-   if(north&&(z< -60&&z>=-117&&x>=-55&&x<=56||north.inWorks(x,z)))return 'north';
+   if(coast&&(x<=-53||z>=29||x>=55&&z>=-49.5)&&(coast.region(x,z)||z>65&&coast.cable.contains(x,y,z)))return 'coast';
+   if(north&&(north.inNorth(x,z)||north.inWorks(x,z)))return 'north';
    if(z<=-45&&z>=-60&&x>=-53&&x<=55)return 'road';
    if(z>=30.35&&z<=31&&x>=-1.35&&x<=8.55)return 'court';
    if(x>=-58.8&&x< -54&&z>=11&&z<=21||x<=-24&&x>=-54&&z>=-8&&z<=29||x> -24&&x<=-15&&z>=2&&z<=20.65)return 'spin';
@@ -961,7 +1065,7 @@ function createExpansion(zones,hard=false){
    if(x>=24&&x<=54&&z>=-45&&(z<=-23||y> -2.95&&x>=33.5&&z<=-12.58))return 'blue';
    if(x>=30&&x<=49&&z>=-23&&z<=-12)return 'dock';
    if(x>=51.5&&x<=58&&z>=-8.9&&z< -5||x>58&&x<=68&&z>=-5&&z<=12)return 'fold';
-   if(x>=51&&x<=68&&z>12&&z<=29)return 'south';
+   if(x>=51&&x<=68&&z>12&&z<=29&&(!shore||x<=61||z<=21))return 'south';
    if(z>=-5&&z<=12&&x<=58&&(x>=48||x>=46&&(z>=8||z>=1&&z<=7.84&&y> -2.55)))return 'fold';
    if(x>=27&&x<=51&&z>=8&&z<=29&&(y< -1.8||z>15))return 'south';
    if(y< -2.05&&z> -45&&z<=31&&(
@@ -1108,8 +1212,8 @@ function createExpansion(zones,hard=false){
  function barrier(l,r,b,h,gate=false){
    if(!gate||!hard)wx(-60,l,r,b,h,'fence').sealed=gate;
  }
- for(const [l,r,y] of [[-53,-33,lo],[-27,-17,lo],[17,46.5,B],[52.5,55,B]])barrier(l,r,y,y+2.45);
- barrier(-33,-27,lo,lo+2.45,true);barrier(46.5,52.5,B,B+2.45,true);
+ for(const [l,r,y] of [[-53,-51,lo],[-45,-33,lo],[-27,-17,lo],[17,46.5,B],[52.5,55,B]])barrier(l,r,y,y+2.45);
+ barrier(-51,-45,lo,lo+2.45,true);barrier(-33,-27,lo,lo+2.45,true);barrier(46.5,52.5,B,B+2.45,true);
  for(let i=0;i<17;i++){
    const x=-16+i*2,y=roadY(x);
    barrier(x-1,x+1,y-.4,y+2.38,Math.abs(x)<5);
@@ -1120,9 +1224,10 @@ function createExpansion(zones,hard=false){
    [22,-57,5.6,2.5,2.42,B],[25,-47,2.45,2.21,2.2,B],[30,-56,2.2,1.98,1.98,B],
    [44.5,-56.7,7,3,2.65,B,'truck'],[50,-47.3,4.8,2.26,2.56,B]
  ])prop(x,z,w,d,y,h,c);
- for(const x of [-49,-26,-19,19,33,45,52]){
+ for(const x of [...(shore?[-51.55]:[-49]),-26,-19,19,33,45,52]){
    const y=x<0?lo:B;
-   prop(x,-58.38,2.36,2.38,y,.79,'palm');
+   // Keep a path behind the parked truck along the northern barricade.
+   prop(x,shore&&x===-19?-48.38:-58.38,2.36,2.38,y,.79,'palm');
  }
  // South doorway below the suspended blue cabin leads to a cargo transfer.
  begin('spin');
@@ -1180,7 +1285,11 @@ function createExpansion(zones,hard=false){
  sideHead(-24,12.31,15.72,V+3.11,V+4);
  wz(-24,27.8,29,C,V+4,'blue');
  sideHead(-24,24,27.8,C+3.22,V+4);
- wx(29,-54,-24,C,V+4,'panel');roof(-54,-24,2,29,V+4);
+ if(shore){
+   wx(29,-54,-48,C,V+4,'panel');wx(29,-44,-24,C,V+4,'panel');
+   head(29,-48,-44,C+3.84,V+4);
+ }else wx(29,-54,-24,C,V+4,'panel');
+ roof(-54,-24,2,29,V+4);
  surface(-54,-48,2,29,V);surface(-48,-24,2,5,V);
  surface(-30,-24,5,29,V);surface(-48,-30,23,29,V);
  // Keep the whole west aisle open on both floors. Both flights sit
@@ -1591,24 +1700,34 @@ function createExpansion(zones,hard=false){
  flight(27,51,15,19,H,H-.8,12,'z','ramp',false);surface(27,51,19,29,H-.8,'pave');
  wx(15,27,33,H-1,6,'facade');wx(15,43,51,H-1,6,'facade');
  wz(27,15,21,H-1,2,'facade');wz(27,27.8,29,H-1,2,'facade');wz(51,12,19,H-1,4,'facade');
- surface(51,68,12,29,H-.8,'pave');
+ // Recess the quay around H4. Its eastern ramp descends before the
+ // sloping railway crosses overhead, preserving clearance on both decks.
  if(shore){
-   wz(68,12,22,H-1,4,'facade');wz(68,27,29,H-1,4,'facade');
- }else wz(68,12,29,H-1,4,'facade');
- wx(29,51,68,H-1,H+1.89,'fence');
+   surface(51,61,12,29,H-.8,'pave');surface(61,68,12,21,H-.8,'pave');
+   wz(68,12,21,H-1,4,'facade');wx(21,61,68,H-1,4,'facade');
+   wz(61,21,22,H-1,4,'facade');wz(61,27,29,H-1,4,'facade');
+   wx(29,51,61,H-1,H+1.89,'fence');
+ }else{
+   surface(51,68,12,29,H-.8,'pave');wz(68,12,29,H-1,4,'facade');
+   wx(29,51,68,H-1,H+1.89,'fence');
+ }
  solid('wall',51,58,11.94,12.86,H-.8,4,'facade',false);
  for(const x of [61.333,64.917])for(const z of [14.55,17.23])
    solid('prop',x-.117,x+.117,z-.117,z+.117,H-.8,H-.145,'bollard',false);
  for(const [l,r] of [[58,61.41],[64.87,68]])wx(12,l,r,H-.8,3.32,'glass');
  head(12,61.41,64.87,H+2.62,3.32);
- prop(56.2,17.88,4.09,2.04,H-.8,.77,'palm');prop(66.25,20.1,2.59,2.71,H-.8,.79,'palm');
+ prop(56.2,17.88,4.09,2.04,H-.8,.77,'palm');prop(66.25,shore?19.32:20.1,2.59,2.71,H-.8,.79,'palm');
  prop(53.76,27.15,2.49,2.61,H-.8,.79,'palm');
- prop(59.56,26.96,4.69,2.68,H-.8,1.96);
+ prop(shore?57.18:59.56,26.96,shore?3.16:4.69,2.68,H-.8,1.96);
  if(shore){
-   wx(29,27,38,H-1,H+1.89,'fence');wx(29,46,51,H-1,H+1.89,'fence');
+   wx(29,46,51,H-1,H+1.89,'fence');
+   // Load-bearing roof and suspended awning over the south loading lane.
+   // Keep the full width below it open to the courtyard and cargo ramp.
+   solid('deck',27.1,49.2,8.21,15.86,5.81,6.37,'h4Return',false);
+   solid('deck',26.97,48.6,15.8,23.86,3.57,4.13,'h4Awning',false);
  }else wx(29,27,51,H-1,H+1.89,'fence');
  prop(31,21,5.2,2.55,H-.8,2.54);prop(30.12,21.1,2.31,2.24,H-.8+2.54,1.98);prop(48.05,22.75,3.3,2.82,H-.8,2.66);
- prop(40.1,25.67,7,2.8,H-.8,2.72,'truck');prop(29.26,26.36,2,2,H-.8,.8,'palm');
+ prop(shore?45.22:40.1,shore?26.65:25.67,7,2.8,H-.8,2.72,'truck');prop(29.26,26.36,2,2,H-.8,.8,'palm');
  prop(34.05,12.95,1.63,2.28,H,2.27,'bulk');prop(42.16,10.81,1.37,2.18,H,2.43,'bulk');
  prop(33.78,10.23,1.12,2.33,H,1.34,'cart');prop(42.03,13.385,1.49,1.702,H,1.17,'tow');
 
@@ -1676,20 +1795,44 @@ function createExpansion(zones,hard=false){
    const y=C+(H-.8-C)*(i+.5)/6;
    wx(31,12+i*2,14+i*2,y-.29,y+2.48,'fence');
  }
- wx(31,24,27,H-1,H+1.68,'fence');
- wz(-24,29,31,C,C+2.48,'fence');wz(27,29,31,H-1,H+1.68,'fence');
+ if(!shore)wx(31,24,27,H-1,H+1.68,'fence');
+ wz(-24,29,31,C,C+2.48,'fence');if(!shore)wz(27,29,31,H-1,H+1.68,'fence');
  prop(-16.46,22.73,4.7,2.22,C,2.38);
  prop(-12.41,29,4.19,2.23,C,1.87);
  prop(-3.18,29.32,3.21,2.87,C,.82,'palm');
  prop(8.86,28.73,3.41,2.71,C,.78,'palm');
- const north=hard?createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore}):null;
- const coast=shore?createCoast(zones,{begin,solid,surface,stairs}):null;
+ // The four labs have a tall process hall and low service wings. These
+ // are solid overhead volumes, never extra walkable floors on the radar.
+ // Their inner corners step back at the open glass galleries.
+ if(shore){
+   for(const [lab,l,r,n,s,base,h,part] of [
+     [0,-12.2,12.2,-16.13,16.13,6.29,7.14,'executive'],
+     [1,14.62,43.68,-38.36,-13.38,7.49,10.04,'hall'],
+     [1,23.88,37.99,-38.94,-23.06,2.81,7.57,'riser'],
+     [2,-47.53,-14.38,-41.39,-8.12,7.65,9.73,'hall'],
+     [2,-45.06,-17.74,-8.12,-2.16,6.13,7.34,'return'],
+     [2,-54.13,-32.42,-44.73,-8.08,6.32,6.81,'service'],
+     [3,-43.35,-12.18,7.23,30.05,5.99,7.82,'hall'],
+     [3,-54.07,-24.06,-7.92,29.07,5.79,6.19,'service'],
+     [4,19.94,47.12,-7.91,15.69,9.06,11.64,'hall'],
+     [4,27.11,47.12,8.29,15.71,6.25,9.09,'riser'],
+     [4,14.32,26.97,21.27,23.86,3.57,4.13,'canopy'],
+     [4,14.32,47.73,23.86,30.84,3.57,4.13,'canopy']
+   ]){
+     const panel=solid('deck',l,r,n,s,base,h,'labRoof',false);
+     panel.lab=lab;panel.part=part;
+   }
+ }
+ const north=hard?createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solids,floors}):null;
+ const coast=shore?createCoast(zones,{begin,solid,surface,stairs,solids}):null;
  if(coast){
    // Mirror only the solids at the lips of a crossing. A body and a
    // crouched camera can overlap both sides of a join for several frames.
-   for(const [id,axis,edge,l,r] of [['north','x',-55,-102,-96],['north','z',9,76,86],
-       ['road','x',-53,-56,-50],['spin','x',-54,-3.7,-.3],['south','x',68,22,27],
-       ['south','z',29,38,46],['court','z',31,-23,12]]){
+   for(const [id,axis,edge,l,r] of [['north','x',-125,-106,-62],['north','z',-62,-125,-72],['north','z',-60,-66,-61],
+       ['north','x',-103,-62,-46],['north','x',-90,-62,-46],['north','z',-46,-103,-90],
+       ['north','z',32,107,125],['north','x',107,10,22],['north','z',-49.5,56,76],
+       ['road','x',-53,-56,-50],['spin','z',29,-48,-24],['spin','x',-54,-3.7,-.3],['south','x',61,22,27],
+       ['south','z',29,27,46],['court','z',31,-25,27]]){
      const side=axis==='z'?'x':'z';
      const near=b=>b[axis+'1']<edge+1&&b[axis+'2']>edge-1&&b[side+'1']<r+1&&b[side+'2']>l-1;
      for(const list of ['blocks','roofs']){
@@ -1736,7 +1879,7 @@ function createExpansion(zones,hard=false){
  function support(k,x,z,y){
    let best=-Infinity,next=Infinity;
    for(const f of pieces[k].floorsAt(x,z)){
-     if(x<f.l-1e-6||x>f.r+1e-6||z<f.n-1e-6||z>f.s+1e-6)continue;
+     if(!onSurface(f,x,z))continue;
      const h=f.elevation?f.elevation(x,z):f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
      if(f.closed&&h<=f.closedTo+.00001)return h;
      if(h<=y+.185)best=Math.max(best,h);else next=Math.min(next,h);
@@ -1766,6 +1909,7 @@ function createExpansion(zones,hard=false){
  }
  function nearRope(p){
    if(!p.onGround)return 0;
+   if(coast&&p.z>65)return coast.cable.near(p);
    if(north&&p.z< -82)return north.cable.near(p);
    if(Math.abs(p.y-B)<.12&&Math.hypot(p.x-rope.x,p.z-rope.z)<1.49)return 1;
    const edge=p.x<rope.x?49.3-p.x:p.x-50.42;
@@ -1773,6 +1917,7 @@ function createExpansion(zones,hard=false){
    return 0;
  }
  function mountRope(p,dir){
+   if(coast&&p.z>65)return coast.cable.mount(p,dir);
    if(north&&p.z< -82)return north.cable.mount(p,dir);
    const down=dir<0;
    p.ride={dir,time:down?rope.duration:0,x:down?rope.x:p.x,z:down?rope.z:p.z,
@@ -1780,6 +1925,7 @@ function createExpansion(zones,hard=false){
    p.prone=false;p.onGround=false;p.peek=null;p.vx=p.vy=p.vz=0;
  }
  function ascend(p,dt){
+   if(p.ride.harbor)return coast.cable.advance(p,dt);
    if(p.ride.crossing)return north.cable.advance(p,dt);
    const r=p.ride,ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
    p.vx=p.vy=p.vz=0;p.onGround=false;

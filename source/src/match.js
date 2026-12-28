@@ -221,7 +221,7 @@ function createMatch(L,name,invitation,events,operation=null){
  // Both peers must agree on the harbour, tank and launch gates before
  // entering the base. Unaffected arenas can still mix compatible clients.
  const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
-     (next!=='core'||p.bridgeLayout===4&&(!party||p.northRules===1));
+     (next!=='core'||p.bridgeLayout===5&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
@@ -320,7 +320,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;m.bridgeLayout=4;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=5;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -525,7 +525,7 @@ function createMatch(L,name,invitation,events,operation=null){
  // Input snapshots carry a life number. Late packets from before a respawn
  // cannot move the new character back to the previous location.
  function validPosition(x,y,z,low,high){
-   if(L.lab.ladder.contains(x,y,z)||L.extra.north?.cable.contains(x,y,z))return true;
+   if(L.lab.ladder.contains(x,y,z)||L.extra.north?.cable.contains(x,y,z)||L.extra.coast?.cable.contains(x,y,z))return true;
    return L.can(x,z,y,.35,null,low,high)&&y>=L.ground(x,z,.358,y)-.08&&
      L.airOK(x,z,y,L.ground(x,z,.362,y),high)&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
  }
@@ -583,7 +583,9 @@ function createMatch(L,name,invitation,events,operation=null){
      // Count just the boosted part of an interval spanning the expiry.
      // Only a kill resolved here on the host can raise the speed limit.
      const boosted=Math.max(0,Math.min(now,b.rushEnd)-Math.max(b.last,b.rushEnd-guerrilla.duration));
-     const travel=Math.hypot(x-u,z-w)/(8.3*rate);
+     const cable=L.extra.coast?.cable;
+     const riding=rate<1&&cable&&(cable.contains(x,y,z)||cable.contains(u,h,w));
+     const travel=Math.hypot(x-u,z-w)/(8.3*(riding?1:rate));
      const cost=Math.max(travel-(guerrilla.speed-1)*Math.min(boosted,travel/guerrilla.speed),Math.abs(y-h)/12);
      if(cost>budget)return;
      // Position is rounded to a millimetre on the wire. Test both sides
@@ -818,7 +820,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:4});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:5});
      }
    }
  }

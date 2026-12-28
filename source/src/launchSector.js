@@ -1,125 +1,196 @@
 'use strict';
-// South island. The three bridge mouths and both vehicle aisles share the
-// same datum. A second loop runs across the workshop, pad and control cabin.
+// Work in the launch island's survey frame. +z follows the raised rail line
+// from the broken bridge to the pad. The flight stands to the left of it.
 function createLaunchSector(S){
- const {slab,wall,beam,prop,crate,rail,steps}=S;
+ const {slab,plaza,wall,beam,prop,crate,rail,steps}=S;
  const F=-7.34,U=-3.74,pi=Math.PI,half=pi/2;
  const steel=0x445768,navy=0x213543,dark=0x152632,metal=0x8696a3,light=0xc4cfd0,
-   pearl=0xe5e6df,orange=0xe65d23,gold=0xf6ae37,teal=0x157d85,azure=0x18597a;
- const names=['发射区 · 前场','发射区 · 整备库','发射区 · 塔下','发射区 · 发射台','发射区 · 指挥舱','发射区 · 燃料场'];
+   pearl=0xe9ebe9,orange=0xe65d23,gold=0xf6ae37,teal=0x157d85,azure=0x18597a;
+ const names=['发射区 · 前场','发射区 · 整备库','发射区 · 塔下','发射区 · 发射台','发射区 · 指挥舱',
+   '发射区 · 燃料场','发射区 · 运载轨道','发射区 · 输送管廊'];
+ // The raised guideway and the lower service lane finish on the same
+ // shoreline. There is no walking surface beyond the last support.
+ const end=160,run=end-88,mid=(88+end)*.5;
  const decks=[
-   [-47,-36,109,125],[-36,-31,114,118],[-31,-9,108,126],
-   [-20,-16,126,132],[-25,-11,132,141]
+   [-48,-36,88,end],[-52,-48,117,146],[-36,-27,114,124],[-36,-9,124,143],
+   [-36,-8,108,111],[-8,13,108,111],[9.5,13,111,123],[-8,13,123,126]
  ];
  const runs=[
-   [-46,-42,101,109,F,U,'z'],[-19.5,-15.5,100,108,F,U,'z'],
-   [-9,-1,115,119,U,F,'x'],[-33,-25,134.5,138.5,F,U,'x']
+   [-36,-33,100,108,F,U,'z'],[-7.6,-4.6,100,108,F,U,'z'],[9.5,12.5,126,134,U,F,'z'],
+   [-22,-18,116,124,F,U,'z'],[-9,-1,128.5,132,U,F,'x']
  ];
- const spans=decks.concat(runs);
  function level(x,z,y){
    if(y<F+1.8)return 1;
-   for(const span of spans)if(x>=span[0]&&x<=span[1]&&z>=span[2]&&z<=span[3])return span.length===4&&y<U-.16?1:2;
+   for(const [l,r,n,s] of runs)if(x>=l&&x<=r&&z>=n&&z<=s)return 2;
+   if(y>=U-.16)for(const [l,r,n,s] of decks)if(x>=l&&x<=r&&z>=n&&z<=s)return 2;
    return 1;
  }
  function zone(x,z,y){
-   if(z<100)return names[0];
-   if(x>=1)return names[5];
-   if(x<=-35.9)return names[1];
-   if(z>=131&&x>=-34&&x<=-8)return names[4];
-   return names[level(x,z,y)===2?3:2];
+   const up=level(x,z,y)===2;
+   if(x<=-36&&up)return names[6];
+   if(x>=-8&&z>=98)return names[5];
+   if(up&&z>=108&&z<=111)return names[7];
+   if(z<114)return names[0];
+   if(x>=-36&&x<=-27&&z<=124)return names[1];
+   if(z>=132&&x>=-21&&x<=-9&&up)return names[4];
+   return names[up?3:2];
  }
  const points=[
-   ['发射台',-17.5,110,U],['整备库',-44,111,U],['指挥舱',-18,135,U],
-   ['塔下',-13,112,F],['燃料场',3,117,F]
+   ['发射台',-19.5,126,U],['整备库',-31,118,U],['指挥舱',-18,135,U],
+   ['塔下',-24,126,F],['燃料场',3,117,F],['轨道',-44,111,U],['输送管廊',-13,109.5,U],
+   ['发射前场',-24,79,F],['装卸场',-28,153,F]
  ];
- slab(-52,14,88,146,F,false);
- for(const [l,r] of [[-52,-46],[-38,-7],[7,14]])rail(l,88.08,r,88.08,F);
- for(const [n,s] of [[88,92],[99,146]])rail(13.92,n,13.92,s,F);
- rail(-51.92,88,-51.92,146,F);rail(-52,145.92,14,145.92,F);
- // Walkable overhead structure. Landing gaps match the full stair widths.
- for(const [l,r,n,s] of decks){
-   slab(l,r,n,s,U,steel,2);
-   beam(l+.038,r-.038,n+.036,s-.036,U-.545,U-.2,false).stand=true;
+ // The diagonal starts behind the last crate, six metres beyond the
+ // return stairs. Clip the atlas, sea wall, map and feet to this outline.
+ const apron=[[-52,88],[14,88],[14,140],[2.65,146],[-52,146]];
+ plaza(apron,F,false);
+ // The point at the channel splits into two banks. The western one
+ // passes below the last level span, clear of the broken plates. Leave
+ // the water between the eastern corner and the service bridge open.
+ const point=[[-36.4,76.2],[-27.15,69.58],[-21.65,69.58],[-15.31,76.2]];
+ slab(-49.6,-3.4,76.2,88,F,0x879599);
+ plaza(point,F,0xb8baba);
+ slab(-52,2.65,146,end,F,0x788991);
+ for(const e of [
+   [-52,88,-49.6,88],[-49.6,88,-49.6,76.2],[-49.6,76.2,...point[0]],
+   [...point[0],...point[1]],[...point[1],...point[2]],[...point[2],...point[3]],
+   [...point[3],-3.4,76.2],[-3.4,76.2,-3.4,88],[-3.4,88,.5,88],[7.5,88,14,88],
+   [13.92,88,13.92,139.95],[13.92,139.95,2.65,145.91],[2.65,145.91,2.65,end],
+   [2.65,end,-51.92,end],[-51.92,end,-51.92,88]
+ ])rail(...e,F);
+ for(const [i,[l,r,n,s]] of decks.entries()){
+   slab(l,r,n,s,U,[false,0x65798e,0x65798e,0x576875,false,light,light,light][i],2);
+   if(i<4)beam(l+.02,r-.02,n+.02,s-.02,U-.55,U-.2,steel).stand=true;
  }
  for(const [l,r,n,s,a,b,axis] of runs)steps(l,r,n,s,a,b,22,axis);
- for(const row of [
-   [-47,109,-46,109],[-42,109,-36,109],[-47,109,-47,125],[-47,125,-36,125],
-   [-36,109,-36,114],[-36,118,-36,125],[-36,114,-31,114],[-36,118,-31,118],
-   [-31,108,-19.5,108],[-15.5,108,-9,108],[-31,108,-31,114],[-31,118,-31,126],
-   [-9,108,-9,115],[-9,119,-9,126],[-31,126,-20,126],[-16,126,-9,126],
-   [-20,126,-20,132],[-16,126,-16,132]
- ])rail(...row,U);
- // The workshop below the west observation roof has three open shutters.
- const xwall=(l,r,z,a,b,c)=>wall(l,r,z-.11,z+.11,a,b,c);
- const zwall=(x,n,s,a,b,c)=>wall(x-.11,x+.11,n,s,a,b,c);
- zwall(-46.88,109,125,F,U-.2,light).stand=true;
- for(const z of [109.12,124.88]){
-   xwall(-46.77,-44.3,z,F,U-.2,light).stand=true;xwall(-39.7,-36.2,z,F,U-.2,light).stand=true;
-   beam(-44.3,-39.7,z-.13,z+.13,F+2.93,U-.2,navy).stand=true;
+ for(const e of [
+   [-48,88,-48,88.58],[-48,93.14,-48,96],[-52,117,-48,117],[-52,145.9,-48,145.9],
+   [-47.93,145.9,-47.93,end-.08],[-36.07,143,-36.07,end-.08],[-47.93,end-.08,-36.07,end-.08],
+   [-36,114,-27,114],[-27,114,-27,124],[-27,124,-22,124],[-18,124,-9,124],
+   [-9,124,-9,128.5],[-9,132,-9,143],[-36,143,-9,143],
+   [-33,108,-7.6,108],[-4.6,108,13,108],[-36,111,9.5,111],[13,108,13,126],
+   [9.5,111,9.5,123],[-8,123,9.5,123],[-8,123,-8,126],[-8,126,9.5,126],[12.5,126,13,126]
+ ])rail(...e,U);
+ // A screen on the outboard edge shields the dock. The opposite side is
+ // open over the road, with the stair landing beside the two silver pipes.
+ const screens=[[-47.92,96,117],[-51.9,117,146]];
+ for(const [x,n,s] of screens)wall(x-.06,x+.06,n,s,U,U+2.32,false);
+ const legs=[];
+ for(const x of [-47.38,-36.64])for(const z of [89.7,97.8,107.3,115.6,125.8,134.6,142.4])legs.push([x,z]);
+ for(const x of [-33.5,-25.3,-9.5])for(const z of [125,141.97])legs.push([x,z]);
+ legs.push([-51.1,118.5],[-51.1,140.3]);
+ for(const [x,z] of legs)prop(x,z,.6,.6,F,U-F-.55,steel).stand=true;
+ // The launch vehicle is horizontal on a wheeled transport cradle. Keep
+ // both shoulders open, including a continuous lane back to the zipline.
+ const track=-42;
+ // Keep both ends open under the viaduct. The columns have the same
+ // footprints at the terminal and at the north approach to the pad.
+ const bents=[78.2,149.1,157.44];
+ for(const z of bents){
+   for(const x of [-46.55,-37.45])prop(x,z,.91,1.18,F,2.73,steel);
+   beam(-47.32,-36.68,z-.67,z+.67,U-.87,U-.55,navy);
  }
- for(const [n,s] of [[109,113.5],[118.5,125]])zwall(-36.12,n,s,F,U-.2,light).stand=true;
- beam(-36.25,-35.99,113.5,118.5,F+2.93,U-.2,navy).stand=true;
- prop(-46,116,1.45,5.88,F,2.54,steel);
- prop(-39.51,120.71,3.25,1.26,F,.97,navy).caseTop=true;
- // An open observation cabin with a covered ground-level drive-through.
- // The north windows are open above their sills, so shooting through works.
- for(const [l,r] of [[-25,-20],[-16,-11]]){
-   xwall(l,r,132.13,U,U+.97,teal).rail=true;
-   beam(l,r,132,132.26,U+2.96,U+3.6,navy);
+ // Drive-through canopy just behind the angled quay. Two protection
+ // walls flank a second walking line from the front yard to the tip.
+ beam(-33.26,-15.12,76.42,81.74,F+3.08,F+3.45,steel);
+ for(const x of [-32.82,-15.56])for(const z of [76.91,81.25])
+   prop(x,z,.36,.36,F,3.08,navy);
+ for(const [l,r] of [[-31.92,-26.23],[-21.57,-16.4]]){
+   wall(l,r,76.75,77.08,F,F+1.22,light);
+   beam(l,r,76.75,77.08,F+2.54,F+3.08,azure);
  }
- zwall(-24.88,132.24,134.5,U,U+3.6,light);zwall(-24.88,138.5,140.76,U,U+3.6,light);
- beam(-25,-24.76,134.5,138.5,U+2.91,U+3.6,teal);
- xwall(-25,-11,140.88,U,U+3.6,light);
- zwall(-11.13,132.24,140.76,U,U+.97,teal).rail=true;
- beam(-11.26,-11,132.24,140.76,U+2.96,U+3.6,navy);
- beam(-25.25,-10.75,131.75,141.25,U+3.6,U+3.9,steel);
- for(const [x,z] of [[-11.13,132.13],[-11.13,136.5],[-11.13,140.87],[-20.13,132.13],[-15.87,132.13]]){
-   prop(x,z,.25,.25,U,3.6,metal);
+ // Power cabinets and pipe manifolds on the stepped end of the island;
+ // the lane along the southern edge stays open on the seaward side.
+ const banks=[[-29.78,157.12,9.88,1.62,2.27],[-6.16,148.32,7.34,2.18,1.51]];
+ for(const [x,z,w,d,h] of banks)prop(x,z,w,d,F,h,navy);
+ const drums=[-11.53,-7.79,-4.05];
+ for(const x of drums)prop(x,155.12,2.45,2.45,F,3.64,false).rounding=1.225;
+ // The small loading jib faces outboard so that the two shoulders stay clear.
+ prop(-36.74,150.69,.47,.49,U,5.76,metal);
+ beam(-37.13,-32.32,150.48,150.9,U+5.38,U+5.77,steel);
+ prop(track,end-1.02,3.72,.41,U,.74,navy);
+ crate(-46.56,152.28,1.65,2.04,U,1.23,steel);
+ prop(track,101.1,4.31,13.46,U,1.62,false);
+ for(const z of [95.28,106.92]){
+   prop(track,z,5.05,.86,U+.51,4.19,false);
+   for(const s of [-1,1])prop(track+s*2.34,z,.49,1.08,U,.69,false);
  }
- beam(-20,-16,132,132.26,U+2.96,U+3.6,navy);
- for(const x of [-21.98,-14.07])prop(x,139.69,4.8,1.22,U,.96,steel).caseTop=true;
- prop(-14.36,133.1,2.3,1.1,U,.83,navy).caseTop=true;
- // Columns and exhaust throat underneath. Two east-west cuts and two
- // north-south aisles stay open below, independent of the catwalks.
- const pillars=[];
- for(const [x1,x2,z1,z2] of [[-30.42,-9.58,108.58,125.42],[-24.43,-11.57,132.57,140.43]]){
-   for(const x of [x1,x2])for(const z of [z1,z2]){
-     prop(x,z,.66,.66,F,U-F-.2,steel).stand=true;pillars.push([x,z]);
-   }
+ prop(track,101.1,2.72,13.28,U+1.62,2.58,false);
+ // The cross-deck clears a supply truck below it. Its surface is a thin
+ // metal grid over the two actual conduits, flush with the rail shoulder.
+ beam(-36,-8,108,111,U-1.03,U-.2,false).stand=true;
+ for(const x of [-32.54,-8.43])for(const z of [108.17,110.83])prop(x,z,.32,.32,F,2.58,steel);
+ const palms=[[-26.45,103.35],[-9.34,101.65]];
+ for(const [x,z] of palms){
+   prop(x,z,1.56,1.56,F,.37,0x87988e);
+   prop(x,z,.31,.31,F+.37,4.07,false).rounding=.155;
  }
- const tower=-26.52,rx=-18,rz=117;
- prop(tower,rz,5,5,F,U-F-.2,navy);
- prop(tower,rz,5,5,U,4.16,steel);
- const barrel=(x,z,r,y,h)=>{const b=prop(x,z,2*r,2*r,y,h,false);b.rounding=r};
- barrel(rx,rz,3.08,F,U-F-.2);
- barrel(rx,rz,3.55,U,1.67);
- for(const [r,b,t] of [[2.05,1.67,24.88],[2.32,24.88,30.73],[1.96,30.73,32.27],[1.29,32.27,33.72],[.57,33.72,34.5]])barrel(rx,rz,r,U+b,t-b);
- for(const side of [-1,1])barrel(rx+side*2.77,rz,.8,U+1.67,15.33);
- // Two upright storage vessels and a horizontal tank cradled on skids.
- const tanks=[[6.7,107.5,8.24],[6.7,113.5,6.73]];
- for(const [x,z,h] of tanks)barrel(x,z,1.96,F,h);
- prop(6.85,131,3.54,14.5,F,3.97,false).rounding=1.77;
- for(const z of [104,117,123,139])prop(11.23,z,.77,.77,F,5.31,steel);
- beam(10.69,11.77,102,141,F+5.13,F+5.94,false);
- // Flight gate, fuel cabinets and the striped turnaround.
- for(const x of [-6.33,6.33])prop(x,89.3,.71,.76,F,6.23,navy);
- beam(-6.7,6.7,88.87,89.73,F+4.88,F+6.23,steel);
- // Continue the south abutment at z=85.43 as one roof over the lane.
- beam(-6.6,6.6,85.99,88.87,F+5.61,F+5.86,metal);
+ prop(-21.8,100.98,3.12,10.93,F,3.04,false).rounding=.28;
+ for(const [x,z] of [[-31,98],[-10.1,116.2],[-22.63,122]])prop(x,z,.19,.19,F,5.5,false);
+ // The roof of the west workshop forms the blue apron alongside the pad.
+ for(const z of [114.1,123.9])for(const [l,r] of [[-36,-33.5],[-29.5,-27]])
+   wall(l,r,z-.1,z+.1,F,U-.55,light);
+ for(const x of [-35.9,-27.1])for(const [n,s] of [[114.2,117],[120.8,123.8]])
+   wall(x-.1,x+.1,n,s,F,U-.55,light);
+ for(const z of [114,124])beam(-33.5,-29.5,z-.12,z+.12,F+2.72,U-.55,navy);
+ for(const x of [-36,-27])beam(x-.12,x+.12,117,120.8,F+2.72,U-.55,navy);
+ prop(-34.01,121.91,2.5,1.33,F,1.06,steel);
+ // Observation booth. Glazing is open above the low north and east sills.
+ for(const [l,r] of [[-21,-19.55],[-16.45,-9]]){
+   wall(l,r,132,132.24,U,U+.94,teal).rail=true;
+   beam(l,r,132,132.24,U+2.68,U+3.44,navy);
+ }
+ beam(-19.55,-16.45,132,132.24,U+2.68,U+3.44,navy);
+ wall(-21,-20.75,132.24,142.75,U,U+3.44,light);
+ wall(-21,-9,142.75,143,U,U+3.44,light);
+ wall(-9.24,-9,132.24,142.75,U,U+.94,teal).rail=true;
+ beam(-9.24,-9,132.24,142.75,U+2.68,U+3.44,navy);
+ beam(-21.32,-8.8,131.6,143.21,U+3.44,U+3.7,steel);
+ for(const [x,z] of [[-19.6,132.12],[-16.39,132.12],[-9.13,132.13],[-9.13,137.72],[-9.13,142.67]])
+   prop(x,z,.24,.24,U,3.44,metal);
+ for(const x of [-17.91,-11.99])prop(x,141.8,4.31,1.25,U,.97,steel);
+ prop(-12.98,133.01,4,1.17,U,.88,navy);
+ // A broad dark base and a tapering three-leg mast are the long-distance
+ // silhouette. Foot traffic can pass between the four perimeter legs.
+ const tx=-28.22,tz=134.63;
+ for(const x of [tx-4.42,tx+4.42])for(const z of [tz-4.38,tz+4.38])
+   prop(x,z,1.08,1.08,U,3.78,navy);
+ prop(tx,tz,4.53,4.53,F,U-F-.55,dark);
+ prop(tx,tz,4.53,4.53,U,4.42,navy);
+ beam(tx-5.65,tx+5.65,tz-5.65,tz+5.65,U+3.78,U+6.84,false);
+ for(const [w,b,t] of [[3.33,6.84,17],[2.22,17,27],[1.23,27,35],[.48,35,40]])
+   prop(tx,tz,w,w,U+b,t-b,false);
+ for(const x of [-7.63,9.97,12.95])for(const z of [108.31,110.67,123.35,125.67])
+   if((x>0||z>=120)&&!(x===9.97&&z>125))prop(x,z,.213,.214,F,3.36,navy);
+ // Three upright cryogenic tanks, a horizontal vessel and a return walk.
+ const tanks=[[-5.04,116.4,9.95],[.42,116.4,9.95],[5.88,116.4,9.95]];
+ for(const [x,z,h] of tanks)prop(x,z,4.09,4.09,F,h,false).rounding=2.045;
+ prop(5.17,104.55,12.61,3.7,F,4.04,false).rounding=1.85;
+ prop(1.35,120.79,6.38,1.27,F,1.31,metal);
+ const walls=[[-8.18,-7.92,98,107.8],[-8.18,-7.92,111,117],[-8.18,-7.92,121,126],
+   [-4.53,1.1,98,98.25],[6.9,14,98,98.25],[-8,-1.3,125.75,126],[2.7,8.13,125.75,126],[13.58,13.86,98,126]];
+ for(const row of walls)wall(...row,F,F+2.87,navy);
+ // The white and amber launch control stack borders the east service spur.
+ prop(11.13,92.84,4.94,8.08,F,10.62,light);
  const cargo=[
-   [-48.23,91.18,3.7,2.12,1.64,teal],[-36.94,90.35,1.5,1.58,1.06,metal],
-   [-33.4,91.07,4.46,2.12,2.04,azure],[-18.8,90.68,3.8,1.71,1.07,metal],
-   [-12.7,99.46,2.52,1.49,1.2,orange],[-26.1,99.63,3.14,1.87,1.33,steel],
-   [-34.7,102.04,2.03,4.2,2.15,teal],[-39.08,104.86,2.61,1.2,1.08,metal],
-   [-45.92,130.35,3.94,2.06,1.26,teal],[-37.31,135.41,2.2,3.5,2.1,azure],
-   [-30.5,142.42,2.68,1.45,.91,metal],[-27.23,141.94,3.4,1.84,1.61,orange],
-   [-22.1,128.06,2.27,1.42,1.08,teal],[-13.07,138.45,1.82,1.52,1.22,steel],
-   [-6.86,133.13,3.28,1.51,1.32,steel],[-5.69,104.06,2.45,3.79,1.96,azure],
-   [5.34,101.17,2.2,1.38,1.08,metal],[8.27,119.89,2.5,1.6,.98,teal],
-   [8,141.68,2.27,1.53,1.24,teal]
+   [-25.72,72.54,2.31,1.73,1.25,navy],[-7.53,78.67,4.44,1.58,1.39,metal],
+   [-18.31,83.62,2.79,1.63,1.69,teal],[-31.02,85.72,3.23,1.47,1.15,azure],
+   [-20.52,148.31,4.08,2.14,1.47,teal],[-18.69,156.71,2.32,2.31,1.34,light],
+   [-32.72,150.66,3.39,2.03,1.63,azure],[-50.12,154.28,1.94,2.64,1.21,steel],
+   [-49.53,93.81,2.68,1.97,1.35,teal],[-30.92,91.42,4,1.74,1.22,light],[-27.58,96.68,2.52,2.07,1.32,metal],
+   [-10.27,89.94,4.14,1.55,1.57,light],[-3.32,97.14,2.61,1.62,1.23,metal],
+   [-28.67,105.36,2.07,2.85,1.26,steel],[-31.84,112.47,2.38,1.41,1.07,light],
+   [-10.14,112.76,2.17,1.44,1.09,light],[-16.2,121.51,1.96,1.52,1.75,teal],
+   [-38.95,132.13,2.6,1.71,1.18,teal],[-33.5,138.61,2.26,2.23,1.29,steel],
+   [-11.43,134.45,2.61,1.4,1.66,metal],[-22.05,141.56,1.97,2.71,1.14,light],
+   [-1.27,141.65,1.67,3.41,1.48,teal],[8.83,138.15,3.93,1.77,1.57,light],
+   [-38.27,111.42,1.93,1.45,1.21,navy,U],[-46.74,114.08,1.9,2.42,1.42,light,U],
+   [-37.48,120.63,2.15,1.79,1.39,light,U],[-51.03,126.6,1.34,4.3,2.18,steel,U],
+   [-49.02,126.6,2.1,4.3,1.71,metal,U],[-50.31,134.71,2.12,3.05,1.26,azure,U],
+   [-30.11,120.55,2.31,2.53,1.17,azure,U],[-34.11,124.87,2.44,1.85,1.29,metal,U],
+   [-23.42,129.12,2.44,2.15,1.32,steel,U],[-12.36,127.44,2.36,1.8,1.28,metal,U]
  ];
- for(const [x,z,w,d,h,c] of cargo)crate(x,z,w,d,F,h,c);
- for(const [x,z,w,d,h] of [[-38.41,111.54,2.13,1.74,1.13],[-44,122.26,2.94,1.41,.89],[-27.31,111.75,2.19,1.42,1.02],[-10.95,122.62,2.22,1.62,1.23]])crate(x,z,w,d,U,h,metal);
+ for(const [x,z,w,d,h,c,y=F] of cargo)crate(x,z,w,d,y,h,c);
  // One page of UVs for the painted apron and all of the bilingual signs.
  // The shadows are a static projection of the actual decks and cargo; no
  // per-frame shadow caster or material per sign is needed.
@@ -128,8 +199,8 @@ function createLaunchSector(S){
    const panels=[
      ['发射区','L 07   /   LAUNCH COMPLEX','#ff963f'],['整备库','01   /   ASSEMBLY','#62d9e5'],
      ['发射台','02   /   LAUNCH PAD','#ffab3f'],['指挥舱','03   /   TELEMETRY','#61e2db'],
-     ['燃料场','04   /   STORAGE','#f6ba48'],['飞升桥','N   /   CORE DISTRICT','#62d9e5'],
-     ['水平试车场','E   /   TEST STAND','#ffd45b'],['码头','NW   /   QUAY','#76e0e8']
+     ['燃料场','04   /   STORAGE','#f6ba48'],['运载轨道','01   /   TRANSFER LINE','#62d9e5'],
+     ['水平试车间','NE   /   TEST STAND','#ffd45b'],['码头','02   /   QUAY','#76e0e8']
    ];
    const tex=stamp((c,w,h)=>{
      c.scale(w/1536,h/1024);
@@ -145,40 +216,32 @@ function createLaunchSector(S){
        c.textBaseline='middle';c.font='900 149px Arial,sans-serif';c.fillStyle=col;c.fillText(txt,0,0,w*100);c.restore();
      };
      const road='#55626a',gold='#f6c153',white='#e8e3cf';
-     paint(-52,88,66,58,'#a7afb0');paint(-52,92,66,7,road);
-     paint(-46,88,8,7,road);paint(-3.52,88,7.04,58,road);paint(-50,124.8,49,7,road);
-     paint(-49.75,98,2.5,31,road);paint(-35.77,98.93,4.6,28,road);
-     paint(-31,108,22,18,'#7c8a90');paint(-47,109,11,16,'#647682');
-     paint(-25,132,14,9,'#717f86');paint(3.82,103.7,6.66,36,'#768a94');
+     paint(-52,88,66,58,'#949fa2');paint(-52,92,66,6,road);
+     paint(-33,91,24.32,39,road);paint(-49.53,98,14.17,48,'#51616c');
+     paint(-36,124,28,19,'#617583');paint(-8,98,22,28,'#465d74');
+     paint(-8,126,22,20,road);paint(.49,88,7.02,10,road);
      let seed=1720;const rnd=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
      for(let x=-52;x<14;x+=2.75)for(let z=88;z<146;z+=2.9){
        paint(x,z,2.75,2.9,rnd()<.5?'#e9e5e011':'#1e344410');
        paint(x,z,.048,2.9,'#283c465c');paint(x,z,2.75,.047,'#253a495a');
      }
-     for(const z of [92.24,98.76])line([[-51.7,z],[14,z]],.12,white);
-     for(const x of [-3.18,3.18]){
-       line([[x,88],[x,91.9]],.115,white);line([[x,99],[x,145.8]],.115,white);
+     for(const z of [92.24,97.8])line([[-51.7,z],[-36,z]],.12,white);
+     line([[.77,88],[.77,92],[-11,92]],.13,white);line([[7.24,88],[7.24,92],[8.67,92]],.13,white);
+     line([[4,88],[4,95],[-14.15,95],[-14.15,128.3],[13.9,128.3]],.1,gold,[1.68,1.02]);
+     line([[-11,97.4],[-11,125.4],[13.94,125.4]],.12,white);
+     line([[-17.3,97.4],[-17.3,123.5]],.12,white);
+     line([[-42,90],[-42,145.8]],.11,white,[1.8,1.21]);
+     for(const [x,z] of [[-19.96,116],[-6.1,100],[-34.5,100]])for(const d of [0,-.65])
+       line([[x-.76,z+d-.54],[x,z+d-.1],[x+.76,z+d-.54]],.18,gold);
+     for(let i=0;i<10;i++)paint(1.28+i*.55,90.2,.33,1.31,white);
+     for(const [x,z] of tanks){
+       c.beginPath();c.arc(x,z,2.42,0,2*pi);c.strokeStyle=gold;c.lineWidth=.13;c.stroke();
      }
-     line([[-42,88],[-42,93],[-39.5,95.5],[14,95.5]],.13,gold,[1.9,1.32]);
-     line([[0,89],[0,145]],.14,gold,[1.99,1.38]);
-     line([[-48.46,100],[-48.46,126],[-46,128.3],[-1.3,128.3]],.122,white,[1.2,1.18]);
-     for(const [x,z] of [[-17.5,99],[-44,100]])for(const d of [0,-.65])
-       line([[x-1,z+d-.34],[x,z+d+.05],[x+1,z+d-.34]],.26,gold);
-     for(let i=0;i<12;i++)paint(-2.55+i*.46,100.13,.22,1.45,white);
-     for(let i=0;i<8;i++)paint(-21.19+i*.99,93.38,.52,4.27,'#e6dbc7a4');
-     line([[-32,107.3],[-8.22,107.3],[-8.22,126.67],[-32,126.67],[-32,107.3]],.19,gold,[.82,.32]);
-     for(const [x,z,r] of [[rx,rz,4.25],[6.7,107.5,2.4],[6.7,113.5,2.4]]){
-       c.beginPath();c.arc(x,z,r,0,2*pi);c.strokeStyle=gold;c.lineWidth=.13;c.stroke();
-     }
-     for(const [x,z,tag] of [[-28.2,104.82,'L 07'],[-17.5,135.58,'03'],[-39.4,102,'01']])
-       write(x,z,tag,4.02);
-     write(-11.46,102.2,'PAD',4.1);write(-12,90.05,'NORTH',6,0);
-     write(5.49,122,'04',3.1,half);write(-33.53,117.08,'WEST',4.5,half,white);
-     for(const [x,z,w,d] of cargo){
+     write(-20,113,'L 07',4.02);write(-31.5,126.2,'01',3.1,0);write(4,136.8,'04',3.1,half);
+     for(const [x,z,w,d,,,level] of cargo)if(!level){
        c.strokeStyle='#f0d19b';c.lineWidth=.088;c.strokeRect(x-w*.5-.24,z-d*.5-.24,w+.48,d+.48);
      }
      for(let i=0;i<2100;i++)paint(rnd()*66-52,rnd()*58+88,.05+rnd()*.15,.06,rnd()>.5?'#212e3540':'#e7eced39');
-     // Combine the projected silhouettes as a single fill to avoid seams.
      c.beginPath();
      function cast(l,r,n,s,t){
        const x=t*.54,z=-t*.4;
@@ -186,12 +249,14 @@ function createLaunchSector(S){
        c.lineTo(r,s);c.lineTo(l,s);c.closePath();
      }
      for(const d of decks)cast(...d,3.6);for(const d of runs)cast(...d.slice(0,4),2.2);
-     for(const [x,z,w,d,h] of cargo)cast(x-w/2,x+w/2,z-d/2,z+d/2,h);
+     for(const [x,z,w,d,h,,level] of cargo)if(!level)cast(x-w/2,x+w/2,z-d/2,z+d/2,h);
      for(const [x,z,h] of tanks)cast(x-1.83,x+1.83,z-1.55,z+1.55,h);
-     cast(5.13,8.57,124.2,137.8,4);cast(-25,-11,132,141,7.45);
-     cast(-29,-24,114.5,119.5,30);cast(-20,-16,115.1,118.9,36);
-     cast(-6.5,6.5,89,89.63,5.76);c.fillStyle='#0d273d4d';c.fill();
-     for(const [l,r,n,s] of decks)paint(l,n,r-l,s-n,'#081d3340');
+     cast(-1.13,11.47,102.7,106.4,4);cast(-21,-9,132,143,7.3);
+     cast(tx-1.19,tx+1.19,tz-1.19,tz+1.19,36);cast(-23.36,-20.24,95.52,106.44,3.04);
+     for(const d of walls)cast(...d,2.87);
+     c.fillStyle='#0d273d4d';c.fill();
+     for(const [l,r,n,s] of decks)paint(l,n,r-l,s-n,'#081d3334');
+     line([[13.52,136],[13.52,139.71],[2.54,145.51]],.13,gold);
      c.restore();
      panels.forEach(([title,en,tint],i)=>{
        c.save();c.translate(1024,128*i);
@@ -201,242 +266,329 @@ function createLaunchSector(S){
      });
    },mobile?1152:1536,mobile?768:1024);
    const atlas=mat(0xffffff,{map:tex.map});
+   const paving=new T.BufferGeometry();
+   paving.setAttribute('position',new T.Float32BufferAttribute(apron.flatMap(([x,z])=>[x,F,z]),3));
+   paving.setAttribute('uv',new T.Float32BufferAttribute(apron.flatMap(([x,z])=>[
+     (1+(x+52)*1022/66)/1536,(146-z)/58
+   ]),2));
+   paving.setIndex([0,2,1,0,3,2,0,4,3]);
+   mesh(paving,atlas);
    function panel(x,y,z,w,a,i){
-     const ground=i<0,g=new T.PlaneGeometry(w,ground?58:w/4),uv=g.getAttribute('uv');
+     const g=new T.PlaneGeometry(w,w/4),uv=g.getAttribute('uv');
      for(let j=0;j<4;j++){
        const u=uv.getX(j),v=uv.getY(j);
-       uv.setXY(j,ground?(1+u*1022)/1536:(1026+u*508)/1536,ground?v:1-(128*i+2+124*(1-v))/1024);
+       uv.setXY(j,(1026+u*508)/1536,1-(128*i+2+124*(1-v))/1024);
      }
-     mesh(g,atlas,x,y,z,a,0,ground?-half:0);
+     mesh(g,atlas,x,y,z,a);
    }
-   panel(-19,F,117,66,0,-1);
    return panel;
  }
- // The steel service tower has a solid lift core and open braced bays.
- // Only the columns, platforms and umbilical arms interrupt high shots.
- const bays=8,bay=3.56;
- const umbilicals=[1,4,6];
- for(const i of [-1,1])for(const j of [-1,1])prop(tower+i*2.23,rz+j*2.23,.39,.39,U+4.16,bays*bay,false);
- prop(tower,rz,1.85,1.96,U+4.16,bays*bay,false);
- for(let i=1;i<=bays;i++){
-   const h=U+4.16+i*bay;
-   beam(tower-2.62,tower+2.62,rz-2.62,rz+2.62,h-.16,h+.16,false);
-   if(umbilicals.includes(i))beam(tower+2.5,rx-1.98,rz-.57,rz+.57,h,h+.74,false);
- }
- function vehicle(K,D){
-   const {T,mobile,mesh,box,beam}=K,{cyl,white,red,patch,hazard}=D;
-   const n=mobile?16:24,p=mobile?10:14;
-   function shell(x,z,spec,col,count=n){
-     const path=spec.map(([r,h])=>new T.Vector2(r,h));
-     mesh(new T.LatheGeometry(path,count),col,x,U,z);
+ function draw(K,G,D){
+   const {box,beam,mesh,sign,rod,mobile,T}=K,{white,red,hazard,patch,cyl,glass,screen}=D;
+   const panel=markings(K);
+   const n=mobile?12:18;
+   const hoop=(x,y,z,r,len,c,a=0,b=0)=>mesh(new T.CylinderGeometry(r,r,len,n,1,true),c,x,y,z,0,a,b);
+   const sheet=(x,y,z,w,d,c)=>mesh(new T.PlaneGeometry(w,d),c,x,y,z,0,0,-half);
+   // The custom painted polygon has no rectangular foundation. Close
+   // every face below the waterline without extending a slab over the sea.
+   for(let j=0;j<apron.length;j++){
+     const [x,z]=apron[j],[u,v]=apron[(j+1)%apron.length];
+     const width=Math.hypot(u-x,v-z),yaw=Math.atan2(z-v,u-x);
+     for(const [depth,h,d,c] of [[1.86,3.716,.058,0x536571],[.423,.326,.105,navy],[2.74,.135,.094,0xb7b49a]])
+       box((x+u)/2,F-depth,(z+v)/2,width,h,d,c,yaw);
    }
-   function band(x,y,z,r,h,c,count=n){
-     mesh(new T.CylinderGeometry(r,r,h,count,1,true),c,x,U+y,z);
+   for(const [x,z] of legs){
+     box(x,F+.25,z,.75,.49,.75,navy);box(x,U-.67,z,.94,.25,.94,metal);
    }
-   function stripe(x,y,z,r,h,c,a,arc){
-     mesh(new T.CylinderGeometry(r,r,h,4,1,true,a-arc/2,arc),c,x,U+y,z);
-   }
-   const ring=(r,width,h,c)=>mesh(new T.RingGeometry(r-width,r,40),c,rx,U+h,rz,0,0,-half);
-   cyl(rx,(F+U-.2)/2,rz,3.08,U-F-.2,navy,n);
-   for(const y of [.14,1.12,2.66,3.15])band(rx,F-U+y,rz,3.115,.12,y===1.12?orange:metal);
-   for(let i=0;i<12;i++){
-     const a=2*pi*i/12;
-     box(rx+Math.sin(a)*3.09,F+1.66,rz+Math.cos(a)*3.09,.24,3.31,.2,steel,a);
-   }
-   patch(rx,F,rz,9.11,9.11);patch(rx,U,rz,10.39,10.39);
-   ring(4.94,.11,.024,gold);ring(4.5,.056,.026,pearl);ring(3.96,.26,.027,orange);
-   for(let i=0;i<12;i++){
-     const a=2*pi*i/12,dx=Math.sin(a),dz=Math.cos(a);
-     box(rx+4.67*dx,U+.031,rz+4.67*dz,.087,.019,.47,gold,a);
-     box(rx+3.4*dx,U+.71,rz+3.4*dz,.62,1.34,.36,i%3?steel:orange,a);
-     box(rx+3.49*dx,U+1.27,rz+3.49*dz,.37,.11,.19,i%3?white:red,a);
-   }
-   cyl(rx,U+.82,rz,3.48,1.64,dark,n);
-   for(const [r,y,h,c] of [[3.58,.17,.22,steel],[3.55,1.49,.17,orange],[3.55,1.62,.1,metal]])cyl(rx,U+y,rz,r,h,c,n);
-   // A slightly flared first stage and a rounded fairing distinguish the
-   // central vehicle from the two shorter solid boosters in silhouette.
-   shell(rx,rz,[[2.04,1.67],[2.09,2.2],[2.09,3.1],[2.03,3.78],[2.03,24.58],[2.33,25.31],
-     [2.33,29.4],[2.29,30.2],[2.12,31.1],[1.78,32.15],[1.31,33.1],[.75,33.95],[.27,34.46],[0,34.66]],pearl);
-   for(const [y,r,h,c] of [[2.62,2.106,.9,steel],[4.2,2.043,.17,orange],[7.04,2.041,.1,metal],
-     [13.78,2.046,.28,metal],[17.68,2.043,1.15,navy],[18.4,2.046,.24,gold],
-     [23.56,2.044,1.27,orange],[24.41,2.041,.2,navy],[25.47,2.345,.18,metal],
-     [29.57,2.343,.13,navy]])band(rx,y,rz,r,h,c);
-   for(let i=0;i<8;i++){
-     const a=pi*i/4;
-     stripe(rx,17.68,rz,2.064,1.14,pearl,a,.388);
-     stripe(rx,4.03,rz,2.068,1.51,navy,a,.128);
-   }
-   for(const a of [0,pi]){
-     stripe(rx,10.52,rz,2.055,8.43,azure,a,.48);
-     stripe(rx,10.58,rz,2.069,8.43,orange,a+.30,.055);
-     stripe(rx,27.45,rz,2.373,2.15,azure,a,.25);
-     stripe(rx,27.23,rz,2.372,1.62,orange,a+.21,.11);
-   }
-   for(const side of [-1,1]){
-     const x=rx+side*2.77;
-     shell(x,rz,[[.81,1.67],[.81,2.92],[.78,3.62],[.78,15.3],[.74,15.84],[.55,16.52],[.17,17.27],[0,17.45]],light,p);
-     for(const [r,y,h,c] of [[.834,2.5,1.33,steel],[.802,4.03,.29,orange],[.8,7.91,.13,metal],
-       [.8,11.67,.14,metal],[.8,14.13,1.34,orange],[.803,15,.28,navy]])band(x,y,rz,r,h,c,p);
-     for(const z of [-.778,.778])box(x,U+9.27,rz+z,.108,11.99,.07,pearl);
-     for(const y of [4.35,12.44])box(rx+side*2.02,U+y,rz,1.26,.65,1.17,steel);
-   }
-   // Four structural shoes remain inside the circular thrust platform.
-   for(const i of [-1,1])for(const j of [-1,1]){
-     beam([rx+i*1.64,U+1.73,rz+j*2.19],[rx+i*1.23,U+3.06,rz+j*1.55],.31,orange);
-   }
- }
- function serviceTower(K,D){
-   const {box,beam,rod,sign,mobile}=K,{white,red,amber,hazard,patch}=D;
-   const y0=U+4.16,roof=y0+bays*bay;
-   patch(tower,F,rz,7,7);patch(tower,U,rz,7,7);
-   for(const side of [-1,1]){
-     for(const t of [-2.26,0,2.26]){
-       box(tower+t,U+2.04,rz+side*2.527,.25,4.08,.11,metal);
-       box(tower+side*2.535,U+2.04,rz+t,.12,4.08,.23,metal);
+   // One continuous pair of rails runs onto the island. The white kerbs
+   // are shallow enough to cross sideways at walking speed.
+   box(track,U-.1,mid,12,.2,run,0x35414e);
+   // A steel expansion joint spans the last sloping and first level
+   // triangles so neither bank exposes an open sub-pixel edge at 45°.
+   box(track,U-.012,88,11.99,.088,.163,metal);
+   box(4,F-.027,88,6.96,.093,.144,metal);
+   sheet(track,U+.022,mid,.45,run,0x28477a);
+   for(const s of [-1,1]){
+     const X=track+s*3.85;
+     box(X,U-.014,mid,4.3,.068,run,pearl);
+     box(track+5.94*s,U-.284,mid,.16,.53,run,0x5c6870);
+     for(const [off,w,c] of [[.36,.14,pearl],[.54,.08,metal],[1.57,.11,0x171e24],[5.41,.095,0xe8b22b]])
+       box(track+off*s,U+.026,mid,w,.022,run,c);
+     for(let z=89.6;z<end;z+=mobile?6.4:3.2)box(track+1.45*s,U+.018,z,.569,.021,.284,0x677986);
+     for(let z=92;z<end;z+=4)sheet(X,U+.024,z,4.3,.03,metal);
+     for(const z of [96,112,128,143,157])box(X,U-.623,z,2.38,.129,.38,white);
+     const tx=track+s*1.28;
+     box(tx,U+.46,end-1.276,.54,.38,.13,dark);
+     box(tx,U+.53,end-1.351,.37,.122,.03,red);
+     for(const z of bents){
+       const x=track+4.55*s;
+       box(x,F+.65,z,.947,.16,1.205,gold);
+       box(x,F+.842,z,.947,.193,1.205,navy);
+       for(const i of [-1,1])beam([x,F+2.31,z],[x,F+2.93,z+i*1.55],.21,metal);
      }
-     if(side<0)for(const y of [F+.7,U+.22,U+3.77])box(tower,y,rz,5.076,.24,5.11,y===F+.7?teal:orange);
-     sign(tower,U+1.17,rz+side*2.565,3.76,.27,hazard,side>0?0:pi);
-     for(let i=0;i<5;i++)box(tower+side*2.515,U+1.25+i*.37,rz,.094,.152,3.67,navy);
    }
-   box(tower,y0+bay*bays/2,rz,1.85,bay*bays,1.96,metal);
-   for(const side of [-1,1]){
-     box(tower+side*.54,y0+bay*bays/2,rz-.997,.16,bay*bays,.12,orange);
-     for(const s of [-1,1])box(tower+2.23*side,y0+bay*bays/2,rz+2.23*s,.39,bay*bays,.39,steel);
+   sign(track,U+.462,end-1.229,1.79,.28,hazard,pi);
+   for(const z of [155.6,156.3,157])sheet(track,U+.037,z,3.52,.155,gold);
+   patch(-46.56,U+.029,152.28,2.76,3.19);
+   beam([-36.74,U+3.74,150.69],[-34.49,U+5.45,150.69],.151,steel);
+   for(const a of [-.08,.08])rod([-32.7+a,U+5.38,150.69],[-32.7+a,U+3.54,150.69],.027,dark);
+   box(-32.7,U+3.48,150.69,.35,.26,.29,gold);
+   if(!mobile)mesh(new T.TorusGeometry(.152,.032,5,9,pi*1.53),steel,-32.7,U+3.24,150.69,0,pi);
+   // Clear the cable's projected path across the west edge of the track.
+   for(const z of [88.58,93.14]){
+     box(-47.992,U+.59,z,.129,1.18,.132,orange);
+     box(-47.992,U+1.17,z,.139,.109,.139,white);
    }
-   for(let i=0;i<=bays;i++){
-     const y=y0+i*bay;
-     box(tower,y,rz,5.24,.32,5.24,i===bays||i<2?orange:steel);
-     box(tower,y+.18,rz,5.11,.064,5.11,light);
-     if(i<bays)for(const side of [-1,1]){
-       const s=i%2?1:-1;
-       beam([tower+s*2.18,y,rz+side*2.23],[tower-s*2.18,y+bay,rz+side*2.23],.23,i%3===0?orange:light);
-       beam([tower+side*2.23,y,rz+s*2.18],[tower+side*2.23,y+bay,rz-s*2.18],.23,metal);
-       if(!mobile||side<0)box(tower,y+.98,rz+side*2.262,4.58,.078,.104,gold);
-     }
-     if(umbilicals.includes(i)){
-       const x=tower+4.49;
-       box(x,y+.37,rz,4.04,.74,1.14,orange);
-       box(x,y+.81,rz,4.08,.16,1.24,steel);
-       for(const s of [-1,1]){
-         beam([tower+2.19,y+2.95,rz+s*.69],[tower+5.47,y+.83,rz+s*.49],.154,light);
-         box(x,y+.34,rz+s*.582,3.59,.081,.052,white);
+   for(let j=0;j<9;j++)box(-47.69,U+.036,89.01+j*.349,.5,.016,.166,gold,pi/7);
+   panel(-47.8,U+1.39,101.07,2.86,half,7);
+   box(-47.939,U+1.39,101.07,.17,.84,2.98,navy);
+   for(const [x,a,b] of screens){
+     const z=(a+b)*.5,h=b-a;
+     box(x,U+.29,z,.142,.58,h,navy);
+     box(x,U+1.41,z,.029,1.67,h,glass);
+     box(x,U+2.27,z,.16,.12,h,steel);box(x,U+2.21,z,.163,.043,h,orange);
+     const cuts=Math.ceil(h/4.7);
+     for(let i=0;i<=cuts;i++)box(x,U+1.17,a+i*h/cuts,.199,2.4,.15,steel);
+   }
+   for(const [x,z,w,d,,,y=F] of cargo)patch(x,y+.017,z,w+1.44,d+1.28);
+   // Continue the apron below the original rail gauge. Short inlaid
+   // strips cross the seams, leaving the three outside railings legible.
+   const stripe=(x,z,w,d,c)=>box(x,F+.015,z,w,.023,d,c);
+   for(const [a,b,z] of [[-36.4,-15.31,76.2],[-49.6,-3.4,88],[-52,2.65,146]]){
+     box((a+b)/2,F-.027,z,b-a,.083,.156,metal);
+     stripe((a+b)/2,z,b-a,.037,navy);
+   }
+   for(const [a,b] of [[76.2,88],[146,end]]){
+     box(track,F+.004,(a+b)/2,12,.006,b-a,steel);
+     for(const s of [-1,1])stripe(track+s*3.83,(a+b)/2,.091,b-a,pearl);
+     for(let j=a+1.17;j<b-.76;j+=2.29)stripe(track,j,.136,1.34,gold);
+   }
+   stripe(-24,84.6,.092,6.51,gold);
+   stripe(-24,75.94,.092,10.72,gold);
+   for(const x of [-25.77,-22.23]){
+     stripe(x,79.24,.125,6.47,pearl);
+     box(x,F+3.028,79.08,.266,.14,4.67,dark);
+     box(x,F+2.947,79.08,.112,.038,4.54,white);
+   }
+   for(const x of [-32.82,-15.56])for(const z of [76.91,81.25]){
+     box(x,F+.621,z,.401,.158,.401,gold);
+     box(x,F+2.821,z,.433,.518,.437,metal);
+     for(const s of [-1,1])beam([x,F+2.39,z],[x+s*.39,F+3.08,z],.102,steel);
+   }
+   for(const z of [76.439,81.729]){
+     const s=z<80?-1:1;
+     box(-24.19,F+3.288,z,18.22,.284,.147,navy);
+     box(-24.19,F+3.189,z+.062*s,18.21,.071,.062,orange);
+     for(const x of [-29.89,-18.48])box(x,F+3.269,z+.081*s,3.11,.074,.065,white);
+   }
+   for(const [x,w] of [[-29.075,5.69],[-18.985,5.17]]){
+     box(x,F+1.238,76.915,w,.062,.369,steel);
+     box(x,F+.249,76.914,w,.36,.354,azure);
+     for(const s of [-1,1])box(x+s*(w*.5-.046),F+1.89,76.916,.093,1.29,.141,metal);
+   }
+   // The loading jib looks down onto a marked drop zone. Make the
+   // compressor stacks easy to distinguish at a distance from the tanks.
+   for(const s of [-1,1]){
+     stripe(-32.72,150.66+s*1.57,4.41,.081,gold);
+     stripe(-32.72+s*2.17,150.66,.081,3.14,gold);
+   }
+   stripe(-22,152.27,29,.103,pearl);
+   for(let j=0;j<7;j++)stripe(-35.18+4.18*j,153.76,2.38,.094,gold);
+   for(const [x,z,w,d,h] of banks){
+     box(x,F+h+.022,z,w+.056,.072,d+.046,metal);
+     for(const s of [-1,1]){
+       const p=z+d*.5*s;
+       box(x,F+.16,p,w,.228,.046,orange);
+       box(x,F+h*.615,p,w-.24,h*.566,.067,steel);
+       for(const k of [-1,0,1]){
+         const u=x+k*w/3;
+         box(u,F+h*.61,p+s*.038,w/3-.237,h*.453,.066,dark);
+         for(let j=1;j<=3;j++)box(u,F+h*(.399+j*.103),p+s*.077,w/3-.36,.046,.041,metal);
        }
      }
+     patch(x,F,z,w+.88,d+.96);
    }
-   box(tower,roof+1.12,rz,4.18,1.86,3.81,pearl);
-   box(tower,roof+1.23,rz,4.21,.57,3.86,navy);
-   box(tower,roof+2.1,rz,4.75,.24,4.36,orange);
-   for(const side of [-1,1]){
-     const x=tower+side*1.78;
-     rod([x,roof+2.1,rz],[x,roof+5.32,rz],.065,navy);
-     box(x,roof+5.41,rz,.22,.27,.22,red);
-     box(tower,roof-.213,rz+side*2.18,2.64,.12,.46,amber);
+   for(const x of drums){
+     cyl(x,F+1.83,155.12,1.202,3.53,light,n);
+     for(const [h,t,c] of [[.16,.31,navy],[1.14,.186,orange],[3.43,.31,steel]])
+       hoop(x,F+h,155.12,1.238,t,c);
+     cyl(x,F+3.613,155.12,.736,.083,navy,n);
+     for(const s of [-1,1])box(x+s*.834,F+2.31,154.261,.097,1.94,.097,metal);
+     patch(x,F,155.12,3.73,3.77);
    }
- }
- function storage(K,D,panel){
-   const {T,mobile,box,mesh,rod,sign}=K,{cyl,white,hazard,patch}=D;
-   const n=mobile?12:20;
+   patch(-24.24,F,79.11,20.64,7.33);
+   patch(-42,F,151.86,14.48,15.35);
+   // Rail transporter with an octagonal end frame, shock mounts and a
+   // long launch tube. The approach and return present different ends.
+   box(track,U+.48,101.1,3.47,.88,13.29,dark);
+   box(track,U+1.22,101.1,4.29,.66,13.48,navy);
+   cyl(track,U+2.91,101.1,1.286,13.46,pearl,n,0,half);
+   patch(track,U+.023,101.1,7.4,17.2);
+   for(const [z,r,w,c] of [[94.45,1.31,.41,dark],[96.52,1.31,.22,gold],[101.1,1.3,.11,metal],
+      [104.76,1.31,.41,azure],[105.3,1.31,.23,orange],[107.7,1.32,.5,navy]])hoop(track,U+2.91,z,r,w,c,0,half);
+   for(const s of [-1,1]){
+     const z=101.1+5.82*s;
+     cyl(track,U+2.91,z+s*.965,1.08,.35,steel,n,0,half);
+     cyl(track,U+2.91,z+s*1.161,.925,.05,dark,n,0,half);
+     cyl(track,U+2.91,z+s*1.206,.74,.051,s<0?0x465f71:metal,n,0,half);
+     box(track,U+4.52,z,4.51,.44,.79,steel);
+     box(track,U+1.53,z,4.63,.57,.91,steel);
+     for(const t of [-1,1]){
+       const x=track+t*2.29;
+       box(x,U+3.05,z,.47,3.15,.82,navy);
+       box(x,U+.577,z,.61,.38,1.13,metal);
+       box(track+t*2.56,U+.57,z,.095,.126,.69,gold);
+       beam([track+t*1.45,U+1.48,z],[x,U+.63,z],.29,steel);
+       for(const j of [-1,1]){
+         beam([track+t*.86,U+2.91+j*.85,z],[x,U+3.04+j*1.36,z],.36,dark);
+         cyl(track+t*2.28,U+3.05+j*1.3,z+s*.428,.112,.072,light,8,0,half);
+       }
+     }
+     for(const j of [-1,1])box(track+s*2.16,U+1.2+j*.195,101.1,.067,.046,9.97,metal);
+     box(track+s*1.29,U+2.91,101.1,.041,.23,4.69,azure);
+   }
+   // Sources and service lines are usable cover. The exposed silver
+   // tubes sit inside their walkable steel web across the road.
+   for(const s of [-1,1]){
+     const z=109.5+s*.75;
+     cyl(-21.95,U-.485,z,.457,28.1,metal,n,half);
+     for(const x of [-35.21,-25.5,-15.8,-8.58])hoop(x,U-.485,z,.488,.24,steel,half);
+     for(const h of [-.058,-.95])box(-22,U+h,109.5+s*1.412,28,.134,.17,steel);
+     for(let i=0;i<17;i++){
+       const x=-36+i*28/17;
+       beam([x,U-.91,109.5+s*1.395],[x+28/17,U-.111,109.5+s*1.395],.129,metal);
+     }
+   }
+   // The continuous centre tread closes the gap between rounded pipes.
+   // Toe strips leave the sides of both pipes visible from the roadway.
+   box(-22,U-.054,109.5,28,.11,.86,steel);
+   for(const s of [-1,1]){
+     box(-22,U-.032,109.5+s*1.24,28,.086,.36,steel);
+     box(-22,U+.016,109.5+s*.385,28,.02,.051,gold);
+   }
+   for(let i=0;i<=14;i++)box(-35.94+i*1.99,U-.016,109.5,.12,.075,2.96,steel);
+   for(const x of [-23,-14])patch(x,F,109.5,12,5.8);
+   for(const [x,z] of palms)G.palm(x,F+.37,z,5.89);
+   // Long electric tractor with a blue chevron, wheel wells and side skirts.
+   {
+     const x=-21.8,z=100.98;
+     patch(x,F,z,6,14);
+     box(x,F+.64,z,2.78,.65,10.81,steel);box(x,F+1.97,z-.19,3.06,2.1,10.55,light);
+     box(x,F+1.874,z-.19,3.083,1.75,10.29,0x153c74);
+     box(x,F+1.27,z+5.15,2.77,1.11,.48,navy);
+     box(x,F+1.27,z+5.417,2.48,.065,.07,white);
+     for(const s of [-1,1]){
+       for(const dz of [-4.33,-3.03,3.42,4.71]){
+         const zz=z+dz;
+         cyl(x+s*1.39,F+.5,zz,.5,.39,dark,10,half);
+         cyl(x+s*1.594,F+.51,zz,.365,.065,metal,10,half);
+       }
+       for(const j of [-1,1])box(x+s*1.553,F+1.88+j*.37,z+.85,.062,.88,2.13,pearl,0,0,j*.383);
+       box(x+s*1.559,F+1.88,z-.859,.059,1.79,.28,azure);
+     }
+   }
+   for(const [x,z] of [[-31,98],[-10.1,116.2],[-22.63,122]]){
+     box(x,F+2.66,z,.18,5.32,.18,metal);
+     beam([x,F+5.22,z],[x+.45,F+5.65,z],.189,steel);
+     box(x+.877,F+5.62,z,.948,.173,.329,steel);box(x+.877,F+5.52,z,.848,.051,.3,white);
+   }
+   for(const [l,r,a,b] of walls){
+     const x=(l+r)/2,z=(a+b)/2,w=r-l,d=b-a;
+     box(x,F+2.89,z,w+.047,.127,d+.047,orange);
+     box(x,F+.129,z,w+.087,.238,d+.087,metal);
+   }
    for(const [x,z,h] of tanks){
-     patch(x,F,z,6,6);
-     const shape=[[1.95,0],[1.95,.56],[1.76,.7],[1.76,h-1.06],[1.6,h-.62],[1.17,h-.23],[.55,h],[0,h]];
-     mesh(new T.LatheGeometry(shape.map(p=>new T.Vector2(...p)),n),light,x,F,z);
-     for(const [dy,r,t,c] of [[.32,1.98,.58,steel],[1.3,1.78,.26,orange],[h-.98,1.78,.15,steel],[h-2.06,1.78,.84,azure]])cyl(x,F+dy,z,r,t,c,n);
-     cyl(x,F+h+.137,z,.45,.31,steel,10);
-     rod([x,F+h+.29,z],[x+4.53,F+h+.29,z],.14,metal);
-     rod([x+4.53,F+h+.29,z],[x+4.53,F+5.4,z],.14,metal);
-     for(const t of [-.33,.33])box(x-1.8,F+(h-.55)/2,z+t,.105,h-.55,.119,steel);
-     for(let i=0;i<(h-1.1)/.39;i++)box(x-1.78,F+.41+i*.39,z,.088,.06,.74,gold);
+     cyl(x,F+h*.5,z,2,h,steel,n);
+     for(const [b,len,r,c] of [[.3,.6,2.06,navy],[3.51,.118,2.02,light],[6.17,.1,2.02,metal],[h-.18,.22,2.067,metal]])hoop(x,F+b,z,r,len,c);
+     mesh(new T.CylinderGeometry(2.014,2.014,h-.29,4,1,true,-2.33,.53),0x0f4c91,x,F+h*.49,z);
+     cyl(x,F+h+.158,z,.56,.313,navy,10);
+     cyl(x,F+h+.3,z,.727,.079,metal,10);
+     for(const dx of [-.39,.39])box(x+dx,F+h-.21,z-2.043,.113,.168,.22,steel);
+     patch(x,F,z,7.5,7.5);
+   }
+   {
+     const x=5.17,z=104.55,w=12.1;
+     cyl(x,F+2.2,z,1.81,w,pearl,n,half);
+     for(const s of [-1,1]){
+       const end=x+s*5.9;
+       cyl(end,F+2.2,z,1.78,.48,metal,n,half);
+       cyl(end+s*.28,F+2.2,z,.717,.32,navy,n,half);
+       hoop(x+s*3.78,F+2.2,z,1.846,.31,navy,half);
+       box(x+s*3.78,F+.38,z,.438,.76,3.31,steel);
+     }
+     patch(x,F,z,14.1,5.9);
+   }
+
+   for(const [x,z,yaw] of [[-7.85,102.46,half],[-8.24,114.23,-half]])panel(x,F+1.86,z,3.57,yaw,4);
+   box(11.13,F+2.53,92.84,4.97,5.1,8.1,0xe4a01c);
+   for(const h of [5.19,9.91])box(11.13,F+h,92.84,5.05,.37,8.18,navy);
+   box(11.13,F+10.74,92.84,5.44,.253,8.71,steel);
+   box(8.58,F+7.47,92.84,.079,4.34,7.65,0x637d95);
+   for(const z of [89.23,91,92.84,94.62,96.47])box(8.53,F+7.47,z,.117,4.5,.099,metal);
+   panel(8.582,F+2.97,92.84,5.76,-half,0);panel(11.13,F+3.16,88.73,4.21,pi,6);
+   // The mast's form shows the launch direction clearly from offshore.
+   const M=(x,h,z,w,t,d,c)=>box(tx+x,U+h,tz+z,w,t,d,c);
+   const spar=(x,h,z,a,b,c,d,col)=>beam([tx+x,U+h,tz+z],[tx+a,U+b,tz+c],d,col);
+   patch(tx,U,tz,14.21,14.21);
+   for(const [h,t,w,c] of [[3.94,.32,11.26,dark],[5.19,2.22,10.88,navy],[6.43,.31,11.47,dark],[6.75,.18,10.26,steel]])M(0,h,0,w,t,w,c);
+   for(const s of [-1,1]){
+     for(const x of [-4.79,-2.4,0,2.4,4.79]){
+       M(x,5.23,s*5.486,.145,2.08,.098,steel);
+       M(s*5.486,5.23,x,.098,2.08,.145,steel);
+     }
+     for(const z of [-4.38,4.38]){
+       M(s*4.42,.445,z,1.368,.89,1.36,steel);
+       M(s*4.42,2.76,z,1.138,.238,1.12,gold);
+     }
+     for(const h of [4.78,5.77]){
+       M(0,h,s*5.52,10.88,.08,.102,steel);
+       M(s*5.52,h,0,.102,.08,10.88,steel);
+     }
+     M(0,6.38,s*5.77,11.41,.078,.108,metal);
+     M(s*5.77,6.38,0,.108,.078,11.41,metal);
+     M(0,3.716,s*4.94,4.62,.129,.229,white);
+     M(s*4.91,3.716,0,.229,.129,4.62,white);
+     panel(tx,U+5.208,tz+s*5.605,3.79,s>0?0:pi,2);
+     sign(tx+s*2.307,U+1.08,tz,3.27,.31,hazard,s*half);
+   }
+   const mast=[[6.84,1.65],[16.81,1.65],[17.15,1.106],[26.78,1.106],[27.14,.605],[34.9,.605],[35.2,.23],[40,.23]];
+   for(let i=1;i<mast.length;i++){
+     const [a,u]=mast[i-1],[b,v]=mast[i];
+     mesh(new T.CylinderGeometry(v*1.12,u*1.12,b-a,8,1,false,pi/8),i%2?navy:metal,tx,U+(a+b)*.5,tz);
    }
    for(const s of [-1,1]){
-     cyl(11.23+.274*s,F+5.53,121.5,.26,39,s===1?orange:metal,10,0,half);
-   }
-   for(const z of [104,117,123,139])box(11.23,F+5.16,z,1.34,.29,.85,steel);
-   // Tangent end caps share the rounded ground footprint of the vessel.
-   const tankX=6.85,y=F+2.22;
-   const profile=[[0,-7.25],[.91,-7],[1.48,-6.49],[1.74,-5.81],[1.74,5.81],[1.48,6.49],[.91,7],[0,7.25]];
-   mesh(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),n),pearl,tankX,y,131,0,0,half);
-   for(const z of [126,128.5,131,133.5,136]){
-     cyl(tankX,y,z,1.765,.33,z===131?orange:steel,n,0,half);
-     box(tankX,F+.48,z,3.14,.96,.42,steel);box(tankX,F+.22,z,3.28,.14,.47,orange);
-   }
-   patch(tankX,F,131,6.53,19.5);panel(5.03,F+2.28,131,3,-half,4);
-   box(5.11,F+2.28,131,.1,.91,3.17,navy);
-   sign(5.02,F+1.75,130.99,3.1,.17,hazard,-half);
-   for(const z of [125.5,136.5])box(5.14,F+2.2,z,.13,.15,.54,white);
- }
- function draw(K,G,D){
-   const {box,sign,beam}=K,{patch,white,amber,hazard,screen}=D;
-   box(-19,F-.117,117,66,.208,58,steel);
-   const panel=markings(K);
-   for(const [l,r,n,s] of decks){
-     const w=r-l,d=s-n,x=(l+r)/2,z=(n+s)/2;
-     box(x,U-.37,z,w-.075,.35,d-.072,navy);
-     for(const a of [-1,1]){
-       box(x,U-.22,z+a*(d/2-.05),w,.156,.128,metal);
-       box(x+a*(w/2-.05),U-.22,z,.13,.156,d,metal);
-       box(x,U+.011,z+a*(d/2-.34),w-.58,.018,.09,gold);
-       box(x+a*(w/2-.34),U+.011,z,.094,.018,d-.6,gold);
+     for(const j of [-1,1]){
+       const d=s*4.61,v=j*4.61;
+       spar(d,6.78,v,1.1*s,16.74,1.1*j,.368,steel);
+       spar(d,6.78,v,1.15*s,9.28,j*1.23,.26,dark);
+       spar(3.14*s,10.81,3.14*j,1.15*s,10.81,1.23*j,.18,steel);
+       spar(3.14*s,10.81,3.14*j,1.12*s,13.47,1.13*j,.15,steel);
+       rod([tx+d,U+6.78,tz+v],[tx+s*.47,U+27.29,tz+j*.47],.032,steel);
+       M(s*.75,29.1,j*.75,.073,6.37,.078,metal);
      }
-     for(let i=0;i<Math.floor(w/3.2);i++)box(l+1.6+i*3.2,U-.56,z,.115,.05,d-.3,steel);
+     M(s*2.71,23.11,0,4.12,.49,1.21,metal);
+     spar(s*4.48,23.13,0,s,21.17,0,.23,navy);
+     M(0,12.11,s*1.723,.186,10.22,.127,metal);
+     M(s*.986,21.91,.46,.221,10.12,.086,light);
+     M(s*4.66,23.4,0,.26,.19,.23,red);
    }
-   for(const [x,z] of pillars){
-     box(x,F+.25,z,.76,.49,.76,navy);box(x,F+1.02,z,.697,.17,.697,gold);
-     box(x,U-.7,z,.75,.31,.75,metal);
+   M(0,27.43,0,2.44,.59,2.44,light);M(0,35.1,0,1.35,.34,1.36,metal);M(0,40.1,0,.47,.33,.47,red);
+   for(const [x,z,w,a] of [[-31.5,114,4,pi],[-31.5,124,4,0],[-36,118.9,3.8,-half],[-27,118.9,3.8,half]]){
+     const c=Math.cos(a),s=Math.sin(a);
+     for(const t of [-1,1])box(x+c*t*w*.5,F+1.417,z-s*t*w*.5,.145,2.834,.253,navy,a);
+     box(x,F+2.697,z,w-.31,.041,.223,white,a);
+     panel(x+.143*s,F+2.93,z+.143*c,1.27,a,1);
    }
-   for(const [x,z,w,d] of cargo)patch(x,F,z,w+1.44,d+1.28);
-   vehicle(K,D);serviceTower(K,D);storage(K,D,panel);
-   // Approach signage has a destination on each face. From the northern
-   // bridge the rocket remains visible through the opening below the fascia.
-   panel(0,F+5.56,88.85,5.24,pi,0);panel(0,F+5.56,89.75,5.24,0,5);
-   for(const t of [-1,1]){
-     box(t*6.33,F+2.33,89.3,.735,4.66,.786,metal);
-     box(t*6.33,F+1.03,89.3,.752,.38,.794,orange);
-     box(t*6.33,F+4.65,89.3,.759,.35,.806,gold);
-     beam([t*6.33,F+3.56,89.3],[t*4.87,F+4.88,89.3],.18,steel);
-     box(t*4.57,F+5.57,89.3,3.1,.22,.92,orange);
-     box(t*6.56,F+5.88,87.43,.15,.61,2.95,orange);
-     box(t*5.91,F+5.39,87.43,.29,.49,2.95,steel);
-     box(t*3.36,F+5.56,87.43,.19,.11,2.29,white);
-     box(t*5.35,F+4.83,89.3,1.41,.11,.62,white);
+   for(const x of [-17.91,-11.99]){
+     box(x,U+1.023,141.8,4.39,.108,1.28,metal);
+     box(x,U+2.076,142.646,3.24,1.27,.186,dark);
+     sign(x,U+2.076,142.549,3.11,1.128,screen,pi);
+     box(x,U+3.383,137.87,.41,.095,6.67,white);
    }
-   for(const [x,z,angle,id] of [[-36.1,90.35,0,7],[6.33,89.76,0,6]]){
-     box(x,F+2.72,z,3.21,.856,.11,navy);panel(x,F+2.72,z+.071,3.1,angle,id);
-     if(id===7)box(x,F+1.32,z,.159,2.64,.158,steel);
-   }
-   // Workshop shutter surrounds, rack, skylights and control surfaces.
-   for(const [x,z,w,angle,id] of [[-42,109,4.6,pi,1],[-42,125,4.6,0,1],[-36,116,5,half,1],[-18,132,4,pi,3],[-25,136.5,4,-half,3]]){
-     const y=id===1?F:U,c=Math.cos(angle),s=Math.sin(angle);
-     for(const t of [-1,1])box(x+c*t*w*.5,y+1.59,z-s*t*w*.5,.175,3.18,.326,navy,angle);
-     box(x,y+2.91,z,w,.122,.405,orange,angle);
-     box(x,y+2.832,z,w-.7,.043,.19,white,angle);
-     panel(x+.215*s,y+3.185,z+.215*c,2.03,angle,id);
-   }
-   panel(-26.52,U+2.88,114.435,3.85,pi,2);
-   panel(-26.52,U+2.88,119.565,3.85,0,2);
-   for(const z of [110.05,121.81])for(const x of [-46.2,-36.94])box(x,U-.626,z,.32,.081,1.63,white);
-   for(let i=0;i<5;i++){
-     const z=113.75+i*1.09;
-     box(-45.26,F+1.36,z,.062,2.16,1,navy);
-     for(const y of [1,1.44,1.88])box(-45.217,F+y,z,.029,.16,.66,metal);
-     box(-45.231,F+2.19,z,.027,.078,.19,i===3?amber:white);
-   }
-   box(-39.51,F+1.007,120.71,3.31,.091,1.29,metal);
-   sign(-45.176,F+1.49,116,1.68,.84,screen,half);
-   for(const x of [-21.98,-14.07]){
-     box(x,U+1.011,139.69,4.86,.093,1.25,metal);
-     box(x,U+2.12,140.7,3.04,.93,.13,navy);sign(x,U+2.12,140.625,2.92,.8,screen,pi);
-     for(const side of [-1,1]){
-       box(x+side*1.17,U+1.105,139.43,1.1,.083,.54,dark);
-       box(x+side*1.17,U+3.523,136.22,.26,.096,4.71,white);
-     }
-   }
-   for(const z of [134.1,137.73])box(-11.13,U+.98,z,.36,.109,3.9,pearl);
-   for(const x of [-22.5,-13.5])box(x,U+.98,132.13,5,.109,.36,pearl);
-   box(-18,U+3.91,136.5,14.71,.087,9.2,metal);
-   for(const x of [-24,-12])box(x,U+4.31,139,1.31,.79,2.96,navy);
-   for(const [x,z] of [[-17.5,108.17],[-44,109.15]])box(x,U+.033,z,3.93,.021,.148,amber);
-   for(const x of [-9.15,-24.82])box(x,U+.033,x===-9.15?117:136.5,.153,.021,3.93,amber);
-   for(const x of [-26.22,-11.8])sign(x,U-.323,107.974,3.56,.29,hazard,pi);
+   panel(-18,U+3.061,131.975,2.56,pi,3);
+   panel(-41.98,U-.266,87.966,1.98,pi,5);
+   for(const [x,z,w,a,c] of [[-18,123.95,3.7,0,1],[-34.5,108.06,2.77,0,0],[-6.1,108.06,2.77,0,0],
+      [11,125.95,2.79,0,0],[-9.05,130.25,3.23,half,0]])box(x,U+.025,z+(c?.16:0),w,.026,.089,gold,a);
  }
  return {names,level,zone,draw,points};
 }

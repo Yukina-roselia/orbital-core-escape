@@ -925,7 +925,8 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
  const coast=plan.coast&&await buildCoastScene(K,G,plan.coast,
    {cyl,white,amber,blue,red,acid,deck,shade,patch,pool,hazard,screen,signpost,glass},checkpoint);
  if(!coast)buildSouthBank(K,{cyl,white,amber,deck,feather:G.feather});
- buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green});
+ buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green},plan);
+ if(coast)buildLabRoofs(K,plan,{plate,steel,frame,iron,silver,white,green,acid});
  await checkpoint(.46);
  const district=north&&await buildNorthDistrict(K,G,north,{crate,patch,pool,shade,cyl,white,amber,blue,screen,hazard},checkpoint);
  await checkpoint(.92);
@@ -1040,7 +1041,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
  // distant interior only if a solid face covers the entire projected entry.
  // Glass and the three removable wall sections never qualify.
  const plazaBounds=new T.Box3().setFromObject(groups.road).expandByScalar(4);
- const walls=north?[...north.art,...plan.pieces.road.blocks].filter(b=>
+ const walls=north?[...north.worldArt,...plan.pieces.road.blocks].filter(b=>
    b.kind==='wall'&&!b.sealed&&!/glass|window|guard|parapet/i.test(b.style)):[];
  const blockers=walls.filter(b=>b.z< -45.3);
  // The same solid faces cull scenery and distant animated rigs. Test an
@@ -1075,11 +1076,12 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    return true;
  }
  const southSight=opening(-212,212,30.85,285,-13,20);
+ const portGate=opening(-48,-44,29,29,C+1.2,C+3.84);
  const cargoGate=opening(-54,-54,-3.7,-.3,C,C+3.3),westRoad=opening(-53,-53,-56,-50,-10.6,-6.7),
-   outerDock=opening(27,68,12,29,-7.35,10),frontBed=opening(-24,27,16,31,-7.6,9),
-   testGate=opening(38,46,29,29,-5,-.61),
-   tankGate=opening(68,68,22,27,-5,-.56),
-   westSpan=opening(-104,-50,-105,36,-11,10),eastSpan=opening(30,112,8,110,-11,13);
+   outerDock=opening(27,68,12,33,-7.35,10),frontBed=opening(-24,27,16,31,-7.6,9),
+   testGate=opening(33,41,33,33,-5,-.61),
+   tankGate=opening(61,61,22,27,-5,-.56),
+   westSpan=opening(-153,-50,-111,58,-11,13),eastSpan=opening(30,164,-51,116,-11,16);
  // Match the real glass panels. Include the reveal to keep a leaned,
  // magnified or crouched camera continuous through the last pane.
  const westPane=opening(-14.85,-14.75,-27,-10,0,4),
@@ -1113,15 +1115,15 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    view.throughGlass=throughGlass||westGlass||eastGlass;
    const onShore=k==='coast',westView=onShore&&x< -52&&z<12&&f.intersectsBox(westRoad);
    const fromSea=onShore&&z>17&&f.intersectsBox(frontBed);
-   const districtView=k==='north',inCourt=k==='court',outside=k==='road'||westView||districtView&&f.intersectsBox(plazaBounds),inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
+   const districtView=k==='north',inCourt=k==='court',outside=k==='road'||westView||onShore&&x>=55&&z< -14&&f.intersectsBox(plazaBounds)||districtView&&f.intersectsBox(plazaBounds),inBlue=k==='blue',inDock=k==='dock',inHall=!k&&x>=28,
      inStair=k==='fold',inSouth=k==='south',inLab=!k&&x<=-19&&z< -18;
    const blueStair=inBlue&&x<27&&z> -39&&z< -36;
    // The canal is behind the north doors. The loading hall also has
    // a full-length west wall, so only its south bay can frame a door.
-   const insideWorks=districtView&&x>65.6&&x<109.4&&z> -79.9&&z< -54.1;
+   const insideWorks=districtView&&x>102.6&&x<146.4&&z> -68.9&&z< -43.1;
    const apron=outside&&(!districtView&&!westView||z< -44.94);
-   const acrossBay=gate=>!insideWorks||z> -54.65||
-     x+(gate.max.x-x)*(-54.1-z)/(-45-z)>=70.1;
+   const acrossBay=gate=>!insideWorks||gate.max.z<=-43.1||z> -43.65||
+     x+(gate.max.x-x)*(-43.1-z)/(gate.max.z-z)>=107.1;
    const blueFront=apron&&f.intersectsBox(blueGate)&&acrossBay(blueGate)&&openSight(p,blueGate,B+3.36);
    const labFront=apron&&f.intersectsBox(labGate)&&acrossBay(labGate)&&openSight(p,labGate,-7.14);
    const pool=k==='spin'&&y< -3.4&&f.intersectsBox(poolGate)&&(z<2.5||f.intersectsBox(spinGate)&&through(x,z,spinGate,poolGate));
@@ -1152,7 +1154,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const road=groups.road.visible=outside||toNorth&&f.intersectsBox(northEntry)||
      inLab&&x<=-29.75&&y< -5.38&&f.intersectsBox(labGate)&&(z< -30.3||x< -45.8&&f.intersectsBox(foyerStair)&&through(x,z,foyerStair,labGate))||
      !blueStair&&(inBlue||inDock&&f.intersectsBox(blueBack)&&through(x,z,blueBack,blueGate))&&y< -1.6&&f.intersectsBox(blueGate);
-   const spin=groups.spin.visible=k==='spin'||onShore&&x< -53.38&&f.intersectsBox(cargoGate)||westBound||fromEast&&f.intersectsBox(westEntry)&&seePastSide(x,z,eastEntry,westEntry)||!k&&x<=-22.65&&z>=-32&&z<=-8&&(x> -46||z> -28.5)&&f.intersectsBox(poolGate);
+   const spin=groups.spin.visible=k==='spin'||onShore&&z>28.5&&f.intersectsBox(portGate)||onShore&&x< -53.38&&f.intersectsBox(cargoGate)||westBound||fromEast&&f.intersectsBox(westEntry)&&seePastSide(x,z,eastEntry,westEntry)||!k&&x<=-22.65&&z>=-32&&z<=-8&&(x> -46||z> -28.5)&&f.intersectsBox(poolGate);
    // The catwalk looks down through the southwest bay doorway into
    // cargo. Height alone cannot hide the space behind the threshold.
    const dock=groups.dock.visible=inDock||inBlue&&!blueStair&&f.intersectsBox(blueBack)||
@@ -1172,7 +1174,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    if(groups.closedGates)groups.closedGates.visible=road&&!open;
    if(district)district.prepare(f,p,(road||districtView||onShore||throughGlass||inSouth&&x>46)&&open);
    // The new north bank sits beyond the old ring of distant mountains.
-   const span=open?2.02:1;
+   const span=open?2.65:1;
    if(groups.horizon.scale.x!==span){
      groups.horizon.scale.set(span,1,span);groups.horizon.updateMatrix();
    }
@@ -1180,22 +1182,24 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    groups.back.visible=blue||dock;
    groups.chamber.visible=blue&&!blueStair&&(!districtView&&!westView||through(x,z,blueGate,blueBend))&&(inBlue&&x>=37.65&&z>=-39.4||f.intersectsBox(chamberDoors));
    const visitor=inStair&&x>57.42&&f.intersectsBox(lobbyGate);
-   const south=groups.south.visible=inSouth||onShore&&f.intersectsBox(outerDock)||visitor||eastBound||fromWest&&f.intersectsBox(eastEntry)&&seePastSide(x,z,westEntry,eastEntry)||hall&&f.intersectsBox(southGate)&&
+   const tankView=districtView&&x>68&&z> -35&&f.intersectsBox(outerDock);
+   const south=groups.south.visible=inSouth||tankView||onShore&&f.intersectsBox(outerDock)||visitor||eastBound||fromWest&&f.intersectsBox(eastEntry)&&seePastSide(x,z,westEntry,eastEntry)||hall&&f.intersectsBox(southGate)&&
      (!inDock||through(x,z,dockGate,southGate));
-   const pastEastRamp=onShore&&x>67.55&&z>11.6&&f.intersectsBox(tankGate)&&seePastSide(x,z,tankGate,lobbyGate);
+   const pastEastRamp=onShore&&x>60.55&&z>11.6&&f.intersectsBox(tankGate)&&seePastSide(x,z,tankGate,lobbyGate);
    const fold=groups.fold.visible=inStair||hall&&stairWindow||(inSouth&&x>48||pastEastRamp)&&f.intersectsBox(lobbyGate);
    groups.visitorFront.visible=fold||south;
    // A view across the estuary can see the outside of both laboratories
    // even if the door, stair core and interiors are all behind solid walls.
    const canalView=onShore||districtView&&x>=54||k==='road'&&x>42;
-   const shoreSight=onShore||avenue||south||districtView||road||spin&&z<4&&f.intersectsBox(cargoGate);
+   const shoreSight=onShore||avenue||south||districtView||road||spin&&z>21&&f.intersectsBox(portGate)||spin&&z<4&&f.intersectsBox(cargoGate);
    if(coast)coast.prepare(f,p,shoreSight&&(onShore||f.intersectsBox(southSight)||f.intersectsBox(westSpan)||f.intersectsBox(eastSpan)));
    else groups.southBank.visible=(avenue||canalView||inSouth)&&f.intersectsBox(southSight);
    groups.eastFacade.visible=canalView||south||avenue;
+   if(coast)groups.labRoofs.visible=canalView||south||avenue||road||districtView||garden||inCourt||throughGlass;
    groups.darkExterior.visible=fold||groups.eastFacade.visible;
    groups.blueExterior.visible=blue||canalView;
-   groups.spinEdge.visible=spin||avenue;
-   groups.apronEdge.visible=south||avenue;
+   groups.spinEdge.visible=spin||avenue||canalView;
+   groups.apronEdge.visible=south||avenue||canalView;
    const foyer=groups.foyerFront.visible=road||inLab&&x< -29.75&&(z< -30.3||x< -45.8&&f.intersectsBox(foyerStair))&&y< -5.38&&f.intersectsBox(foyerFront);
    view.active=onShore||view.throughGlass||districtView||foyer||spin||blue||dock||south||fold||inCourt;
    sky.visible=groups.horizon.visible=onShore||coast?.active||districtView||road||south||garden||avenue;
@@ -1218,10 +1222,138 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
  return {scene,render,prepare,hiddenBehindWall,refreshLight(){sun.shadow.needsUpdate=true},shows:(k,z)=>k==='north'?district?.active:k==='coast'?coast?.active:groups[k==='court'?courtyard(z):k].visible};
 }
 
+// The same elevated volumes are used for the skyline from the perimeter,
+// the loading apron below the canopy and the overhead survey. Lower decks
+// step back around the executive windows so the planted courts stay open.
+function buildLabRoofs(K,plan,{plate,steel,frame,iron,silver,white,green,acid}){
+ const {box,beam,layer,mobile}=K;
+ const ink=0x223746,glazing=0x345567,snow=0xcad3d3,half=Math.PI/2;
+ const colors=[0,0x70ab45,0x2885ac,0x19968c,0x388853];
+ const ribs=[-1,1];
+ layer('labRoofs');
+ for(const a of plan.pieces.court.roofs){
+   if(a.style!=='labRoof')continue;
+   const {x,z,w,d,x1,x2,z1,z2,h,base,lab,part}=a;
+   const tint=colors[lab];
+   if(part==='executive'){
+     const gold=0xdca949;
+     box(x,(h+base)*.5,z,w,h-base,d,steel);
+     box(x,h,z,w-.084,.123,d-.052,0x768894);
+     for(let k=-4;k<=4;k++)box(x+2.57*k,h+.076,z,.084,.052,d-.29,0x9dabb0);
+     for(const dir of ribs){
+       box(x+dir*(w/2-.14),h+.125,z,.209,.31,d,silver);
+       box(x,h+.125,z+dir*(d/2-.14),w,.308,.212,silver);
+       box(x+dir*(w/2-.11),base+.084,z,.294,.132,d-.032,gold);
+       box(x,base+.081,z+dir*d/2,w,.128,.123,gold);
+       const v=dir*10.55;
+       box(0,h+.243,v,15.431,.347,5.019,iron);
+       box(0,h+.429,v,15.064,.157,4.686,glazing);
+       for(let j=-4;j<=4;j++)box(1.737*j,h+.548,v,.113,.132,4.847,snow);
+       for(const k of ribs)box(0,h+.501,v+k*2.401,15.41,.163,.124,gold);
+     }
+     continue;
+   }
+   if(part==='canopy'){
+     box(x,(base+h)/2,z,w,h-base,d,0x233546);
+     box(x1-.037,h-.085,z,.123,.195,d,silver);
+     if(w>20){
+       box(x,h-.095,z2+.034,w+.15,.193,.171,silver);
+       box(x,base+.13,z2+.041,w+.13,.21,.122,green);
+       box(x,base+.035,z2+.104,w-.15,.033,.062,acid);
+       box(x2+.021,h-.08,z,.137,.194,d,silver);
+       for(let i=0;i<8;i++){
+         const u=x1+.31+i*(w-.62)/7;
+         box(u,base-.114,26.013,.17,.24,9.55,iron);
+         // Paired outriggers start on the end wall of the laboratory.
+         const wallZ=i<3?21.16:15.84;
+         beam([u,h+.055,z2-.64],[i<3?Math.max(u,20.33):u,i<3?8.57:8.86,wallZ],.122,steel);
+         box(u,h+.037,z2-.64,.378,.201,.42,silver);
+         if(i<7){
+           box(u+2.34,base-.047,28.87,2.57,.128,.271,frame);
+           box(u+2.34,base-.129,28.87,2.37,.042,.163,white);
+         }
+       }
+     }
+     continue;
+   }
+   if(part==='riser'){
+     box(x,(h+base)/2,z,w,h-base,d,0x71848c);
+     // Short clerestory lights over the loading door, below the header.
+     if(lab===4)for(let k=0;k<10;k++){
+       const u=x1+1.012+k*(w-2.024)/9;
+       box(u,h-1.356,z2+.035,1.917,1.76,.136,iron);
+       box(u,h-1.329,z2+.119,1.712,1.505,.072,glazing);
+       box(u,h-.821,z2+.16,1.66,.071,.072,0x87a8ad);
+     }
+     continue;
+   }
+   const main=part==='hall';
+   const tone=main?0x2d434f:0x405260;
+   box(x,(h+base)/2,z,w,h-base,d,tone);
+   box(x,h-.05,z,w+.186,.118,d+.178,main?0x98a7aa:0x677984);
+   for(const v of ribs){
+     const b=x+v*(w*.5-.116),c=z+v*(d*.5-.116);
+     box(b,h+.119,z,.185,.257,d,silver);
+     box(x,h+.119,c,w,.257,.185,silver);
+     if(main){
+       box(x,base+.251,c+v*.164,w+.136,.134,.141,tint);
+       box(b+v*.171,base+.251,z,.142,.134,d,tint);
+       const count=Math.round(w/1.47);
+       for(let j=0;j<count;j++){
+         const u=x1+w*(j+.5)/count;
+         box(u,(h+base)/2+.068,c+v*.147,.116,h-base-.484,.139,steel);
+       }
+       const n=Math.round(d/1.54);
+       for(let j=0;j<n;j++)box(b+v*.159,(h+base)/2+.068,z1+d*(j+.5)/n,.144,h-base-.485,.122,steel);
+     }
+   }
+   if(!main)continue;
+   // Alternating sheets and paired glazed strips. Place the glazing
+   // asymmetrically on each hall to give the roofline its own landmark.
+   const bays=Math.round(w/4);
+   for(let i=1;i<bays;i++)box(x1+i*w/bays,h+.058,z,.101,.077,d-.55,0x72878e);
+   const north=lab<=2,offset=(lab===1||lab===4?1:-1)*(w/2-5.3);
+   for(const v of ribs){
+     const cx=x+offset+v*1.43,cz=z+(north?1:-1)*d*.17,depth=d*.43;
+     box(cx,h+.129,cz,2.306,.207,depth,iron);
+     box(cx,h+.233,cz,2.015,.097,depth-.3,0x527380);
+     for(let i=0;i<7;i++)box(cx,h+.299,cz+(i-3)*(depth-.27)/6,2.114,.069,.131,snow);
+   }
+   const m=x-offset,v=z+(north?-1:1)*(d/2-4.7);
+   box(m,h+.133,v,4.37,.212,6.11,steel);
+   for(const j of ribs){
+     const u=v+j*1.372;
+     box(m,h+.591,u,3.687,.79,2.368,snow);
+     box(m,h+1.007,u,3.411,.094,2.06,ink);
+     for(let i=0;i<(mobile?4:8);i++)box(m-1.439+i*(mobile?.956:.41),h+1.09,u,.151,.113,2.03,0x70838c);
+   }
+ }
+ // Triangular cantilevers support the end of the H3 roof above the
+ // apron. They terminate on the solid wall, leaving the full lane clear.
+ for(let j=0;j<4;j++){
+   const u=-22.78+3.196*j;
+   box(u,5.847,25.446,.244,.342,9.11,steel);
+   beam([u,3.146,21.28],[u,5.761,29.075],.187,iron);
+   for(let i=1;i<5;i++)beam([u,3.152+i*.516,21.28+i*1.558],[u,5.777,21.28+i*1.558],.099,steel);
+   if(j===3)continue;
+   for(const z of [23.26,27.73]){
+     box(u+1.598,5.89,z,2.083,.239,.247,frame);
+     box(u+1.598,5.74,z,1.81,.063,.137,white);
+   }
+ }
+ box(-18.226,5.774,29.59,11.72,.409,.234,steel);
+ box(-18.226,5.803,29.755,11.78,.126,.119,0x2eb5ab);
+ // Emphasise H4 on the tall chamber. The separate visitor wing sits
+ // below the sign, aligned with its own glass entrance at street level.
+ box(48.123,10.35,-.78,2.311,2.217,8.71,steel);
+ box(49.293,10.247,-.78,.41,2.44,9.245,frame);
+ plate(49.524,10.247,-.78,8.871,'H4   /   黑室','DARK LAB   /   HIGH BAY',half,'#a9ff83');
+}
+
 // The visitor entrance and the H1 front sign used to end at the edge of
 // their respective plazas. Close the returns along the water, outside the
 // playable envelope. The original room walls are batched by makePart.
-function buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green}){
+function buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green},plan){
  const {box,tile,beam,layer}=K,half=Math.PI/2;
  const concrete=tile(0xb9c4c1,1,1,3.5),metal=tile(0x899b9f,1,1,3.5);
  const shade=0x233546,glass=0x32596b,trim=0x77dc61;
@@ -1243,6 +1375,30 @@ function buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green}){
  box(48.36,6.13,-1.95,.61,3.98,20.18,concrete);
  box(38.33,6.13,-12.205,20.67,3.98,.292,concrete);
  cornice(38.48,-1.95,21.34,20.58,10.31,green);
+ if(plan.coast){
+   // The H4 gallery steps down to a suspended rain canopy. Both shells
+   // use the same outer profiles for geometry, overhead and shot tests.
+   const deck=plan.pieces.south.roofs,cover=deck.find(b=>b.style==='h4Awning');
+   for(const b of deck)if(b.style==='h4Return'||b===cover){
+     box(b.x,(b.h+b.base)/2,b.z,b.w,b.h-b.base,b.d,b===cover?shade:metal);
+     box(b.x,b.h-.07,b.z2+.043,b.w+.13,.148,.143,silver);
+     for(const x of [b.x1,b.x2])box(x,b.h-.1,b.z,.126,.184,b.d,silver);
+   }
+   const {x,z,w,d,h,base,x1,z2}=cover;
+   box(x,base+.126,z2+.065,w+.12,.182,.091,green);
+   box(x,base+.057,z2+.131,w-.022,.031,.042,trim);
+   for(let i=0;i<=5;i++){
+     const u=x1+.34+i*(w-.68)/5;
+     box(u,base-.074,z,.13,.176,d-.13,iron);
+     for(const s of [-1,1])beam([u+s*.052,h+.01,z2-.52],[u+s*.052,5.87,15.9],.063,frame);
+     if(i===5)continue;
+     const v=u+(w-.68)/10;
+     box(v,base-.063,22.65,2.762,.099,.284,frame);
+     box(v,base-.127,22.65,2.536,.03,.175,white);
+     box(v,base-.051,17.31,2.117,.076,.275,iron);
+     box(v,base-.1,17.31,1.876,.032,.14,white);
+   }
+ }
  // Close the machinery recess above the low service roof. The transfer
  // corridor runs below -0.52, so this return stays outside its ceiling.
  box(51.68,1.91,-8.865,6.99,4.78,7.78,metal);
@@ -1258,10 +1414,10 @@ function buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green}){
  box(58.109,.415,-8.953,.172,.128,6.689,green);
  box(52.45,4.796,3.42,10.92,1.17,16.89,steel);
  cornice(52.45,3.42,11.19,17.12,6.85,green);
- // The original exhibition-hall fascia at z=12 has a top edge at 8.15.
+ // Lower the exhibition wing to the height of the visitor entrance.
  // Keep the mouth of the visitor entrance and its glass clear below it.
- box(62.979,4.92,3.45,10.09,1.806,16.862,concrete);
- cornice(62.979,3.45,10.25,17.082,8.139,trim);
+ box(62.979,plan.coast?4.244:4.92,3.45,10.09,plan.coast?.586:1.806,16.862,concrete);
+ cornice(62.979,3.45,10.25,17.082,plan.coast?6.51:8.139,plan.coast?steel:trim);
  for(const z of [-4.86,6.68,11.51]){
    box(68.153,1.47,z,.326,8.83,.44,iron);
    box(68.33,2.81,z,.052,5.8,.204,trim);
@@ -1278,8 +1434,10 @@ function buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green}){
  box(68.207,3.308,.924,.47,.215,11.183,iron);
  box(68.144,2.584,9.064,.109,5.911,4.174,frame);
  for(let i=0;i<6;i++)box(68.324,2.58,7.319+.683*i,.443,5.975,.159,silver,-.67);
- box(68.258,4.728,1.21,.324,2.18,7.7,frame);
- plate(68.438,4.728,1.21,7.47,'H4   /   黑室','DARK LAB    /    TEST BAY',half,'#a9ff83');
+ const signY=plan.coast?4.223:4.728;
+ box(68.258,signY,1.21,.324,plan.coast?1.77:2.18,plan.coast?6.59:7.7,frame);
+ if(plan.coast)plate(68.438,signY,1.21,6.21,'黑室   /   东展厅','H4    /    EAST GALLERY',half,'#a9ff83');
+ else plate(68.438,signY,1.21,7.47,'H4   /   黑室','DARK LAB    /    TEST BAY',half,'#a9ff83');
  // The north face is the first one visible from the loading spur.
  box(63.06,4.584,-5.101,9.943,2.77,.216,metal);
  for(let i=0;i<8;i++){
@@ -1292,8 +1450,8 @@ function buildCanalFacades(K,{plate,steel,frame,iron,silver,white,acid,green}){
    box(x,1.24,-5.279,.539,9.06,.42,iron);
    box(x,1.87,-5.507,.243,7.74,.056,trim);
  }
- box(62.985,4.679,-5.233,7.69,2.162,.16,frame);
- plate(62.985,4.679,-5.332,7.47,'H4   /   黑室','DARK LAB    /    TEST BAY',Math.PI,'#a9ff83');
+ box(62.985,signY,-5.233,7.69,1.99,.16,frame);
+ plate(62.985,signY,-5.332,7.47,'H4   /   黑室','DARK LAB    /    TEST BAY',Math.PI,'#a9ff83');
  // H1's observation suite steps up twice to meet the existing plaza
  // elevation and support the two radomes and communications mast.
  box(39.01,5.97,-41.905,30.795,6.304,6.018,concrete);

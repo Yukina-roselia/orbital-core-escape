@@ -609,7 +609,7 @@ function validRaidPacket(packet,n,id){
  if(!integer(seed,0x7fffffff)||!integer(ms,1e9)||!integer(kills,num)||!integer(boxes,127)||
     !Array.isArray(status)||status.length!==n||status.some(q=>!Array.isArray(q)||!integer(q[0],1)||!integer(q[1],200)))return false;
  if(rows!==null&&(!Array.isArray(rows)||rows.length!==num||rows.some(v=>v!==0&&
-   (!Array.isArray(v)||v.length<8||v.length>11||!v.every(x=>Number.isSafeInteger(x)&&Math.abs(x)<20000)||
+   (!Array.isArray(v)||v.length<8||v.length>11||!v.every((x,i)=>Number.isSafeInteger(x)&&Math.abs(x)<(i===2&&id==='core'?22500:20000))||
     !integer(v[4],2000)||!integer(v[5],255)||(v[5]&7)>4||!integer(v[6],100)||!integer(v[7],100)))))return false;
  return Array.isArray(events)&&events.length<=80&&events.every(e=>{
    if(!Array.isArray(e)||!integer(e[0],1e9))return false;
