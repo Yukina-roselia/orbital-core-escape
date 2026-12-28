@@ -603,6 +603,10 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    const exterior=c==='perimeter'||c==='pier'||c==='linkRamp';
    const m=c==='timber'?wood:c==='plaster'?powder:c==='hubWall'?metal:c==='booth'?teal:exterior?concrete:iron;
    bar(0,t*.5,0,l,t,depth,m);
+   if(b.rail&&b.part==='dorm'&&c==='perimeter'){
+     bar(0,t-.032,0,l,.064,depth+.023,yellow);
+     for(let i=1;i<8;i++)bar((i/8-.5)*l,t-.097,0,.24,.067,depth+.013,ivory);
+   }
    if(t<1.21||b.kind==='beam')return;
    bar(0,.138,0,l,.277,depth+.045,iron);
    bar(0,t-.079,0,l+.012,.158,depth+.077,exterior?iron:metal);
@@ -697,7 +701,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    }else if(c==='seat'||c==='bench'){
      B(0,.21,0,w-.1,.4,d-.086,iron);
      B(0,.443,0,w,.175,d,c==='seat'?(b.part==='hub'?0x284050:0x98503b):wood);
-     if(c==='seat')B(0,t-.271,-d*.39,w,.54,d*.21,b.part==='hub'?0x243546:0x8e5033);
+     if(c==='seat')B(0,t-.271,(b.side??-1)*d*.39,w,.54,d*.21,b.part==='hub'?0x243546:0x8e5033);
      for(const k of [-1,1])B(k*w*.47,t*.4,0,w*.056,t*.75,d,metal);
    }else{
      B(0,(t-.24)/2,0,w-.28,t-.24,d-.15,iron);
@@ -721,9 +725,11 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    if(b.rail||c==='rig'&&(b.part==='westLink'||b.part==='sand'))return wall(b);
    if(c==='parked'){
      const tint=x>40?0xd49d36:x< -45?0x216488:0xd4dadc;
-     B(0,.63,0,1.98,.62,4.56,tint);
-     B(0,1.15,-.23,1.89,.57,2.67,0x233d4a);
-     B(0,1.466,-.26,1.83,.122,2.7,tint);
+     const hood=b.cabin?b.cabin.base-y:.94,roof=b.cabin?t:1.527;
+     const cabZ=b.cabin?b.cabin.z-z:-.23,cabDepth=b.cabin?.d??2.67;
+     B(0,(.32+hood)*.5,0,1.98,hood-.32,4.56,tint);
+     B(0,b.cabin?(hood+roof-.1)*.5:1.15,cabZ,1.89,b.cabin?roof-.1-hood:.57,cabDepth,0x233d4a);
+     B(0,roof-.061,b.cabin?cabZ:-.26,1.83,.122,b.cabin?cabDepth:2.7,tint);
      box(x,y+1.15,z+1.313,1.84,.7,.092,black,0,0,.72);
      for(const f of [-1,1]){
        for(const k of [-1,1]){
@@ -799,11 +805,14 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    if(c==='rock')dune(b);
    else if(c==='bales'){
      const n=Math.max(2,Math.round(Math.max(w,d))),horizontal=w>d;
-     B(0,.18,0,w,.36,d,0x846b4b);
+     // Sand banks bury the pallet by different amounts. Keep the last
+     // row level with the actual cover rather than a fixed metre high.
+     const scale=b.part==='sand'||b.part==='staff'?t/.976:1;
+     B(0,.18*scale,0,w,.36*scale,d,0x846b4b);
      for(let i=0;i<3;i++)for(let j=0;j<n;j++){
        const a=(j+.5)/n-.5;
-       B(horizontal?w*a:0,.33+.25*i,horizontal?0:d*a,
-        horizontal?w/n-.01:w,.292,horizontal?d:d/n-.01,rand()>.42?0xbda47a:0xb0986c,.063*(rand()-.5));
+       B(horizontal?w*a:0,(.33+.25*i)*scale,horizontal?0:d*a,
+        horizontal?w/n-.01:w,.292*scale,horizontal?d:d/n-.01,rand()>.42?0xbda47a:0xb0986c,.063*(rand()-.5));
      }
    }else if(c==='palmStem'){
      G.palm(x,y,z,6.5+rand()*1.5);G.bush(x+.19,y,z+.26,.76);
@@ -1625,9 +1634,9 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
      const x=-20.4,y=-8,z=-110.25,navy=0x225b91;
      const car=(u,v,o,w,h,d,m,rx=0)=>box(x+u,y+v,z+o,w,h,d,m,0,0,rx);
      car(0,.436,0,1.786,.32,4.265,black);
-     car(0,.697,0,1.996,.513,4.482,snow);
-     car(0,1.137,-.216,1.916,.755,2.902,navy);
-     car(0,1.565,-.238,1.924,.118,2.842,snow);
+     car(0,.728,0,1.996,.574,4.482,snow);
+     car(0,1.123,-.08,1.916,.695,2.56,navy);
+     car(0,1.501,-.08,1.924,.118,2.56,snow);
      car(0,1.213,1.43,1.871,.757,.125,glass,-.682);
      car(0,.921,1.921,1.959,.141,.618,alum,.09);
      for(const f of [-1,1]){
@@ -1649,7 +1658,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
      patch(x,y,z,3.69,6.38,shade);
    }
    // Palms and the shaded garden remain clear of the arcades.
-   for(const [x,z,w] of [[-21.27,-87.88,1.7],[-43.9,-114.9,5.12],[-48,-84.3,5],[-33,-124.49,4.45]]){
+   for(const [x,z,w] of [[-21.27,-87.88,1.7],[-43.9,-114,5.12],[-48,-84.3,5],[-33,-124.49,4.45]]){
      const d=w===1.7?1.14:.576;
      for(const f of [-1,1])blossom(x,-6.784,z+d*f,w-.58,.25,13);
    }
@@ -1832,7 +1841,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    const amberBody=0xffa419;
    shuttle([[.37,.29,.886,.81,.099],[.7,.235,1.027,.928,.114],[1.57,.239,1.023,.933,.086],
      [3.83,.232,.949,.919,.098],[4.57,.251,.839,.886,.127],[4.94,.293,.708,.777,.099]],amberBody);
-   shuttle([[.57,.91,1.022,.803,.046],[1.39,.971,1.447,.745,.107],[2.22,.962,1.501,.737,.059],
+   shuttle([[.82,.91,1.022,.803,.046],[1.57,.971,1.447,.745,.107],[2.22,.962,1.501,.737,.059],
      [3.02,.943,1.471,.758,.075],[4.17,.906,.981,.812,.03]],0x162f42);
    shuttle([[1.12,1.306,1.363,.733,.023],[1.65,1.394,1.508,.717,.03],[2.31,1.455,1.542,.706,.022],[3.22,1.321,1.455,.724,.04]],0x364855);
    box(2.49,-7.73,carZ,4.014,.182,1.62,graphite);
@@ -1846,7 +1855,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
      box(2.63,-7.563,z,1.834,.027,.031,silver);
      box(4.918,-7.422,carZ+f*.538,.097,.064,.447,white);
      box(.374,-7.311,carZ+f*.645,.091,.087,.293,cherry);
-     beam([.653,-7.012,carZ+f*.821],[1.418,-6.592,carZ+f*.751],.083,amberBody,.102);
+     beam([.829,-7.012,carZ+f*.821],[1.569,-6.592,carZ+f*.751],.083,amberBody,.102);
      beam([2.164,-7.028,carZ+f*.816],[2.213,-6.501,carZ+f*.747],.082,black,.083);
      beam([3.04,-6.574,carZ+f*.744],[4.07,-7.043,carZ+f*.823],.051,silver,.051);
      for(const x of [1.13,4.072]){
@@ -2743,7 +2752,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
      part(b.part);
      const {x,z,w,d,base:y,h}=b,t=h-y;
      if(b.hedge){
-       box(x,y+t*.44,z,w,t*.88,d,ivory);
+       box(x,y+t*.5,z,w,t,d,ivory);
        box(x,y+.083,z,w+.013,.079,d+.013,steel);
        G.hedge(x,h-.09,z,w-.14,d-.14,.26);
      }else if(b.marker){

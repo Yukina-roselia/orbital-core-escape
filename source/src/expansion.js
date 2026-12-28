@@ -1035,7 +1035,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
  }
  const northEntry=opening(-24,24,-45.56,-32,-8,12),
    underNorth=opening(-14.8,12,-16,-16,-5.65,.2),underSouth=opening(-12,12,16,16,-5.65,.2),
-   westEntry=opening(-24,-24,24,27.8,C,C+3.22),eastEntry=opening(27,27,20.55,28.25,-5,9),
+   westEntry=opening(-24,-24,plan.spinGate.n,plan.spinGate.s,C,C+3.22),eastEntry=opening(27,27,20.55,28.25,-5,9),
    apronFront=opening(26.7,27,10.2,29.2,-7.35,8.08),galleryBase=opening(32.45,43.55,7.55,8.5,H,.2);
  // The north approach is much longer than the original plaza. Cull a
  // distant interior only if a solid face covers the entire projected entry.

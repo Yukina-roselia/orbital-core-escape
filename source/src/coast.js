@@ -42,7 +42,7 @@ function createCoast(zones,{begin,solid,surface,stairs,solids}){
    function incline(l,r,n,s,a,b,count,axis,sides,c){
      const step=count>0,along=axis==='z',dx=along?0:r-l,dz=along?s-n:0;
      const f=surface(l,r,n,s,a,step?'coastStep':'grade',b-a,axis,false);
-     f.count=count;f.sides=sides;
+     f.count=count;f.sides=sides===true?[-1,1]:sides||[];
      floorIndex.push(f);floors.push(f);
      if(step){
        // Close the shallow end of each flight to the floor. Keep the
@@ -68,10 +68,13 @@ function createCoast(zones,{begin,solid,surface,stairs,solids}){
          solid('step',x,x2,z,z2,skirt?Math.min(a,b):top-.27,top,'coastStep',false).area=id;
          if(j===f.closed-1){
            const lip=top-Math.abs(b-a)*(.6/(dx+dz)+1/cuts)-.03;
-           solid('wall',x,x2,z,z2,Math.min(a,b),lip,'stairFoot',false).area=id;
+           // The riser closes the undercroft, but ends below the tread.
+           // An airborne foot above the lip can cross the adjacent rail.
+           Object.assign(solid('wall',x,x2,z,z2,Math.min(a,b),lip,'stairFoot',false),
+             {area:id,stand:true,noPull:true});
          }
        }
-       if(sides)for(const sign of [-1,1]){
+       for(const sign of f.sides){
          const u=sign<0?l:r,v=sign<0?n:s,y=a+(b-a)*(i+.5)/cuts;
          const q=solid('prop',along?u-.042:x,along?u+.042:x2,along?z:v-.042,along?z2:v+.042,
            skirt?Math.min(a,b):y-.19,y+1.06,'banister',false);
@@ -240,8 +243,10 @@ function createServiceRoad(S,east){
    // A second exit from the sunken Staff 01 crossing to the ring road.
    slab(-72,-66,-50,-44,-8,deck);
    grade(-66,-55,-50,-44,-10.6,-8);
-   wall(-72,-66,-50.08,-49.92,-10.6,-8,rim);
-   rail(-72,-50,-66,-50,-8,trim);
+   // The quay edge must not form a foothold outside the handrail.
+   // Its old 37 mm lip held runners at quay height over the falling ramp.
+   const edge=rail(-72,-50,-66,-50,-8,trim);
+   Object.assign(wall(-72,-66,edge.z1,edge.z2,-10.6,-8,rim),{stand:true,noPull:true});
    slab(-72,-55,-35,-3.7,b,deck);
    rail(-55,-35,-55,-3.7,b,trim);
    slab(-72,-60,-.3,30,b,deck);
@@ -299,7 +304,9 @@ function createWestShore(S){
  slab(-90,-72,-62,-44,y,grey);
  // A level T-junction at Staff 01. Keep the grade on the west bank so
  // that a player running down the north bridge needn't cross its railing.
- grade(-72,-66,-56,-50,y,-10.6,'x');
+ // The south side meets a retaining wall with its own level handrail.
+ // Only the exposed north edge needs a sloping guard.
+ grade(-72,-66,-56,-50,y,-10.6,'x',0x677987,[-1]);
  slab(-66,-53,-56,-50,-10.6,grey);
  slab(-66,-61,-60,-56,-10.6,grey);
  for(const x of [-66,-61])rail(x,-60,x,-56,-10.6,teal);
@@ -465,8 +472,10 @@ function createWaterfront(S,T){
  for(const [x,z,w,d] of vans)prop(x,z,w,d,b,3.26,false).rounding=.22;
  const cars=[[-16.6,55.2],[17.22,36.1],[9,63.28]];
  for(const [x,z] of cars){
-   prop(x,z,4.42,1.98,b,1.02,false).rounding=.36;
-   prop(x-.25,z,2.6,1.86,b+1.02,.61,false).rounding=.21;
+   // Both ends fit a planted foot. The doors meet the roof sides, so the
+   // body doesn't need to move through the lower sill to grab the roof.
+   prop(x,z,4.42,1.94,b,1.075,false).rounding=.21;
+   prop(x-.155,z,2.42,1.94,b+1.075,.53,false).rounding=.13;
  }
  for(const [x,z,w,d,h] of [[-12,57.32,2.1,2.24,1.14],[-8.4,55,3.3,2.78,1.42],[19,40.9,2.1,2.7,1.31],
     [6.6,36,2.7,2.2,1.28],[4.3,68.1,1.86,1.92,1.74],[18.94,58.24,2.16,2.7,1.44],[42.95,35.21,1.58,1.6,1.32]])
@@ -487,10 +496,10 @@ function createEastShore(S,T){
  // steps down into the garden before reaching the railway embankment.
  slab(27,46,29,33,-5,deck);
  for(const [l,r] of [[28,33],[41,46]]){
-   S.wall(l,r,32.91,33.09,b-.21,-5,trim);
+   Object.assign(S.wall(l,r,32.91,33.09,b-.21,-5,trim),{stand:true,noPull:true});
    rail(l,33,r,33,-5,trim);
  }
- S.wall(45.91,46.09,29,33,b-.21,-5,trim);
+ Object.assign(S.wall(45.91,46.09,29,33,b-.21,-5,trim),{stand:true,noPull:true});
  rail(46,29,46,33,-5,trim);
  grade(33,41,33,landing,-5,b);
  plaza([[41,33],[46,33],[46,landing-5],[41,landing]],b,deck);
@@ -578,6 +587,11 @@ function createRailway(S){
  // A spent white transfer pod is stranded on the lowest broken plate.
  const pod=prop(-4.12,center-.05,1.58,2.55,low,1.44,false);
  orientBox(pod,.27);
+ // The pod straddles a crack. Keep its roof in the coast footprint even
+ // after network rounding, without filling either exposed end of the gap.
+ const {c,s,u,v}=pod.orient;
+ plaza([[-u,-v],[u,-v],[u,v],[-u,v]].map(([a,b])=>
+   [pod.x+a*c+b*s,pod.z-a*s+b*c]),low,false,2);
  for(const i of [-1,1]){
    const x=i*4.84,u=i*5.94;
    for(let j=1;j<landing.length;j++){
@@ -629,7 +643,7 @@ function createRailway(S){
  }
  wall(-5.1,5.1,43.95,44.32,F,U-.2,0x283e49);
  for(const [x,z,w,d,h] of [[-9.1,1.73,3.48,1.86,1.36],[-12.1,18,2.1,2.65,1.25],[-3.12,15.03,1.95,2.1,1.36],
-     [3.72,25.7,1.49,1.55,1.66],[-2.75,36.4,2.63,1.7,1.42],[1.84,41.47,2.58,1.69,1.19],
+     [3.72,25.7,1.49,1.55,1.48],[-2.75,36.4,2.63,1.7,1.42],[1.84,41.47,2.58,1.69,1.19],
      [11.22,11,1.72,2.33,1.41],[-12.18,45.4,2.24,2.23,1.46],[18,-6.8,3.06,2.43,1.62],
      [24,-6,2.27,2.54,2.23],[34,-5.31,3.06,2.9,1.3],[57,-5.56,2.67,2.23,1.73]])crate(x,z,w,d,F,h,0x465865);
  steps(-13,-6,7,11,F,U,20,'x');

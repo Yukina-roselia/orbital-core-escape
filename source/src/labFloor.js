@@ -136,14 +136,16 @@ function createLabFloor(){
  beam(-35.94,-33.58,.12,3.16,6.45,7.4);
  prop(-41.95,-32.42,4.7,.96,2.8,3.81).caseTop=true;
  prop(-42.54,-32.4,.64,.09,3.81,4.27);
- prop(-49.55,-39.65,.9,6.55,2.8,3.9);
+ prop(-49.55,-39.65,.9,6.55,2.8,3.9).caseTop=true;
+ // Split the rear displays from the free front edge of the bench.
+ for(const z of [-41.65,-39.65,-37.65])prop(-49.88,z,.16,1.94,4.255,5.505);
  prop(-39.75,-38.28,2.22,2.12,2.8,3.81);
  prop(-39.75,-38.28,1.45,1.45,3.81,4.5);
  prop(-39.75,-38.28,1.07,1.07,4.5,6);
- prop(-44.68,-38.1,2.08,2.04,2.8,3.73);
+ prop(-44.68,-38.1,2.08,2.04,2.8,3.73).caseTop=true;
  prop(-44.68,-38.1,1,.7,3.73,5.9);
  for(const [x,z] of [[-36.54,-35.69],[-45.72,-32],[-43.86,-31.67],[-30.56,-32.7]])
-   prop(x,z,.53,.53,2.8,3.31);
+   Object.assign(prop(x,z,.58,.58,2.8,3.28),{rounding:.29,caseTop:true});
 
  // Three south landings, two half-landings and four separate flights.
  for(let level=1;level<=3;level++)rect(level,-36,-30,-44,-32);
@@ -176,7 +178,7 @@ function createLabFloor(){
    }
  }
  balustrade(-34.525,-34.97,2.75,.07,13.4,14.42);
- for(const x of [-35.42,-30.54])prop(x,-43.42,.58,.58,5.3,5.81);
+ for(const x of [-35.42,-30.54])Object.assign(prop(x,-43.42,.58,.58,5.3,5.78),{rounding:.29,caseTop:true});
  for(const x of [-35.28,-34.07])prop(x,-43.31,1.14,1.07,10.6,12.02).caseTop=true;
 
  // Control room. The west doorway is the only gap in the window wall.
@@ -188,7 +190,7 @@ function createLabFloor(){
  wall(-45.815,-28.06,.37,.18,7.8,11.8);
  wall(-36.815,-28.06,13.63,.18,7.8,11.8);
  beam(-44.63,-28.06,2,.18,10.8,11.8);
- prop(-36.99,-28.55,12.78,.83,7.8,8.605);
+ prop(-36.99,-28.55,12.78,.83,7.8,8.605).caseTop=true;
  for(const x of [-42.25,-39.74,-37.8,-34.56,-31.6]){
    prop(x,-28.48,.83,.07,8.605,9.21);
    if(x<-38||x>-34)prop(x,-29.68,.52,.57,7.8,8.85);
@@ -341,9 +343,7 @@ function createLabFloor(){
    }
    for(const b of blocksAt(x,z,r)){
      if(b.h<=h+.12||b.stand&&b.h<=y+.001||b.base>=Math.max(h,y)+1.81-.56*low)continue;
-     if(x<=b.x1-r||x>=b.x2+r||z<=b.z1-r||z>=b.z2+r)continue;
-     const dx=Math.max(0,b.x1-x,x-b.x2),dz=Math.max(0,b.z1-z,z-b.z2);
-     if(dx*dx+dz*dz<r*r||r===0){if(hit)hit.block=b;return false}
+     if(stairContact(b,x,z,r,h)){if(hit)hit.block=b;return false}
    }
    return true;
  }

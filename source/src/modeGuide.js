@@ -32,7 +32,9 @@ function createModeGuide($,key,world,patterns,aimToggle){
    const perk='<br>拉栓、换弹时可疾跑，拉栓时也能滑铲。霰弹枪可装 '+slots[4].cap+' 发，每发 '+slots[4].pellets+' 颗弹丸。换弹时可开火打断。游击技能在击杀后加速 '+rushPercent+'，持续 '+guerrilla.duration+' 秒，有 '+Math.round(guerrilla.chance*100)+'% 概率回填 1 发。';
    const gear=touch?row('target','切换装备','AWM 支持 3.5× 和 7.25×。'+tactical+'<br>'+pump+perk):row('keys','切换装备',
      k('Digit1')+' M14，'+k('Digit2')+' P9，'+k('Digit3')+' 切刀，'+k('Digit4')+' AWM。<br>'+tactical+'<br>'+pump+perk);
-   const climb=row('climbIcon','攀爬与探头',touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。');
+   const catchTip=touch?'下落时对准箱沿，前推摇杆或再点一次跳跃抓边。':
+     '下落时对准箱沿，按住 '+k('KeyW')+' 或再按一次 '+k('Space')+' 抓边。';
+   const climb=row('climbIcon','攀爬与探头',(touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。')+catchTip);
    const supplies=row('aid','回血与补弹',(hard?'每局随机刷新 '+mission.supplyCount(map)+' 个绿色补给箱。每个最多回复 '+mission.supplyHp+' 点生命，补满所有枪的弹匣和备弹。':'靠近绿色补给箱，血包自动回满生命，同时补满备用弹药。')+'按 '+k('KeyR')+' 换弹。<br>'+recovery);
    const chart=touch?'轻点小地图查看全图':'按住 '+k('Tab')+' 查看地图';
    if(team){
@@ -73,6 +75,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
        $('modeRules').innerHTML=row('target','太刀忍者',(base?'其中 2 名蹲守拐角，靠近会遭偷袭。':'')+'1.5 倍步速追击，2 倍步速翻滚和突刺。横移躲刀，AWM 命中躯干可一枪击杀。','共 '+mission.ninjaCount(map)+' 名 · 突刺 '+patterns.ninja.damage+' 伤害')+$('modeRules').innerHTML;
      }
    }
+   if(!team)$('modeBasics').insertAdjacentHTML('beforeend',row('climbIcon','空中攀爬',catchTip));
    $('modeBasics').insertAdjacentHTML('beforeend',row('squad','变身技能',
      (touch?'点「缩小」':k('KeyO')+' 缩小')+'至 ⅓，移速变为 '+formSkill.shrinkSpeed+' 倍。'+(touch?'点「巨化」':k('KeyP')+' 巨化')+'至 2.5 倍，跳跃高度变为 '+map.jump.giantHeight+' 倍，生命和上限变为 5 倍，移速降低 30%。每次持续 '+formSkill.duration+' 秒，两种技能从发动起各自冷却 '+formSkill.cooldown+' 秒。变身结束后可使用另一种就绪的技能，巨化结束按剩余生命比例还原。'));
    const bar=[[['KeyW','KeyA','KeyS','KeyD'].map(k).join(''),'移动'],[k('Mouse0'),'开火'],[k('Mouse2'),aimToggle()?'点击开镜':'按住开镜'],

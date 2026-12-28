@@ -107,9 +107,19 @@ function createPortSector(S){
  });
  // Allow a heavy guard to walk between the window ends and the seats.
  const benchRows=[[0,5.7,3.48],[0,19.19,4.18],[2,4.51,3.27]];
+ // Use the padded seat as a normal step. The raised back and two armrests
+ // only support the foot where the upholstery actually rises above it.
+ const cushion=.54;
+ function seatTrim(x,z,w,d,f,top){
+   const trim=prop(x,z,w,d,f+cushion,top-cushion,false);
+   trim.stand=trim.stepOnly=true;
+   return trim;
+ }
  for(const [i,u,w] of benchRows)for(const f of [y,upper]){
-   const side=glazing[i].side,[x,z]=side.point(u,.91);
-   orientBox(prop(x,z,w,.91,f,.98,false),side.yaw);
+   const side=glazing[i].side;
+   orientBox(prop(...side.point(u,.91),w,.91,f,cushion,false),side.yaw);
+   orientBox(seatTrim(...side.point(u,.593),w,.268,f,.982),side.yaw);
+   for(const s of [-1,1])orientBox(seatTrim(...side.point(u+s*(w-.117)/2,.921),.117,.901,f,.725),side.yaw);
  }
  for(const f of [y,upper]){
    const up=f===upper;
@@ -183,14 +193,18 @@ function createPortSector(S){
 
  const cans=[[-47.63,34.06,1,navy],[-68,72.85,1,rust],[-93,42.8,0,rust],
    [-89.3,38.3,1,petrol],[-88.55,53.25,0,navy]];
- for(const [x,z,wide] of cans)prop(x,z,wide?6:2.46,wide?2.46:6,y,2.55,false);
+ // Only the five grounded containers have a reachable, load-bearing lid.
+ // Keep the crane's slung load as an overhead beam.
+ for(const [x,z,wide] of cans)prop(x,z,wide?6:2.46,wide?2.46:6,y,2.55,false).style='container';
  const loads=[
    [-70.7,35.9,1.95,1.45,1.28,ivory],[-70.2,37.4,1.58,1.38,.87,slate],
    [-51.93,34.47,2.27,1.93,1.31,slate],[-40,46.12,1.83,1.68,1.31,petrol],
-   [-46.21,49.9,2.24,1.34,1.16,slate],[-74.9,54.65,1.57,1.32,1.57,teal],
+   [-46.21,49.9,2.24,1.34,1.16,slate],[-74.9,54.65,1.57,1.32,1.44,teal],
    [-73.3,67.9,2.42,1.71,1.38,petrol],[-55.54,71.88,2.38,1.84,1.49,ice],
    [-55.28,70.2,1.78,1.32,.98,ochre],[-42.34,69.94,1.86,2.55,1.38,ice],
-   [-59.64,48.06,1.7,2.2,1.4,petrol],[-62.6,62.9,2.43,1.53,1.28,ice],
+   // Fit the case between the east stringer at -60 and the glass at -58.2.
+   // A wider case protruded 49 cm through the rail and caught the last steps.
+   [-59.1,48.06,1.52,2.2,1.4,petrol],[-62.6,62.9,2.43,1.53,1.28,ice],
    [-60.81,67.45,1.87,1.92,1.51,teal],[-93.7,54.97,2,1.6,1.12,ice],
    [-94.09,49.16,1.72,2.21,1.53,sun],[-88.26,47.99,1.88,1.97,.97,teal],
    [-67.41,59.03,1.92,1.5,1.26,black,upper],[-60.3,58.7,2.62,1.35,1.56,ice,upper],
@@ -211,9 +225,13 @@ function createPortSector(S){
  for(const [x,z,w,d,h,c,f=y] of counters)prop(x,z,w,d,f,h,c);
  const seats=[[-56.72,58.12,2.63,1,y],[-56.72,64.45,1.75,1,y],[-50.26,63.51,2.74,1,y],
    [-56.86,58.12,3.73,1,upper],[-56.86,64.61,1.93,1,upper],[-50.39,61.56,5.28,-1,upper],[-67.98,55.01,3.84,1,upper]];
- for(const [x,z,d,q,f] of seats)prop(x,z,1.06,d,f,.94,false).rounding=.36;
+ for(const [x,z,d,q,f] of seats){
+   prop(x,z,1.06,d,f,cushion,false).rounding=.114;
+   seatTrim(x-q*.39,z,.273,d,f,1.018);
+   for(const s of [-1,1])seatTrim(x,z+s*(d/2-.102),1.03,.19,f,.795);
+ }
  const planters=[[-55.85,54.11,y],[-48.58,60.26,y],[-40.35,64.91,y],[-68.275,57.36,y],
-   [-67.86,46.9,upper],[-59.08,56.89,upper],[-56.8,54.1,upper],[-48.57,65.23,upper],[-49.12,68.41,upper],
+   [-67.86,46.9,upper],[-59.08,56.89,upper],[-56.8,54.1,upper],[-48.42,65.33,upper],[-49.12,68.41,upper],
    [-21.61,70.49,y],[-27.13,76.09,upper]];
  for(const [x,z,f] of planters)prop(x,z,.82,.82,f,.75,false).rounding=.41;
  function level(x,z,h){
@@ -433,7 +451,7 @@ function createPortSector(S){
      seat(1.302,.228,w,.046,.051,brass);
      seat(1.596,.009,w+.14,.048,.016,brass);
      const n=Math.floor(w/1.01);
-     for(let j=0;j<n;j++)seat(1.021,.484,w/n-.048,.688,.189,0xba6736,(j+.5-n/2)*w/n);
+     for(let j=0;j<n;j++)seat(1.021,cushion-.075,w/n-.048,.688,.15,0xba6736,(j+.5-n/2)*w/n);
      for(const d of [-1,1])seat(.921,.553,.117,.901,.344,wood,d*(w-.117)/2);
    }
    // The stair void remains daylighted, with a luminous strip over each
@@ -568,13 +586,13 @@ function createPortSector(S){
      else G.hedge(x,f+.762,z,.45,.45,.91);
    }
    for(const [x,z,d,q,f] of seats){
-     box(x,f+.186,z,.88,.372,d-.145,coffee);
-     box(x,f+.45,z,1.044,.19,d,brown);
+     box(x,f+.153,z,.88,.306,d-.145,coffee);
+     box(x,f+.369,z,1.044,.172,d,brown);
      box(x-q*.39,f+.689,z,.273,.637,d,0xa5582e);
      const n=Math.ceil(d/1.58);
-     for(let i=0;i<n;i++)box(x+q*.084,f+.563,z+(i+.5-n/2)*d/n,.83,.127,d/n-.038,0xb76536);
+     for(let i=0;i<n;i++)box(x+q*.084,f+cushion-.0635,z+(i+.5-n/2)*d/n,.83,.127,d/n-.038,0xb76536);
      for(const s of [-1,1])box(x,f+.56,z+s*(d/2-.102),1.03,.47,.19,0x99562c);
-     if(!mobile)cyl(x-q*.388,f+.956,z,.116,d-.12,0xb76b40,6,0,half);
+     if(!mobile)cyl(x-q*.388,f+.91,z,.112,d-.12,0xb76b40,6,0,half);
    }
    for(const [x,z,w,d,h,c,f=y] of counters.slice(2)){
      box(x,f+.119,z,w+.035,.2,d+.035,black);

@@ -774,7 +774,7 @@ function detailBlueHall(K,G,plan,A){
  patch(37.11,U+.016,-31.318,3.113,3.422,egress);
  // A green top rail continues around the offset above the glass office wall.
  for(const y of [B,U]){
-   for(const [x,n,s] of [[34,-35.93,-31.487],[38,-32.4,-27.4],[34,-28.99,-24.82]]){
+   for(const [x,n,s] of [[34,-35.93,-31.487],[38,-32.4,-27.4],[34,-28.99,y===U?-28:-24.82]]){
      const k=x<36?1:-1;
      box(x+k*.119,y+3.517,(n+s)/2,.047,.377,s-n,0x267343);
      box(x+k*.128,y+3.338,(n+s)/2,.051,.038,s-n,0x6e9f88);

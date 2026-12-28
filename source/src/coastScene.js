@@ -42,7 +42,7 @@ async function buildCoastScene(K,G,coast,D,checkpoint){
      band(-.12,along?f.w:f.d,.24,c);
      for(const k of [-1,1])band(.012,.095,.013,warning,k*((along?f.w:f.d)*.5-.42));
    }
-   if(f.sides)for(const k of [-1,1]){
+   for(const k of f.sides){
      const x=along?f.x+k*f.w*.5:f.l,z=along?f.n:f.z+k*f.d*.5;
      fence(x,f.h,z,x+dx,f.h+f.rise,z+dz,warning);
      beam([x,f.h-.12,z],[x+dx,f.h+f.rise-.12,z+dz],.21,ink);
@@ -798,10 +798,10 @@ function drawTransport(K,D,x,y,z,w,d,car=false){
  D.patch(x,y,z,w*1.29,d*1.42);
  B(0,.43,0,l-.16,.46,side*1.73,dark);
  if(car){
-   B(0,.782,0,l,.541,side*2,0x364452);
-   B(-.25,1.281,0,2.64,.542,1.81,glass);
-   B(-.25,1.598,0,2.61,.086,1.87,steel);
-   B(1.135,1.264,0,.34,.62,1.78,glass,.39);
+   B(0,.793,0,l,.564,side*2,0x364452);
+   B(-.155,1.296,0,2.42,.47,1.9,glass);
+   B(-.155,1.562,0,2.42,.086,1.94,steel);
+   B(1.002,1.287,0,.21,.54,1.86,glass,.39);
    B(-.27,1.31,0,.087,.596,1.88,dark);
  }else{
    B(0,1.938,0,l,2.59,side*2,white);

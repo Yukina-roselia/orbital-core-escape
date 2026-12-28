@@ -364,7 +364,8 @@ function buildCourt(K,G,plan,A){
  }
  // Large open gates replace both former dead ends.
  for(const j of sides){
-   const u=j<0?-24:27,y=j<0?C:-5,z=j<0?25.9:24.4,w=j<0?3.8:6.8;
+   const {n,s}=plan.spinGate;
+   const u=j<0?-24:27,y=j<0?C:-5,z=j<0?(n+s)/2:24.4,w=j<0?s-n:6.8;
    for(const f of sides){
      box(u,y+1.73,z+f*(w/2+.081),.41,3.46,.202,gunmetal);
      box(u-j*.224,y+1.7,z+f*(w/2+.081),.067,2.9,.058,j<0?blue:acid);

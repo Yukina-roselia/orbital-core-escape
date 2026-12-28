@@ -67,7 +67,7 @@ function createLaunchSector(S){
    [-48,88,-48,88.58],[-48,93.14,-48,96],[-52,117,-48,117],[-52,145.9,-48,145.9],
    [-47.93,145.9,-47.93,end-.08],[-36.07,143,-36.07,end-.08],[-47.93,end-.08,-36.07,end-.08],
    [-36,114,-27,114],[-27,114,-27,124],[-27,124,-22,124],[-18,124,-9,124],
-   [-9,124,-9,128.5],[-9,132,-9,143],[-36,143,-9,143],
+   [-9,124,-9,128.5],[-36,143,-9,143],
    [-33,108,-7.6,108],[-4.6,108,13,108],[-36,111,9.5,111],[13,108,13,126],
    [9.5,111,9.5,123],[-8,123,9.5,123],[-8,123,-8,126],[-8,126,9.5,126],[12.5,126,13,126]
  ])rail(...e,U);
@@ -95,9 +95,13 @@ function createLaunchSector(S){
  beam(-33.26,-15.12,76.42,81.74,F+3.08,F+3.45,steel);
  for(const x of [-32.82,-15.56])for(const z of [76.91,81.25])
    prop(x,z,.36,.36,F,3.08,navy);
+ // Leave space for the vault arc under both canopy openings. Use the
+ // sill's finished height, including the steel cap, for the handhold.
+ const canopySill=1.04,canopyHead=2.98;
  for(const [l,r] of [[-31.92,-26.23],[-21.57,-16.4]]){
-   wall(l,r,76.75,77.08,F,F+1.22,light);
-   beam(l,r,76.75,77.08,F+2.54,F+3.08,azure);
+   wall(l,r,76.75,77.08,F,F+canopySill,light).rail=true;
+   beam(l,r,76.75,77.08,F+canopyHead,F+3.08,azure);
+   for(const x of [l+.046,r-.046])prop(x,76.916,.093,.141,F+canopySill,canopyHead-canopySill,metal);
  }
  // Power cabinets and pipe manifolds on the stepped end of the island;
  // the lane along the southern edge stays open on the seaward side.
@@ -135,16 +139,18 @@ function createLaunchSector(S){
  for(const z of [114,124])beam(-33.5,-29.5,z-.12,z+.12,F+2.72,U-.55,navy);
  for(const x of [-36,-27])beam(x-.12,x+.12,117,120.8,F+2.72,U-.55,navy);
  prop(-34.01,121.91,2.5,1.33,F,1.06,steel);
- // Observation booth. Glazing is open above the low north and east sills.
+ // The east sill replaces the deck fence. A second rail through the
+ // opening would still catch the body during a drop to the yard.
+ const boothHead=U+2.92;
  for(const [l,r] of [[-21,-19.55],[-16.45,-9]]){
    wall(l,r,132,132.24,U,U+.94,teal).rail=true;
-   beam(l,r,132,132.24,U+2.68,U+3.44,navy);
+   beam(l,r,132,132.24,boothHead,U+3.44,navy);
  }
- beam(-19.55,-16.45,132,132.24,U+2.68,U+3.44,navy);
+ beam(-19.55,-16.45,132,132.24,boothHead,U+3.44,navy);
  wall(-21,-20.75,132.24,142.75,U,U+3.44,light);
  wall(-21,-9,142.75,143,U,U+3.44,light);
  wall(-9.24,-9,132.24,142.75,U,U+.94,teal).rail=true;
- beam(-9.24,-9,132.24,142.75,U+2.68,U+3.44,navy);
+ beam(-9.24,-9,132.24,142.75,boothHead,U+3.44,navy);
  beam(-21.32,-8.8,131.6,143.21,U+3.44,U+3.7,steel);
  for(const [x,z] of [[-19.6,132.12],[-16.39,132.12],[-9.13,132.13],[-9.13,137.72],[-9.13,142.67]])
    prop(x,z,.24,.24,U,3.44,metal);
@@ -181,8 +187,9 @@ function createLaunchSector(S){
    [-10.27,89.94,4.14,1.55,1.57,light],[-3.32,97.14,2.61,1.62,1.23,metal],
    [-28.67,105.36,2.07,2.85,1.26,steel],[-31.84,112.47,2.38,1.41,1.07,light],
    [-10.14,112.76,2.17,1.44,1.09,light],[-16.2,121.51,1.96,1.52,1.75,teal],
-   [-38.95,132.13,2.6,1.71,1.18,teal],[-33.5,138.61,2.26,2.23,1.29,steel],
-   [-11.43,134.45,2.61,1.4,1.66,metal],[-22.05,141.56,1.97,2.71,1.14,light],
+   // The deck girders leave 3.05 m here. Keep 1.94 m above each lid.
+   [-38.95,132.13,2.6,1.71,1.11,teal],[-33.5,138.61,2.26,2.23,1.11,steel],
+   [-11.43,134.45,2.61,1.4,1.11,metal],[-22.05,141.56,1.97,2.71,1.14,light],
    [-1.27,141.65,1.67,3.41,1.48,teal],[8.83,138.15,3.93,1.77,1.57,light],
    [-38.27,111.42,1.93,1.45,1.21,navy,U],[-46.74,114.08,1.9,2.42,1.42,light,U],
    [-37.48,120.63,2.15,1.79,1.39,light,U],[-51.03,126.6,1.34,4.3,2.18,steel,U],
@@ -382,9 +389,8 @@ function createLaunchSector(S){
      for(const x of [-29.89,-18.48])box(x,F+3.269,z+.081*s,3.11,.074,.065,white);
    }
    for(const [x,w] of [[-29.075,5.69],[-18.985,5.17]]){
-     box(x,F+1.238,76.915,w,.062,.369,steel);
+     box(x,F+canopySill-.026,76.915,w,.062,.369,steel);
      box(x,F+.249,76.914,w,.36,.354,azure);
-     for(const s of [-1,1])box(x+s*(w*.5-.046),F+1.89,76.916,.093,1.29,.141,metal);
    }
    // The loading jib looks down onto a marked drop zone. Make the
    // compressor stacks easy to distinguish at a distance from the tanks.

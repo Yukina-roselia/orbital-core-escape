@@ -126,6 +126,14 @@ function touchesBody(b,x,z,r){
   const dx=Math.max(0,b.x1-x,x-b.x2),dz=Math.max(0,b.z1-z,z-b.z2);
   return dx*dx+dz*dz<r*r||r===0;
 }
+// During growth the upper body can reach a landing's closed skirt
+// before the feet reach its last tread. Use the normal walking footprint
+// only for a low lip rooted below the current floor. The allowed extra
+// rise is bounded by the same slope as onGrade; never shrink against rails.
+function stairContact(b,x,z,r,h){
+  if(r>.36&&!b.rail&&b.base<h-.01&&b.h<=h+.15+(r-.36)*.75)r=.36;
+  return touchesBody(b,x,z,r);
+}
 // Shared by the blue-room mesh and the collision/top surfaces.
 function stackCells(x,z,w,d,height,visit){
   const cols=Math.max(1,Math.round(w/1.21)),rows=Math.max(1,Math.round(d/1.13)),tiers=Math.ceil(height/.914);
@@ -160,7 +168,19 @@ function createLayout(full=typeof createCoast==='function'){
   const ceiling=6.35,hall=4.86,landing=1.05,office=1.65,suite=1.35;
   function add(kind,x,z,w,d,h,base=0,rot=0){
     const b={x,z,w,d,h,base,kind,rot,x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2};
-    if(kind==='planter'){
+    if(kind==='couch'){
+      // A foot lands on the cushion, not the top of the backrest.
+      const s=Math.round(Math.sin(rot)),c=Math.round(Math.cos(rot));
+      const W=s?d:w,D=s?w:d,H=h-base,arm=Math.min(W*.117,D*.218);
+      function piece(u,v,l,t,lo,top){
+        const cx=x+u*c+v*s,cz=z-u*s+v*c,w=s?t:l,d=s?l:t;
+        solids.push({...b,x:cx,z:cz,w,d,x1:cx-w/2,x2:cx+w/2,z1:cz-d/2,z2:cz+d/2,
+          base:base+lo*H,h:base+top*H,stand:true,stepOnly:l===arm});
+      }
+      piece(0,0,W,D*.95,0,.551);
+      piece(0,-.31*D,W-.04,D*.38,.55,1);
+      for(const side of [-1,1])piece(side*(W-arm)/2,.023*D,arm,D*.94,.55,.797);
+    }else if(kind==='planter'){
       // The upper treads meet a tapered side. The full-width base of
       // the bed is already below a player's feet on the upper landing.
       const [cx,cz]=planterInset(w,d);
@@ -273,10 +293,10 @@ function createLayout(full=typeof createCoast==='function'){
   obj('case',-2.13,1.03,1.33,1.26,1.03,0,landing);
   obj('pallet',-2.13,1.03,1.33,1.26,1.03,0,landing+1.03);
   obj('pot',10.91,1.35,1.05,1.05,.77,0,landing);
-  obj('case',8.83,3.57,1.81,1.13,.86,0,landing);
-  obj('pallet',7.21,3.48,1.37,1.54,1.49,0,landing);
+  obj('case',8.83,3.34,1.81,1.13,.86,0,landing);
+  obj('pallet',7.21,3.06,1.37,1.54,1.49,0,landing);
   obj('statue',0,8.33,2.42,2.42,4.28,0,office).rounding=1.21;
-  obj('bluebox',5.66,7.42,1.4,1.33,1.45,0,office);
+  obj('bluebox',7.43,8.36,1.4,1.33,1.45,0,office);
   obj('desk',1.67,12.99,4.59,1.43,.94,0,office);
   obj('chair',1.76,14.31,1.04,1.04,1.38,0,office);
   for(let f of [-1,1]){
@@ -290,10 +310,11 @@ function createLayout(full=typeof createCoast==='function'){
   obj('cabinet',-4.26,15.17,3.91,1,.89,0,office);
   obj('pot',-5.48,1.03,.85,.76,.4,0,landing);
   obj('pot',10.67,14.49,1.14,1.14,.86,0,office);
-  obj('pot',9.97,7.37,1.48,1.38,.95,0,office);
+  obj('pot',10.96,8.4,1.48,1.38,.95,0,office);
   beam(1.72,12.92,5.71,2.72,4.98);
   beam(-3.12,10.44,1.93,3.79,5.23);beam(5.97,10.44,1.93,3.79,5.23);
-  obj('fridge',-9.18,4.54,1.08,.89,1.31,0,landing);
+  // Keep a full stride clear of both landings, even while enlarged.
+  obj('fridge',-10.8,3.18,1.08,.89,1.31,0,landing);
   obj('wardrobe',-11.64,3.32,.31,3.56,3.18,0,landing);
   obj('bed',-9.215,9.06,1.94,3.57,.79,0,suite);
   obj('drawers',-7.04,9.69,.65,6.59,3.04,0,suite);
@@ -386,13 +407,21 @@ function attachMovement(layout){
   // Only exposed tops are walkable. Keep glass, guardrails, tall plants
   // and the solid sides of machines out of the automatic step probe.
   const tops=[],stepHeight=.55;
+  // Only Space Base uses the taller pallet range. Compare a ledge to
+  // the take-off floor, including when the jump reaches the face late.
+  const pullHeight=layout.id==='core'?1.75:1.57;
   function markTop(b){
     // A tall pallet may be only a few centimetres above the next one.
     // The reach limit belongs to the approach, not to the whole stack.
-    if(b.w<.4||b.d<.4||b.h-b.base>1.75||b.h-b.base<.29)return;
+    const rise=b.h-b.base;
+    if(b.w<.4||b.d<.4||rise<(b.caseTop?.21:.29)-1e-6)return;
+    // One stacked cell can contain two strongboxes. Its upper tier
+    // is reachable from a neighbour, never directly from the floor.
+    if(rise>1.75+1e-6&&!['h1cases','h1cargo','crate','container'].includes(b.style))return;
     b.stand=true;tops.push(b);
   }
-  for(const b of props)if(['case','bluebox','pallet','coffee','cabinet','bed','couch'].includes(b.kind))markTop(b);
+  for(const b of props)if(['case','bluebox','pallet','coffee','cabinet','bed','fridge'].includes(b.kind))markTop(b);
+  for(const b of blocks)if(b.kind==='couch'&&b.stand)tops.push(b);
   // Short trim and furniture can catch a foot between neighbouring tops
   // but are too narrow or cluttered for a handhold from floor level.
   for(const b of props)if(b.kind==='lowback'||b.kind==='chair'||b.kind==='desk'||b.kind==='pot'&&b.h-b.base<=stepHeight)
@@ -403,7 +432,7 @@ function attachMovement(layout){
   const arenaTop=arena?Math.max(...tops.map(b=>b.h)):0;
   for(const b of lab.solids)if(b.caseTop)markTop(b);
   for(const b of east.solids)if(b.caseTop)markTop(b);
-  for(const b of extra.solids)if(b.caseTop||['crate','h1cases','h1cargo','cases','cleanCase','cart','worktop'].includes(b.style))markTop(b);
+  for(const b of extra.solids)if(b.caseTop||['crate','container','h1cases','h1cargo','cases','cleanCase','cart','worktop'].includes(b.style))markTop(b);
   // Low guards have finite tops. Keep ordinary walking, bullets and
   // lean tests on their original shapes, including curved and raked runs.
   const rails=lab.solids.concat(east.solids).filter(b=>b.rail);
@@ -419,6 +448,20 @@ function attachMovement(layout){
   // The narrow circular machine feet can support a jump, but leave
   // no space for a two-handed pull past the central column.
   const ledgesAt=indexFootprints([...new Set([...tops,...props,...lab.solids,...east.solids,...extra.solids].filter(b=>b.stand))],1.4,2.4);
+  // Derive the bottom of a load-bearing pair from its actual footprint.
+  // An isolated shelf or a box suspended in the air gets no such allowance.
+  for(const b of tops)if(b.style==='crate'){
+    for(const lower of ledgesAt(b.x,b.z)){
+      if(lower.style!=='crate'||lower.group!==b.group||Math.abs(lower.h-b.base)>.002)continue;
+      if(lower.x1<=b.x1&&lower.x2>=b.x2&&lower.z1<=b.z1&&lower.z2>=b.z2){
+        // On a raised service lane the actual landing can be the road
+        // below the slab. A connected downhill ramp can end lower still.
+        const deck=floorY(b.x,b.z,lower.base-.2);
+        b.stackBase=Math.min(lower.base,Number.isFinite(deck)?deck:lower.base,b.rampFloor??Infinity);
+        break;
+      }
+    }
+  }
   // A bank's .h is the maximum at one end, never a horizontal landing.
   // Rotated banks store the same incline as a world-space plane.
   const lipsAt=indexFootprints(extra.solids.concat(lab.solids).filter(b=>
@@ -430,11 +473,16 @@ function attachMovement(layout){
   jump.giantSpeed=jump.speed*ratio;
   jump.stepBias=(ratio-1)/2;
   const addedRise=(jump.giantSpeed**2-jump.speed**2)/(2*jump.gravity);
-  const takeoffAt=indexFootprints(tops,9.2,5);
+  // A sprint off a container can outlast a speed buff. Index the
+  // boosted flight radius too; a normal jump still uses normal reach.
+  const takeoffAt=indexFootprints(tops,18.6,8);
   // A sprinting jump from a crate beside descending stairs may be higher
   // than a jump from the local tread. Keep the normal limit everywhere else.
   function giantAirOK(x,z,y,h){return airOK(x,z,y,h,true)}
-  function airOK(x,z,y,h,high=false){
+  function airOK(x,z,y,h,high=false,boost=1){
+    // Both arenas have a single floor. A pallet passing underneath a
+    // jumper must not invalidate the higher container they launched from.
+    if(arena)h=0;
     if(y<=h+2.75)return true;
     const rise=high?addedRise:0,v=high?jump.giantSpeed:jump.speed;
     // A jump down a bank gains ground clearance while the character is
@@ -462,7 +510,7 @@ function attachMovement(layout){
     // its two top treads and the descent along either ladder.
     const rig=east.machine;
     if(rig&&east.inside(x,z)&&y<=rig.top+.92+rise){
-      const reach=.365+7.48*(v+Math.sqrt(Math.max(0,v*v-2*jump.gravity*(y-rig.top))))/jump.gravity;
+      const reach=.365+7.48*boost*(v+Math.sqrt(Math.max(0,v*v-2*jump.gravity*(y-rig.top))))/jump.gravity;
       if(rig.caps.some(b=>overlap(b,x,z,reach)))return true;
     }
     for(const slab of lipsAt(x,z))if(slab.h>h+.94&&slab.h<=y+.002&&y<=slab.h+.92+rise&&overlap(slab,x,z,.358))return true;
@@ -476,11 +524,18 @@ function attachMovement(layout){
       const reach=Math.min(6.58,2.85+7.48*Math.sqrt(Math.max(0,fall+.79)*2/jump.gravity));
       if(overlap(b,x,z,reach))return true;
     }
-    if(y>h+3.85+rise)return false;
     for(const b of takeoffAt(x,z)){
       const dy=y-b.h;
-      if(dy>.918+rise||dy< -1.19||b.base<h-.01||b.base>h+2.55)continue;
-      const reach=.365+7.48*(v+Math.sqrt(Math.max(0,v*v-2*jump.gravity*dy)))/jump.gravity;
+      if(dy>.918+rise)continue;
+      // A supported stack is a valid take-off even after a size change.
+      // When jumping beyond its base onto a ramp, use the usual slope bounds.
+      const onStack=b.stackBase!==undefined&&h>=b.stackBase-.01;
+      if(b.style==='container'){
+        // On the low side of the dune the ground is still 2.75 m away
+        // 1.492 m below the container top.
+        if(dy< -1.51||y>h+5.3+rise)continue;
+      }else if(!onStack&&(dy< -1.19||y>h+3.85+rise||b.base<h-.01||b.base>h+2.55))continue;
+      const reach=.365+7.48*boost*(v+Math.sqrt(Math.max(0,v*v-2*jump.gravity*dy)))/jump.gravity;
       if(overlap(b,x,z,reach))return true;
     }
     return false;
@@ -508,8 +563,8 @@ function attachMovement(layout){
     if(m.grade)out.y+=m.grade*approach*(1-rise);
     out.low=m.vault?Math.max(0,Math.min(1,(out.y+1.86-overhead(out.x,out.z,.36,out.y))/.56)):0;
   }
-  function freePose(q,bots){
-    if(!can(q.x,q.z,q.y,.36,null,q.low)||q.y+1.818-.56*q.low>overhead(q.x,q.z,.36,q.y))return false;
+  function freePose(q,bots,r=.36){
+    if(!can(q.x,q.z,q.y,r,null,q.low)||q.y+1.818-.56*q.low>overhead(q.x,q.z,r,q.y))return false;
     for(const b of bots)if(b.hp>0&&q.y-b.y<1.76*(b.size||1)&&b.y-q.y<1.76&&
       (b.x-q.x)**2+(b.z-q.z)**2<(.36+.28*(b.size||1))**2)return false;
     return true;
@@ -529,7 +584,9 @@ function attachMovement(layout){
     for(const bias of [0,.19,-.19,.327,-.327]){
       for(const b of near){
         if(b.h<p.y+.022||b.h>p.y+1.91)continue;
-        const alongZ=b.orient?b.w<b.d:b.style==='banister'||b.w<b.d;
+        // Stair rails may run along either axis. The very short caps
+        // of the blue stairs are wider than long but continue the Z run.
+        const alongZ=b.w<b.d||b.group==='blue'&&b.style==='banister';
         const nx=alongZ?(b.orient?.c??1):(b.orient?.s??0),nz=alongZ?-(b.orient?.s??0):(b.orient?.c??1);
         const dist=(b.x-p.x)*nx+(b.z-p.z)*nz,sgn=dist>0?1:-1;
         const fx=nx*sgn,fz=nz*sgn,facing=dx*fx+dz*fz;
@@ -587,43 +644,72 @@ function attachMovement(layout){
     }
     return best;
   }
-  function mantlePlan(p,bots=[]){
-    if(!p.onGround||p.climb||p.ride||p.mantle||p.prone||p.low>.64||p.flat>.18||p.pitch>.65)return null;
+  function mantlePlan(p,bots=[],air=false,manual=false){
+    const falling=air==='fall',rising=air&&!falling;
+    if((air?p.onGround:!p.onGround)||rising&&(p.vy<=0||p.highJump||!Number.isFinite(p.jumpY))||
+       falling&&p.vy>0||p.climb||p.ride||p.mantle||p.release||p.slide||p.prone||p.low>.64||p.flat>.18||p.pitch>.65)return null;
+    // Keep a shrunken player's hand checks on the same side of the face
+    // as the feet. Large characters tuck in to normal width during a pull.
+    const radius=Math.min(.36,p.radius||.36);
+    const reach=falling?Math.max(.69,(p.radius||.36)+.16):rising?.56:1.04;
     const nearby=ledgesAt(p.x,p.z);
     if(!nearby.length)return null;
     const dx=Math.sin(p.angle),dz=-Math.cos(p.angle);
     let best=null,cost=Infinity;
     for(const b of nearby){
-      if(b.rounding||b.noPull||b.stepOnly||b.kind==='truck'&&Math.min(b.w,b.d)<.6)continue;
-      const step=b.h-p.y;
-      if(step<.29||step>1.57||step<=stepHeight+.001&&canStepOn(b))continue;
+      // A rounded bumper still has a broad, flat bonnet. Keep the
+      // handhold on its straight edge and exclude posts and cylinders.
+      const round=b.rounding||0;
+      if(b.noPull||b.stepOnly||b.kind==='truck'&&Math.min(b.w,b.d)<.6||
+         round&&Math.min(b.w,b.d)-2*round<.63)continue;
+      // Rising grabs respect the original take-off height. After the
+      // apex (or walking off a ledge), the hands reach from the current
+      // position. Never restart a jump or pull onto a rail from the air.
+      const step=b.h-p.y,rise=rising?b.h-p.jumpY:step;
+      if(rise>(falling?(manual?1.85:1.6):pullHeight)+1e-6)continue;
+      if(air){
+        if(rising&&rise<=.92||step<.002||b.rail||!canStepOn(b))continue;
+        // Let the next stride clear a low doorstep without a hand animation.
+        // Across a gap the floor is lower, even if the miss is only a few cm.
+        if(falling&&!manual&&step<=stepHeight+.001&&b.h-ground(p.x,p.z,radius,p.y)<=stepHeight+.001)continue;
+      }else if(step<.29||step<=stepHeight+.001&&canStepOn(b))continue;
       const c=b.orient?.c??1,s=b.orient?.s??0,ax=b.x-p.x,az=b.z-p.z;
       const u=ax*c-az*s,v=ax*s+az*c,gapX=Math.abs(u)-b.w/2,gapZ=Math.abs(v)-b.d/2;
       const useX=gapX>gapZ,sign=Math.sign(useX?u:v);
       const fx=sign*(useX?c:s),fz=sign*(useX?-s:c);
       const depth=useX?gapX:gapZ,facing=dx*fx+dz*fz;
-      if(depth<.3599||depth>1.04||facing<.58)continue;
+      if(depth<radius-.0001||depth>reach||facing<(air?.72:.58))continue;
       const span=useX?b.d:b.w,edgeX=p.x+depth*dx/facing,edgeZ=p.z+depth*dz/facing;
       const off=(edgeX-b.x)*-fz+(edgeZ-b.z)*fx;
       if(Math.abs(off)>span*.5+.047)continue;
       const value=depth/facing+Math.abs(off)*.055+step*.04;
       if(value>=cost)continue;
-      const sideSpace=Math.max(0,span*.5-.315),side=Math.max(-sideSpace,Math.min(sideSpace,off));
+      const sideSpace=Math.max(0,span*.5-Math.max(arena?.315:radius+.01,round)),side=Math.max(-sideSpace,Math.min(sideSpace,off));
       const half=(useX?b.w:b.d)*.5,lipX=b.x-fx*half-fz*side,lipZ=b.z-fz*half+fx*side;
-      const inset=Math.min(.465,(useX?b.w:b.d)*.5);
-      const m={x:p.x,y:p.y,z:p.z,top:b.h,fx,fz,lipX,lipZ,
-        waitX:lipX-fx*Math.min(depth,.371),waitZ:lipZ-fz*Math.min(depth,.371),endX:lipX+fx*inset,endZ:lipZ+fz*inset,
-        time:0,t:0,duration:.442+.19*step+.086*(depth-.36)};
-      const q={};let safe=true;
-      // A forward-facing movement shouldn't pull the player sideways round
-      // a corner. Sample both arcs, not just the final resting position.
+      // A forward pull must not carry the body sideways around a corner.
       if(Math.abs((p.x-lipX)*fz-(p.z-lipZ)*fx)>.64)continue;
-      for(let i=0;i<=28;i++){
-        mantlePose(m,i/28,q);
-        if(!freePose(q,bots)||ground(q.x,q.z,.36,q.y)>q.y+.003){safe=false;break}
+      // A lower box may project up to 15 cm past the tier being caught.
+      // Lift the feet clear before crossing it, without moving backwards.
+      const wait=Math.min(depth,falling?.53:.371);
+      const m={x:p.x,y:p.y,z:p.z,top:b.h,fx,fz,lipX,lipZ,falling,
+        waitX:lipX-fx*wait,waitZ:lipZ-fz*wait,
+        time:0,t:0,duration:(falling?.344:.442)+.19*step+.086*(depth-radius)};
+      // Try the deeper landing first. A thin shelf in front of a motor
+      // or a second tier may fit a planted foot closer to the front edge.
+      const q={};
+      for(let attempt=0;attempt<2;attempt++){
+        if(attempt&&(half<.2||b.rail||arena))break;
+        const inset=attempt?.16:Math.min(.465,half);
+        m.endX=lipX+fx*inset;m.endZ=lipZ+fz*inset;
+        if(!overlap(b,m.endX,m.endZ,0))continue;
+        let safe=true;
+        for(let i=0;i<=28;i++){
+          mantlePose(m,i/28,q);
+          if(!freePose(q,bots,radius)||ground(q.x,q.z,radius,q.y)>q.y+.003){safe=false;break}
+        }
+        if(!safe||Math.abs(ground(q.x,q.z,radius,q.y)-b.h)>.002)continue;
+        best=m;cost=value;break;
       }
-      if(!safe||Math.abs(ground(q.x,q.z,.36,q.y)-b.h)>.002)continue;
-      best=m;cost=value;
     }
     return best;
   }
@@ -635,7 +721,8 @@ function attachMovement(layout){
     p.vx=p.vy=p.vz=0;
     // A moving occupant can interrupt the pull. Drop from the last clear
     // point under normal gravity, never rewind to the take-off position.
-    if(!freePose(q,bots)||ground(q.x,q.z,.36,q.y)>q.y+.003){
+    const radius=Math.min(.36,p.radius||.36);
+    if(!freePose(q,bots,radius)||ground(q.x,q.z,radius,q.y)>q.y+.003){
       p.mantle=null;p.onGround=false;return false;
     }
     p.x=q.x;p.y=q.y;p.z=q.z;
@@ -647,8 +734,8 @@ function attachMovement(layout){
     }
     return true;
   }
-  function can(x,z,y,r=.36,hit,low=0,high=false){
-    const checkAir=high?giantAirOK:airOK;
+  function can(x,z,y,r=.36,hit,low=0,high=false,boost=1){
+    const checkAir=boost>1?(u,v,t,h)=>airOK(u,v,t,h,high,boost):high?giantAirOK:airOK;
     const k=extra.section(x,z,y);if(k)return extra.can(k,x,z,y,r,hit,checkAir);
     if(inLab(x,z))return lab.can(x,z,y,r,hit,checkAir,low);
     if(!arena&&x>=19.34&&!east.can(x,z,y,r,hit,checkAir))return false;
@@ -657,7 +744,9 @@ function attachMovement(layout){
     const foot=floorY(x,z);
     if(foot>y+.185||!checkAir(x,z,y,foot))return false;
     for(const b of blocksAt(x,z,r)){
-      if(b.base>y+1.81||b.h<=y+.001&&b.kind!=='planter')continue;
+      // Preserve the perimeter normal for sliding even at the top of a
+      // giant jump. Otherwise the player can descend inside the fence.
+      if(b.base>y+1.81||b.h<=y+.001&&b.kind!=='planter'&&!(arena&&b.kind==='wall'))continue;
       if(x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)continue;
       if(b.kind==='planter'){
         // Continuous contact avoids a sideways step when a millimetre-
@@ -712,7 +801,7 @@ function attachMovement(layout){
       // available even while the player holds the forward key.
       if((p.onGround??p.ground??true)&&extra.overShaft(x,z,p.y))return false;
       let y=p.y;
-      if(!can(x,z,y,radius,hit,p.low,p.highJump)){
+      if(!can(x,z,y,radius,hit,p.low,p.highJump,p.airBoost)){
         y=stepUp(p,x,z,hit.block);
         if(y===undefined)return false;
       }
@@ -882,7 +971,10 @@ function attachMovement(layout){
         const slope=1.89/b.h,A=dz+dy*slope,B=b.z2-z-y*slope;
         if(A>0)far=Math.min(far,B/A);else if(A<0)near=Math.max(near,B/A);else if(B<0)continue;
       }
+      // Preserve contact along the exact shared corner of two flat
+      // boxes, even if the reciprocal products round in opposite directions.
       if(near<=far)dist=b.orient?orientedRange(b,x,z,dx,dz,0,near,far,dist):b.rounding?cornerRange(b,x,z,dx,dz,0,near,far,dist):near;
+      else if(!b.orient&&!b.rounding&&!b.plane&&!b.edges&&!b.bank&&near-far<1e-9)dist=near;
       }
       if(Math.min(nextX,nextZ)>=dist)break;
       if(nextX<nextZ){u+=sx;nextX+=stepX}else{w+=sz;nextZ+=stepZ}
@@ -1024,7 +1116,7 @@ function createEastPlan(jambs=[]){
     if(foot>y+.185||foot<y-2.75&&!airOK?.(x,z,y,foot))return false;
     for(const b of blocksAt(x,z,r)){
       if(b.base>y+1.81||b.h<=foot+.15||b.stand&&b.h<=y+.001||x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)continue;
-      if(touchesBody(b,x,z,r)){if(hit)hit.block=b;return false}
+      if(stairContact(b,x,z,r,foot)){if(hit)hit.block=b;return false}
     }
     return true;
   }
@@ -1062,13 +1154,18 @@ function createExpansion(zones,hard=false){
    // The open parapet can be leaned over. Include a small margin for
    // the camera only; support is still limited to the actual balcony.
    if(y> -2.95&&x>=23.74&&x<30&&z>=-23.19&&z<=-17.86)return 'blue';
-   if(x>=24&&x<=54&&z>=-45&&(z<=-23||y> -2.95&&x>=33.5&&z<=-12.58))return 'blue';
+   // The loading bay roof steps up under the observation suite. Keep even
+   // a giant jump below it in the bay until the upper slab is reached.
+   if(x>=24&&x<=54&&z>=-45&&(z<=-23||x>=33.5&&z<=-12.58&&y>(z> -21.34?U:-2.95)))return 'blue';
    if(x>=30&&x<=49&&z>=-23&&z<=-12)return 'dock';
    if(x>=51.5&&x<=58&&z>=-8.9&&z< -5||x>58&&x<=68&&z>=-5&&z<=12)return 'fold';
    if(x>=51&&x<=68&&z>12&&z<=29&&(!shore||x<=61||z<=21))return 'south';
    if(z>=-5&&z<=12&&x<=58&&(x>=48||x>=46&&(z>=8||z>=1&&z<=7.84&&y> -2.55)))return 'fold';
    if(x>=27&&x<=51&&z>=8&&z<=29&&(y< -1.8||z>15))return 'south';
-   if(y< -2.05&&z> -45&&z<=31&&(
+   // The lowest accessible floor of the executive suite is at 0.
+   // Do not switch to it during a jump off the boxes in the court.
+   // The southern passage and its descending ramp are open to the sky.
+   if((y<-.2||z>=21)&&z> -45&&z<=31&&(
       z<=-41.5&&Math.abs(x)<=7||z>=-41.5&&z<=-34&&Math.abs(x)<=16||
       z>=-34&&z<=21&&Math.abs(x)<=12||z>=21&&x>=-24&&x<=27||
       x>=-14.8&&x<=-12&&z>=-27&&z<=-10||x>=12&&x<=20&&z>=-4&&z<=16))return 'court';
@@ -1125,6 +1222,21 @@ function createExpansion(zones,hard=false){
  function prop(x,z,w,d,b,height,style='crate'){
    // Draw each furnishing once. Keep separate, tightly fitted supports
    // where the top outline is stepped or has exposed corners.
+   if(style==='h1seat'||style==='h3seat'||style==='lounge'){
+     art.push({group,kind:'prop',style,x,z,w,d,base:b,h:b+height,x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2});
+     const west=style==='h1seat',seat=west?.464:style==='h3seat'?.549:.515;
+     solid('prop',x-w/2,x+w/2,z-d/2,z+d/2,b,b+seat,'seat',false).caseTop=true;
+     const back=west?solid('prop',x-.391,x-.221,z-d/2,z+d/2,b+seat,b+.991,'seatBack',false):
+       solid('prop',x-w/2,x+w/2,z+.24,z+.433,b+seat,b+(style==='lounge'?.787:.969),'seatBack',false);
+     back.stand=back.stepOnly=true;
+     return;
+   }
+   if(style==='labBench'){
+     const counter=solid('prop',x-w/2,x+w/2,z-d/2,z+d/2,b,b+.915,style);
+     counter.caseTop=true;
+     for(const u of [x-1.097,x+1.097])solid('prop',u-.346,u+.346,z-.16,z-.07,b+.915,b+1.533,'display',false);
+     return counter;
+   }
    if(style==='h1bank'&&z< -15){
      // The open bench beside the blue cases has two laptops and two
      // chairs, not a continuous 1.47 m screen across its entire width.
@@ -1143,8 +1255,13 @@ function createExpansion(zones,hard=false){
      if(style==='h1cargo')dockCells(x,z,(u,v,n)=>part(u,v,1.303,1.35,1.096*n-.011));
      else if(style==='h1cases')stackCells(x,z,w,d,height,(u,v,width,depth,t,n)=>part(u,v,width-.015,depth-.012,t*n-.01));
      else{
-       part(x,z,w-.165,1.103,.862);
-       for(const s of [-1,1])for(let i=-2;i<=2;i++)part(x+i*.881,z+s*.785,.58,.52,.993);
+       part(x,z,w-.165,1.103,.862).caseTop=true;
+       for(const s of [-1,1])for(let i=-2;i<=2;i++){
+         const u=x+i*.881,v=z+s*.997;
+         part(u,z+s*.785,.568,.487,.511).caseTop=true;
+         const back=solid('prop',u-.286,u+.286,v-.062,v+.062,b+.51,b+.982,'seatBack',false);
+         back.stand=back.stepOnly=true;
+       }
      }
      return;
    }
@@ -1278,13 +1395,15 @@ function createExpansion(zones,hard=false){
  sideHead(-54,11,15,C+3.01,V);sideHead(-54,11,15,V+3.02,V+4);
  // Two openings on this wall are not vertically aligned. One leads into
  // the tall lobby and the other faces the axial upper bridge.
- wz(-24,2,16.05,C,V,'blue');wz(-24,19.24,24,C,V,'blue');
+ // Keep both jambs flush with the width of the lower red stairs.
+ const spinGate={n:23.09,s:28.91};
+ wz(-24,2,16.05,C,V,'blue');wz(-24,19.24,spinGate.n,C,V,'blue');
  sideHead(-24,16.05,19.24,C+2.99,V);
  wz(-24,2,12.31,V,V+4,'blue');wz(-24,15.72,16.06,V,V+4,'blue');
- wz(-24,16.06,20.53,V,V+4,'glass');wz(-24,20.53,24,V,V+4,'blue');
+ wz(-24,16.06,20.53,V,V+4,'glass');wz(-24,20.53,spinGate.n,V,V+4,'blue');
  sideHead(-24,12.31,15.72,V+3.11,V+4);
- wz(-24,27.8,29,C,V+4,'blue');
- sideHead(-24,24,27.8,C+3.22,V+4);
+ wz(-24,spinGate.s,29,C,V+4,'blue');
+ sideHead(-24,spinGate.n,spinGate.s,C+3.22,V+4);
  if(shore){
    wx(29,-54,-48,C,V+4,'panel');wx(29,-44,-24,C,V+4,'panel');
    head(29,-48,-44,C+3.84,V+4);
@@ -1360,7 +1479,7 @@ function createExpansion(zones,hard=false){
  prop(-53.16,8.716,1.19,1.48,C+1.754,.964);
  prop(-52.197,9.124,.686,1.17,C,1.002);
  prop(-48.805,17.976,1.186,1.149,C,.822,'cases');
- prop(-27.32,19.081,1.29,1.36,C,1.35);
+ prop(-29.17,18.14,1.29,1.36,C,1.35);
  prop(-52.92,26.934,1.23,2.856,C+1.2,2.34,'server');
  for(const x of [-50.109,-30.872]){
    solid('prop',x-1.91,x+1.91,28.498,28.888,C+1.2,C+3.766,'terminal',false);
@@ -1372,7 +1491,7 @@ function createExpansion(zones,hard=false){
  prop(-31.06,21.11,1.24,1.03,C,.9,'cases');
  prop(-44.11,3.082,3.12,1.44,C,1.18,'bench');
  prop(-33.64,28.5,.78,.71,C+1.2,2.31,'server');
- prop(-44.36,28.5,.78,.71,C+1.2,2.31,'server');
+ prop(-43.56,28.5,.78,.71,C+1.2,2.31,'server');
  prop(-25.24,4.18,.81,.81,V,.77,'pot');
  prop(-45.34,3.02,1.18,1.68,V,2.51);
  prop(-46.8,3.02,1.29,1.65,V,1.28);
@@ -1460,7 +1579,7 @@ function createExpansion(zones,hard=false){
    wz(39.96,-45,-43.48,y,y+4,'lounge');wz(39.96,-40.58,-39,y,y+4,'lounge');
    sideHead(39.96,-43.48,-40.58,y+2.81,y+4);
    wz(34,-36,-31.5,y,y+4,y===U?'window':'green');
-   wz(34,-29,y===B?-23:-24.8,y,y+4,y===U?'lounge':'window');
+   wz(34,-29,y===B?-23:-28,y,y+4,y===U?'lounge':'window');
    sideHead(34,-31.5,-29,y+2.82,y+4);
    wx(-28,24,28.8,y,y+4,y===U?'green':'window');wx(-28,31.2,34,y,y+4,'glass');
    head(-28,28.8,31.2,y+2.79,y+4);
@@ -1558,7 +1677,9 @@ function createExpansion(zones,hard=false){
      prop(x,i===0?-24.536:-24.65+i*.3,.09,i===0?.074:.302,U,guard-U,'banister');
    }
  }
- wz(33.5,-24.8,-23,U,U+4,'lounge');
+ // Recess the meeting-room return to the line of the guard. Previously
+ // the wall continued half a metre into the first stair lane.
+ wz(33.5,-28,-23,U,U+4,'lounge');
  for(const [l,r] of [[38,41.05],[43.18,48.82],[50.95,54]]){
    surface(l,r,-24.8,-23,U,'grate');
    wx(-23,l,r,U,F,'azure');wx(-23,l,r,F,top,l===43.18?'window':'blue');
@@ -1726,7 +1847,9 @@ function createExpansion(zones,hard=false){
    solid('deck',27.1,49.2,8.21,15.86,5.81,6.37,'h4Return',false);
    solid('deck',26.97,48.6,15.8,23.86,3.57,4.13,'h4Awning',false);
  }else wx(29,27,51,H-1,H+1.89,'fence');
- prop(31,21,5.2,2.55,H-.8,2.54);prop(30.12,21.1,2.31,2.24,H-.8+2.54,1.98);prop(48.05,22.75,3.3,2.82,H-.8,2.66);
+ prop(31,21,5.2,2.55,H-.8,2.54);
+ prop(30.12,21.1,2.31,2.24,H-.8+2.54,1.98).rampFloor=C;
+ prop(48.05,22.75,3.3,2.82,H-.8,2.66);
  prop(shore?45.22:40.1,shore?26.65:25.67,7,2.8,H-.8,2.72,'truck');prop(29.26,26.36,2,2,H-.8,.8,'palm');
  prop(34.05,12.95,1.63,2.28,H,2.27,'bulk');prop(42.16,10.81,1.37,2.18,H,2.43,'bulk');
  prop(33.78,10.23,1.12,2.33,H,1.34,'cart');prop(42.03,13.385,1.49,1.702,H,1.17,'tow');
@@ -1781,8 +1904,8 @@ function createExpansion(zones,hard=false){
  prop(-11.8,-38.2,2.53,3.94,-6.6,1.95);
  prop(3.96,-21.34,2.42,2.37,B,1.32);
  prop(-3.02,-17.91,3.22,1.96,B,2.4);
- prop(0,-.83,5.7,5.7,B,1.2,'plinth');
- prop(0,-.83,2.4,2.4,B+1.2,3.94,'core');
+ prop(0,-.83,5.7,5.7,B,1.215,'plinth').caseTop=true;
+ prop(0,-.83,2.92,2.92,B+1.215,3.94,'core').rounding=1.46;
  prop(-7.89,-4.54,2.27,3.59,B,1.62);
  prop(7.37,2.64,2.65,4.52,B,2.44);
  prop(-3.43,6.85,3.98,2.36,B,2.17);
@@ -1903,7 +2026,7 @@ function createExpansion(zones,hard=false){
    if(y-h>.1&&y+1.81>overhead(k,x,z,y,r)+.01)return false;
    for(const b of pieces[k].blocksAt(x,z,r)){
      if(b.base>Math.max(y,h)+1.81||b.h<=h+.1||b.stand&&b.h<=y+.001||x<b.x1-r||x>b.x2+r||z<b.z1-r||z>b.z2+r)continue;
-     if(touchesBody(b,x,z,r)){if(hit)hit.block=b;return false}
+     if(stairContact(b,x,z,r,h)){if(hit)hit.block=b;return false}
    }
    return true;
  }
@@ -1946,5 +2069,5 @@ function createExpansion(zones,hard=false){
    p.y=B+(U-B)*ease((t-.34)/.86);
    if(t===rope.duration||t===0){p.ride=null;p.onGround=true}
  }
- return {north,coast,roadY,roofs,section,zone,level,can,support,overhead,overShaft,nearRope,mountRope,ascend,rope,art,solids,floors,stairs,pieces};
+ return {spinGate,north,coast,roadY,roofs,section,zone,level,can,support,overhead,overShaft,nearRope,mountRope,ascend,rope,art,solids,floors,stairs,pieces};
 }

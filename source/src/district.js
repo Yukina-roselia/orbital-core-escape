@@ -148,9 +148,32 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  const X=(z,l,r,b,h,c)=>wall(l,r,z-.1,z+.1,b,h,c);
  const Z=(x,n,s,b,h,c)=>wall(x-.1,x+.1,n,s,b,h,c);
  const lintel=(l,r,n,s,b,h,c)=>block('beam',l,r,n,s,b,h,c);
+ // Use the cushion for the first step. The narrow back still supports
+ // a foot and blocks gunfire at the full height of the sofa.
+ function sofa(x,z,w,d,b,h,side=-1,draw=true){
+   const seat=solid('prop',x-w/2,x+w/2,z-d/2,z+d/2,b,b+.53,'seat',false);
+   seat.caseTop=true;
+   const edge=z+side*d*.39;
+   const back=solid('prop',seat.x1,seat.x2,edge-.105,edge+.105,seat.h,b+h,'seatBack',false);
+   back.stand=back.stepOnly=true;
+   if(draw)art.push({...seat,h:back.h,part,side});
+   return seat;
+ }
+ // Both ends of a parked vehicle are low enough for a pull-up. Match
+ // the real hood and cabin separately, retaining a clear step to the roof.
+ function parking(x,z,shuttle=false){
+   const w=shuttle?2.06:2.02,d=shuttle?4.52:4.66,style=shuttle?'shuttle':'parked';
+   const hood=shuttle?1.02:.98,top=shuttle?1.56:1.52;
+   const body=solid('prop',x-w/2,x+w/2,z-d/2,z+d/2,floor,floor+hood,style,false);
+   const roof=solid('prop',body.x1,body.x2,body.z1+.9,z+1.2,body.h,floor+top,'carRoof',false);
+   body.caseTop=roof.caseTop=true;
+   if(!shuttle)art.push({...body,part,h:roof.h,cabin:roof});
+ }
  function item(x,z,w,d,b,h,c='crate'){
+   if(c==='seat'&&(part==='dorm'||part==='hub'))return sofa(x,z,w,d,b,h);
    const q=block('prop',x-w/2,x+w/2,z-d/2,z+d/2,b,b+h,c);
    if(['bed','bench','desk','bales','trunk','rock','rim','seat','cart','hub'].includes(c))q.caseTop=true;
+   if(part==='hub'&&['dispatch','counter','planter'].includes(c))q.caseTop=true;
    if(c==='rim'&&part!=='dorm'&&!(part==='westLink'&&x< -35&&z< -65)){
      const stem=solid('prop',x-.18,x+.18,z-.18,z+.18,q.h,q.h+4.3,'tree',false);
      stem.rounding=.18;
@@ -169,7 +192,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      solid('deck',l,r,n+dz*i,n+dz*(i+1),y-.24,y,'grade',false);
    }
  }
- function steps(l,r,n,s,a,b,count){
+ function steps(l,r,n,s,a,b,count,railHalf=.045){
    flight(l,r,n,s,a,b,count,'z','northStep',false);
    flights.push({part,l,r,n,s,a,b,count});
    // A solid skirt on each rise prevents movement into the closed stringer.
@@ -178,7 +201,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    for(let i=0;i<count;i++){
      const h=a+(b-a)*(i+.5)/count;
      for(const x of [l,r]){
-       const rail=solid('prop',x-.045,x+.045,n+i*dz,n+(i+1)*dz,Math.min(a,b),h+1.04,'banister',false);
+       const rail=solid('prop',x-railHalf,x+railHalf,n+i*dz,n+(i+1)*dz,Math.min(a,b),h+1.04,'banister',false);
        rail.rail=true;
      }
    }
@@ -194,6 +217,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    const anchor=fn=>(x,z,...a)=>fn(x+dx,z+dz,...a);
    return {solid:rect(solid,1),block:rect(block,1),slab:rect(slab),steps:rect(steps),
      wall:rect(wall),rail:rect(rail),lintel:rect(lintel),item:anchor(item),pack:anchor(pack),
+     sofa:anchor(sofa),parking:anchor(parking),
      X:(z,l,r,...a)=>X(z+dz,l+dx,r+dx,...a),Z:(x,n,s,...a)=>Z(x+dx,n+dz,s+dz,...a)};
  }
  // The upper passenger bridge has transverse stairs at both landings.
@@ -441,8 +465,21 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    [46.67,-92.9,4.21,1.27,.93,'bales'],[50.17,-98.71,2.57,1.88,1.55,'crate']
  ]){
    const peak=sandY(x,z)+t;
-   const base=c==='container'||c==='rock'?floor-.08:Math.max(floor-.09,peak-t-.49);
-   item(x,z,w,d,base,peak-base,c);
+   // Planters sit on the level apron. Their buried trim used to put the
+   // take-off surface below the floor used by the room's jump check.
+   const base=c==='container'||c==='rock'?floor-.08:Math.max(c==='rim'?floor:floor-.09,peak-t-.49);
+   if(c==='container'||c==='rim'){item(x,z,w,d,base,peak-base,c);continue}
+   // Keep the exposed top eligible as a take-off surface on both sides
+   // of the dune. A foundation buried below the sand is never a handhold.
+   // The rock ring starts half a segment away from the axes. Use its
+   // physical radius before the small per-vertex variations in dune().
+   const radius=c==='rock'?.491*Math.cos(Math.PI/16)**.46:.5;
+   const lip=peak-.74,u=w*radius,v=d*radius;
+   const foot=solid('prop',x-u,x+u,z-v,z+v,base,lip,'sandFoot',false);
+   const cap=solid('prop',foot.x1,foot.x2,foot.z1,foot.z2,lip,peak,c,false);
+   foot.stand=foot.noPull=true;cap.caseTop=true;
+   if(c==='rock')foot.rounding=cap.rounding=.14*Math.min(w,d);
+   art.push({...cap,part,base,w,d,x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2});
  }
  for(const [x,z] of [[-74,-101.1],[-74.43,-120.1],[-51.3,-116.77],[-49.4,-103.6],
    [-39.81,-101.8],[-29.56,-109.01],[-17.1,-100.62],
@@ -454,7 +491,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    [-47.29,-120.36],[-47.11,-100.03],[-72.75,-97.52]])
    item(x,z,.24,.24,sandY(x,z),5.03,'rig');
  for(const [x,z] of [[-58.1,-96.8],[-32.78,-96.8],[43.12,-96.8],[49.1,-107.66]]){
-   item(x,z,2.02,4.66,floor,1.52,'parked').caseTop=true;
+   parking(x,z);
  }
  // A glazed guard post faces the turn out of the west dorms.
  for(const z of [-94.33,-87.75])X(z,-70.5,-65.5,floor,-4.89,'boothGlass');
@@ -489,8 +526,10 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      steps(...pair(14.7,17.2),-113.4,-109,middle,upper,11);
      slab(...pair(12.2,17.2),-116,-113.4,middle,porch);
      span(-116,12.2,17.2,floor,hubRoof,'plaster');
-     col(12.2,-116,-113.4,floor,middle+.94,'pier');
-     col(17.2,-116,-109,floor,upper-.16,'plaster');
+     // Keep both landing faces flush with the 45 mm banister line.
+     // The old wall ends projected 55 mm into the two outer treads.
+     wall(...pair(12.1,12.245),-116,-113.4,floor,middle+.94,'pier').rail=true;
+     wall(...pair(17.155,17.3),-116,-109,floor,upper-.16,'plaster');
      span(-109,14.7,17.2,floor,upper-.19,'plaster');
      rail(...pair(5.35,12.2),-116.078,-115.99,upper,'balcony');
      rail(...pair(5.35,14.7),-109.014,-108.926,upper,'balcony');
@@ -532,7 +571,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
        item(f*5.74,z,5.67,1.33,upper,.86,'dispatch');
        item(f*5.62,z,5.22,1.25,floor,.88,'desk');
      }
-     item(f*20.73,-129.84,4.43,1.12,upper,.93,'seat');
+     item(f*19.71,-129.84,4.43,1.12,upper,.93,'seat');
      item(f*19.71,-127.9,2.85,1.01,upper,.48,'desk');
      item(f*19.88,-120.01,4.39,1.1,upper,.91,'seat');
      item(f*23.24,-117.52,1.08,1.43,upper,2.23,'vending');
@@ -573,7 +612,9 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  pack(6.23,-97.73,2.04,1.66,1.13);
  // Vehicle's collision volume follows the lower bonnet and the cabin;
  // no full-height box covers the hood or the foot clearance at the back.
- for(const [l,r,y,h] of [[.37,4.94,0,.92],[.98,4.38,.92,1.27],[1.4,3.97,1.27,1.49]]){
+ // Both exposed ends must take a 36 cm foot after the 46.5 cm pull.
+ // Two short steps follow the windscreen without shrinking the body.
+ for(const [l,r,y,h] of [[.37,4.94,0,.97],[1.24,4.04,.97,1.27],[1.53,3.43,1.27,1.52]]){
    const b=solid('prop',l,r,-97.07,-95.16,floor+y,floor+h,'taxi',false);
    b.caseTop=true;
  }
@@ -589,7 +630,9 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  slab(76,82,-117,-82,floor,'industrial');
  slab(73,76,-117,-103,floor,'industrial');
  slab(73,76,-96.5,-82,floor,'industrial');
- steps(73,76,-103,-96.5,floor,low,16);
+ // Match the .207 m cheeks from the first tread. Otherwise a player
+ // grazing the rail walks inside the pier as the floor drops below it.
+ steps(73,76,-103,-96.5,floor,low,16,.102);
  rail(73,76,-96.51,-96.39,floor);
  for(const x of [73,76])Z(x,-103,-96.5,low,floor-.2,'pier');
  X(-103,73,76,low,floor-.2,'pier');
@@ -616,7 +659,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    item(78.37,z,2.47,d,floor,.59,'rim');
  }
  pack(76.05,-84.34,1.27,1.38,1.18);
- pack(76.05,-84.34,.8,1.14,.61,floor+1.18);
+ pack(76.05,-84.34,.8,1.14,.61,floor+1.18).rampFloor=low;
  {
    const {block,X,Z,item,wall,lintel,pack}=parcel(parcels.staff);
    const top=floor+4.05;
@@ -670,7 +713,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  // terrace. Three distinct residences meet on a common, open-air balcony.
  part='dorm';
  {
-   const {solid,block,X,Z,slab,steps,rail,lintel,item,pack}=parcel(parcels.dorm);
+   const {solid,block,X,Z,slab,steps,rail,lintel,item,pack,sofa,parking}=parcel(parcels.dorm);
    // Ground-level footways run under the elevated terrace. Leave holes
    // at the stair runs so the ground mesh cannot capture descending feet.
    slab(-55,-36.2,-117,-82,floor,'pavers');
@@ -681,7 +724,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    for(const [l,r] of [[-33.4,-22.65],[-20.35,-13]])slab(l,r,-82.6,-82,floor,'pavers');
    slab(-55,-13,-126,-117,floor,'apron');
    X(-126,-55,-13,floor,floor+4.65,'perimeter');
-   for(const [l,r] of [[-55,-47],[-39,-31]])X(-117,l,r,floor,floor+1.1,'perimeter');
+   for(const [l,r] of [[-55,-47],[-39,-31]])X(-117,l,r,floor,floor+1.1,'perimeter').rail=true;
    for(const [n,s] of [[-126,-125],[-118,-102],[-96,-82]])Z(-55,n,s,floor,floor+4.2,'perimeter');
    for(const [l,r] of [[-55,-45],[-37,-33],[-20,-19.3],[-14.3,-13]])X(-82,l,r,floor,floor+2.76,'perimeter');
    Z(-13,-94,-82,floor,floor+2.73,'perimeter');
@@ -755,7 +798,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
          item(-44.64,z(-4.28),1.89,1.11,b,2.45,'locker');
          item(-45.86,z(4.29),3.45,.92,b,.85,'desk');
        }else{
-         inset(-49.54,z(3.87),3.92,1.2,b,.95,'seat');
+         sofa(-49.54,z(3.87),3.92,1.2,b,.95,side,false);
          item(-49.57,z(1.9),2.16,.98,b,.52,'desk');
          item(-44.66,z(-3.31),1.93,1.21,b,1.15,'desk');
          inset(-51.44,z(-1.57),.89,4.95,b,2.58,'library');
@@ -779,20 +822,20 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      throughX(-102,-27.34,-24.66,b,t);
    }
    block('deck',-31.42,-22.6,-110.38,-101.21,ceiling,ceiling+.36,'cap');
-   inset(-27.65,-109.15,4.1,1.12,floor,.97,'seat');
+   sofa(-27.65,-109.15,4.1,1.12,floor,.97,-1,false);
    item(-29.32,-103.9,1.82,1.14,floor,.9,'desk');
    item(-29.02,-108.04,3.15,2.31,upper,.69,'bed');
    item(-29.62,-102.88,2.13,1.2,upper,.87,'desk');
    item(-24.1,-108.99,1.72,1.24,upper,2.5,'locker');
    item(-29.59,-97.8,2.06,.84,upper,.54,'bench');
-   for(const [x,z,w,d] of [[-21.27,-87.88,1.7,2.85],[-43.9,-114.9,5.12,1.75],[-48,-84.3,5,1.62]]){
+   for(const [x,z,w,d] of [[-21.27,-87.88,1.7,2.85],[-43.9,-114,5.12,1.39],[-48,-84.3,5,1.62]]){
      item(x,z,w,d,floor,.76,'rim');
      inset(x,z,.37,.37,floor+.76,4.3,'tree');
    }
    item(-21.27,-86.02,1.7,.75,floor,.56,'bench');
    pack(-35.82,-84.17,2.04,1.47,1.33);
    pack(-26,-113.8,2.02,1.87,1.35);
-   inset(-20.4,-110.25,2.06,4.52,floor,1.6,'shuttle');
+   parking(-20.4,-110.25,true);
    inset(-50.05,-96.48,2.94,.62,upper,.89,'flowers');
    inset(-24.33,-97.38,2.01,.62,upper,.89,'flowers');
    inset(-38.04,-103.42,1.78,1.04,floor,2.27,'dispenser');
@@ -832,11 +875,11 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
        item(-29.751,z-3.2,2.12,1.11,b,.88,'desk');
        item(-24.238,z+3.68,1.63,1.11,b,2.44,'locker');
        if(b===upper)item(-29.65,z+2.76,2.32,1.74,b,.69,'bed');
-       else item(-29.65,z+3.66,2.32,1.01,b,.85,'seat');
+       else sofa(-29.65,z+3.66,2.32,1.01,b,.85,1);
      }
    }
    // Keep the through lane at z=-101.5 clear of the north parking bays.
-   for(const x of [-45.41,-42.45,-29.31])item(x,-117.51,2.02,4.66,floor,1.52,'parked').caseTop=true;
+   for(const x of [-45.41,-42.45,-29.31])parking(x,-118.24);
    item(-52.07,-124.41,3.49,1.21,floor,.93,'bench');
    item(-33,-124.49,4.45,1.7,floor,.76,'rim');
    inset(-33,-124.49,.37,.37,floor+.76,4.3,'tree');
@@ -936,6 +979,9 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    item(100.47,2.09,.26,.26,upper,6.5,'rig').bridgeMast=true;
  }
  const startBlock=solids.length,startFloor=floors.length,startArt=art.length;
+ // Only the planter lips and bare benches have a usable top. The
+ // production equipment also uses 'rig', but has moving parts above it.
+ const workSurface=(tag,x,z,w,d,h)=>Object.assign(item(x,z,w,d,floor,h,'rig'),{[tag]:true,caseTop:true});
  part='works';
  {
    const pad=(l,r,n,s)=>slab(l,r,n,s,floor,'works',false);
@@ -953,7 +999,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    rail(45,55,-82.15,-82.02,floor,'parapet');
    item(47.06,-122.89,2.71,7.55,floor,2.63,'container');
    item(54.41,-115.14,2.31,5.14,floor,2.46,'container');
-   item(54.28,-104.7,2.43,4.13,floor,.56,'rig').hedge=true;
+   workSurface('hedge',54.28,-104.7,2.43,4.13,.55);
    pack(52.34,-123.33,2.13,2.87,1.12);
    pack(52.4,-123.44,1.67,1.25,.88,floor+1.12);
    pack(46.07,-91.41,1.61,2.22,1.17);
@@ -982,7 +1028,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      item(x,z,.48,.48,floor,5.38,'stripe');
    }
    block('deck',57.44,68.67,-152.38,-141.99,-2.62,-2.37,'visor');
-   item(59.3,-147.42,2.37,8.92,floor,2.68,'container');
+   item(60.31,-147.42,2.37,8.92,floor,2.68,'container');
    pack(66.01,-146.43,1.51,3.51,1.1);
    for(const [x,z,w,d,h] of [[60.88,-156.17,2.16,2.59,1.29],[63.32,-156.17,2.28,2.25,1.1],
      [78.56,-155.64,2.32,5.71,2.48],[83.4,-133.61,1.6,2.12,.77],[107.46,-135.77,1.72,2.37,1.06],
@@ -1012,8 +1058,8 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      item(x,z,.31,.31,floor,4.25,'palmStem').rounding=.155;
    for(const [x,z] of [[61.64,-89.6],[67.73,-89.6],[69.41,-85.4]])
      item(x,z,.15,.15,floor,.82,'rig').marker=true;
-   item(64.62,-89.75,4.04,.82,floor,.55,'rig').hedge=true;
-   item(77.62,-105.92,1.08,5.56,floor,.54,'rig').hedge=true;
+   workSurface('hedge',64.62,-89.75,4.04,.82,.55);
+   workSurface('hedge',77.62,-105.92,1.08,5.56,.54);
    // Rail transporter and the electric shuttles sit off their crossing axes.
    const car=(x,z,w,d,h,style)=>Object.assign(item(x,z,w,d,floor,h,'rig'),{vehicle:style});
    car(74,-112.8,3.52,21.4,4.43,'tanker').rounding=.37;
@@ -1092,7 +1138,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    pack(102.1,-48.12,1.29,1.53,1.1);
    freight(93.28,-47.91,8.6,2.72,floor);
    freight(73.8,-47.83,7.86,2.73,floor);
-   for(const x of [68,82.8,99.96])item(x,-53.54,2.26,.78,floor,.49,'rig').hedge=true;
+   for(const x of [68,82.8,99.96])workSurface('hedge',x,-53.54,2.26,.78,.49);
    item(67.25,-47.59,2.56,1.52,floor,.69,'rim');
    // Between the loading street and the tanks a low pipe gantry spans
    // the service lanes. Keep the west road and both tank entrances clear.
@@ -1102,7 +1148,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    for(const x of [79.94,95.21,109.74])item(x,-38.8,.41,.49,floor,5.24,'stripe');
    lintel(79.72,109.92,-39.05,-38.55,-3.33,-2.76,'rig');
    item(110.23,-42.97,2.65,4.91,floor,2.55,'container');
-   item(94.57,-38.84,3.11,1.62,floor,.54,'rig').hedge=true;
+   workSurface('hedge',94.57,-38.84,3.11,1.62,.54);
    for(const [x,z,w,d,h] of [[89.66,-42.84,1.69,2.46,1.1],[91.67,-42.82,1.94,2.44,.87],
        [97.28,-36.7,1.74,2.12,1.07]])pack(x,z,w,d,h);
    pack(89.66,-42.92,1.42,1.68,.84,floor+1.1);
@@ -1127,8 +1173,9 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      Z(x,-111.1,-109.6,floor,landing,'hubWall');
      rail(x-.052,x+.052,-111.1,-110.12,landing);
    }
-   // The exposed east stringer closes a line of sight under the ramp.
-   for(let i=0;i<8;i++)solid('wall',92.32,92.48,-114.6+i*.4375,-114.6+(i+1)*.4375,floor,floor+1.08*(i+.5)/8,'gradeLip',false);
+   // Keep the stringer outside the ramp. The higher adjacent chord
+   // must not catch a foot travelling just inside the painted edge.
+   for(let i=0;i<8;i++)solid('wall',92.4,92.424,-114.6+i*.4375,-114.6+(i+1)*.4375,floor,floor+1.08*(i+.5)/8,'gradeLip',false);
    for(const [n,s] of [[-110,-107.2],[-100,-95],[-87.8,-85]])slab(95.8,98.2,n,s,floor,'works',false);
    slab(98.2,109.5,-110,-85,floor,'works',false);
    // Two landings, with nominally 18 cm treads. Keep the lower cross aisle
@@ -1162,8 +1209,8 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    // down the axis clears the end rings and a cross shot hits the skin.
    worksHull(-93.73,-87.69,90,floor,true);
    worksHull(84.75,92.4,-97.5,upper);
-   item(83.89,-106.85,4.21,1.07,floor,1.03,'rig').workbench=true;
-   item(83.89,-102.46,3.83,1.04,floor,.99,'rig').workbench=true;
+   workSurface('workbench',83.89,-106.85,4.21,1.07,1.03);
+   workSurface('workbench',83.89,-102.46,3.83,1.04,.99);
    for(const x of [87.65,92.35])rail(x-.06,x+.06,-84.68,-81.86,floor);
    // Long inspection table and a compact gantry printer to its south.
    item(84.48,-90.85,5.61,3.44,floor,1.06,'rig').caseTop=true;
@@ -1335,7 +1382,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    slab(79.8,80.6,-13.35,-10.35,upper,'tankWalk');
    for(const z of [-13.35,-10.35])rail(79.74,80.6,z-.043,z+.043,upper);
    for(const z of [-8.15,3.46])for(const x of [70.74,79.14])
-     item(x,z,.73,.95,floor,3.35,'rig').detail='post';
+     Object.assign(item(x,z,.73,.95,floor,3.35,'rig'),{detail:'post',stand:true,noPull:true});
    freight(72.4,4.35,2.73,7.72,upper);
    pack(78.39,3.09,1.61,1.86,1.18,upper);
    pack(78.34,3.09,1.3,1.46,1.02,upper+1.18);

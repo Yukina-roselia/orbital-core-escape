@@ -203,7 +203,7 @@ function detailCentrifuge(K,G,plan,A){
  }
  box(-39,D+2.474,28.78,9.72,.104,.238,cyan);
  for(const f of both){
-   for(const x of [-44.364,-33.638]){
+   for(const x of [-43.56,-33.638]){
      box(x+f*.3,D+1.327,28.074,.026,1.966,.019,blue);
      for(let i=0;i<20;i++)box(x+f*.219,D+.42+i*.091,28.061,.047,.055,.026,i%4===2?acid:blue);
    }

@@ -218,10 +218,10 @@ function createMatch(L,name,invitation,events,operation=null){
    L=level;mapId=next;return true;
  }
  const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
- // Both peers must agree on the harbour, tank and launch gates before
- // entering the base. Unaffected arenas can still mix compatible clients.
+ // Air grabs can end on new container roofs and the west stair opening
+ // has changed. Core rooms need the same geometry on both devices.
  const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
-     (next!=='core'||p.bridgeLayout===5&&(!party||p.northRules===1));
+     (next!=='core'||p.bridgeLayout===6&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
@@ -320,7 +320,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;m.bridgeLayout=5;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=6;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -524,13 +524,18 @@ function createMatch(L,name,invitation,events,operation=null){
  }
  // Input snapshots carry a life number. Late packets from before a respawn
  // cannot move the new character back to the previous location.
- function validPosition(x,y,z,low,high){
+ function validPosition(x,y,z,low,high,boost){
    if(L.lab.ladder.contains(x,y,z)||L.extra.north?.cable.contains(x,y,z)||L.extra.coast?.cable.contains(x,y,z))return true;
-   return L.can(x,z,y,.35,null,low,high)&&y>=L.ground(x,z,.358,y)-.08&&
-     L.airOK(x,z,y,L.ground(x,z,.362,y),high)&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
+   return L.can(x,z,y,.35,null,low,high,boost)&&y>=L.ground(x,z,.358,y)-.08&&
+     L.airOK(x,z,y,L.ground(x,z,.362,y),high,boost)&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
  }
  function validSizedPosition(b,x,y,z,low,now){
-   if(validPosition(x,y,z,low,b.highUntil>now)){
+   // Only host-confirmed effects can extend horizontal take-off reach.
+   // Include a final landing after the buff, never grant extra movement credit.
+   const small=b.form===-1||b.shrinkReady>now+formSkill.cooldown-formSkill.duration-1.2;
+   const boosted=b.rushEnd>0&&b.rushEnd>now-1.2;
+   const boost=(small?formSkill.shrinkSpeed:1)*(boosted?guerrilla.speed:1);
+   if(validPosition(x,y,z,low,b.highUntil>now,boost)){
      b.squeeze=b.form===-1;
      return true;
    }
@@ -538,8 +543,8 @@ function createMatch(L,name,invitation,events,operation=null){
    // before restoring the standard clearance. The floor test must use
    // the same small footprint, or a box beside us becomes the floor.
    if(b.form!==-1&&!b.squeeze)return false;
-   if(!L.can(x,z,y,.116,null,low)||y<L.ground(x,z,.118,y)-.08||
-      !L.airOK(x,z,y,L.ground(x,z,.122,y))||y+1.81-.56*low>L.overhead(x,z,.118,y)+.08)return false;
+   if(!L.can(x,z,y,.116,null,low,false,boost)||y<L.ground(x,z,.118,y)-.08||
+      !L.airOK(x,z,y,L.ground(x,z,.122,y),false,boost)||y+1.81-.56*low>L.overhead(x,z,.118,y)+.08)return false;
    b.squeeze=true;return true;
  }
  function accept(b,m){
@@ -820,7 +825,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:5});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:6});
      }
    }
  }

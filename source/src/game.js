@@ -534,7 +534,7 @@ function stopFire(){fireHeld=false;queued=0}
 function resetInput(){
  controls.clear();keys.clear();stopFire();mouseAim=false;
  actionPopups.clear();
- if(p){p.peek=null;cancelSlide(p);p.slidePose=0}
+ if(p){p.grabUntil=0;p.peek=null;cancelSlide(p);p.slidePose=0}
  if(a){endInspect();a.actions.clear();a.bigMap=false;a.contact=0;a.swing=0}
 }
 // Temporary prompts can outlive a trip to the key preferences.
@@ -704,7 +704,7 @@ function sendPose(dir,slot=a.slot){
  match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch,a.actions.evade,!!p.slide,canted,!!a.inspect,a.ads>.7,!!selection(slot));
 }
 function setPosition([x,y,z]){
- Object.assign(p,{x,y,z,highJump:false,vaultUntil:0,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,stepLift:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
+ Object.assign(p,{x,y,z,highJump:false,airBoost:1,vaultUntil:0,grabUntil:0,grabBlocked:false,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,stepLift:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
  a.zone=L.zoneAt(x,z,y);
 }
 function teamOrigin(team){
@@ -1250,7 +1250,7 @@ function railAhead(jumping=false){
 }
 function beginPull(plan){
  plan.eye0=p.y+(p.eye-p.y)/p.size;p.mantle=plan;p.release=null;p.vx=p.vy=p.vz=0;a.mantleHint=null;
- p.onGround=false;p.vaultUntil=0;
+ p.onGround=false;p.vaultUntil=p.grabUntil=0;
  endInspect();stopFire();mouseAim=false;autoLoad=0;a.reload=-1;a.contact=a.swing=0;
  audio.play('step',.39);
 }
@@ -1320,9 +1320,9 @@ function updateForm(dt){
  // Expand the movement radius only when clear. Never push the player out of
  // a corner as the skill ends. Stairs and ledges still use their original probes.
  const want=.36*p.size;
- if(want<=p.radius||L.can(p.x,p.z,p.y,want,null,p.low,p.highJump))p.radius=want;
+ if(want<=p.radius||L.can(p.x,p.z,p.y,want,null,p.low,p.highJump,p.airBoost))p.radius=want;
  // A player may finish a climb close to a wall while enlarged.
- if(p.radius>.36&&(p.climb||p.ride||p.mantle||p.release||!L.can(p.x,p.z,p.y,p.radius,null,p.low,p.highJump)))p.radius=.36;
+ if(p.radius>.36&&(p.climb||p.ride||p.mantle||p.release||!L.can(p.x,p.z,p.y,p.radius,null,p.low,p.highJump,p.airBoost)))p.radius=.36;
 }
 function fitFormView(dt){
  const s=p.size;
@@ -1416,6 +1416,9 @@ function pressCommand(raw){
        p.vy=p.highJump?L.jump.giantSpeed:L.jump.speed;
        p.onGround=false;p.vaultUntil=a.t+.34;p.jumpY=p.y;
      }
+   }else if(code==='Space'&&!p.onGround&&!p.slide&&!p.prone&&!down('ControlLeft')){
+     // A second press can be a little early. It never adds upward speed.
+     p.grabUntil=a.t+.24;
    }
  }
  if(code==='KeyR')reload();
@@ -2058,18 +2061,21 @@ function movePlayer(dt){
    if(!p.mantle){
      if(ok){
        p.eye=p.y+1.65-p.low*.56;
-       if(p.onGround)audio.play('land',.59);
+       if(p.onGround){p.grabBlocked=false;audio.play('land',.59)}
        else p.tuck=p.low>0;
      }else{
        // If the landing fills mid-climb, the body drops from here. Blend
        // out the planted hands, view offset and tilt without a camera pop.
+       // A blocked landing must not repeatedly arrest the same fall.
+       p.grabBlocked=true;
        m.t=prev;m.offset=(p.eye-p.y)/p.size-1.65;m.fade=1;m.exit=0;p.release=m;
      }
    }else{
      const t=m.t,h=m.top-m.y,smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
      const push=smooth((t-.288)/.712);
      const sink=smooth(t/.24)*(1-smooth((t-.256)/.373));
-     p.eye=m.y+1.65+h*push-Math.min(.345,Math.max(0,1.411-h))*sink;
+     const dip=m.falling?Math.min(.145,.046+h*.134):.345;
+     p.eye=m.y+1.65+h*push-Math.min(dip,Math.max(0,1.411-h))*sink;
      p.eye+=((m.eye0??(m.y+1.65))-m.y-1.65)*(1-smooth(t/.29));
      if(m.vault)p.eye=Math.min(p.eye,p.y+1.65-p.low*.56);
      if(prev<.261&&t>=.261)audio.play('land',.31);
@@ -2116,6 +2122,9 @@ function movePlayer(dt){
  // velocity. Each contact stays within a quarter of the current foot radius.
  const boost=a.rushEnd>a.t?guerrilla.speed:1;
  const factor=(a.actions.evade?evadeSpeedFactor:1)*boost*(a.form?bodySpeed(a.form):1);
+ // Carry the actual speed envelope through this jump only. Expiring
+ // skills still drop out of the stride multiplier immediately.
+ p.airBoost=p.onGround?1:Math.max(p.airBoost||1,boost*(a.form<0?bodySpeed(a.form):1));
  const foot=Math.min(.36,p.radius||.36);
  const parts=Math.max(1,Math.ceil(hypot(p.vx,p.vz)*dt*factor/Math.min(.085,foot*.24)));
  const stride=dt*factor/parts;
@@ -2136,7 +2145,7 @@ function movePlayer(dt){
  if(p.vy>0&&p.y>maxY){p.y=Math.max(floor,maxY);p.vy=0}
  if(p.y<=floor){
    if(p.vy< -3.2)audio.play('land',.75);
-   p.vy=0;p.y=floor;p.onGround=true;p.highJump=false;p.tuck=false;p.vaultUntil=0;
+   p.vy=0;p.y=floor;p.onGround=true;p.highJump=false;p.airBoost=1;p.tuck=p.grabBlocked=false;p.vaultUntil=p.grabUntil=0;
  }else p.onGround=false;
  const moved=hypot(p.x-ox,p.z-oz)/factor;
  if(slide){
@@ -2256,9 +2265,29 @@ function step(dt){
  a.swayX*=Math.exp(-dt*9);a.swayY*=Math.exp(-dt*9);
  const spread=gun.pump?shotgunSpreadScale*(.006+.012*a.move+.014*a.sprint+a.shock):.009+.012*a.move+.012*a.sprint+.004*a.slot+a.shock;
  a.spread=gun.melee?0:spread*(1-a.ads)*(.99-p.low*.37);
- if(p.vaultUntil>a.t&&!a.douse&&!p.mantle&&!a.bigMap&&!p.ride&&!p.climb){
-   const m=railAhead(true);
-   if(m&&m.top-p.jumpY<=1.91)beginPull(m);
+ if(p.vaultUntil>a.t||p.grabUntil>a.t||!p.onGround&&p.vy<=0){
+   // Check falls independently of the short take-off timer, including
+   // drops off box tops and failed jumps across a gap. No input, no grab.
+   if(!p.onGround&&!p.release&&!p.mantle&&!p.ride&&!p.climb&&!p.slide&&!a.douse&&!a.complete&&!a.bigMap&&a.hp>0){
+     const forward=down('KeyW')-down('KeyS');
+     if(forward<-.1)p.grabUntil=0;
+     const manual=p.grabUntil>a.t;
+     const handsFree=!fireHeld&&!down('Mouse0')&&!queued&&!a.contact&&!mouseAim&&!(a.ads>.14)&&a.reload<0;
+     let m=handsFree&&p.vaultUntil>a.t&&railAhead(true);
+     if(m&&m.top-p.jumpY>1.91)m=null;
+     if(!m&&handsFree&&!a.swapT&&!down('ControlLeft')&&!down('ControlRight')){
+       const auto=forward>.2&&!p.grabBlocked;
+       if(p.vy<=0&&(auto||manual))m=L.mantlePlan(p,a.bots,'fall',manual);
+       else if(p.vy>0&&auto&&L.id==='core')m=L.mantlePlan(p,a.bots,true);
+       // Facing a container while strafing along it is not an approach.
+       if(m&&!(manual&&m.falling)){
+         const right=down('KeyD')-down('KeyA'),dx=sin(p.angle),dz=-cos(p.angle);
+         const toward=forward*(dx*m.fx+dz*m.fz)+right*(dx*m.fz-dz*m.fx);
+         if(toward<.2*Math.max(1,hypot(right,forward)))m=null;
+       }
+     }
+     if(m)beginPull(m);
+   }
  }
  a.actions.advance(a,dt);
  movePlayer(dt);if(mode!=='playing')return;
