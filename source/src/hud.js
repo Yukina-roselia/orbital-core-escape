@@ -81,7 +81,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  if(E.north){
    Object.assign(plans[1],{title:'核心区与外围',mx:11.5,mz:-48.5,spanX:264,spanZ:178});
    plans[1].labels.push(['宿舍楼',-115,-71],['宿舍沙地',-51,-111],['中控楼',0,-117],
-     ['中控桥',0,-73],['牢区沙地',37,-108],['二员',65,-91],['黄管',49.5,-70],
+     ['跨河滑索',0,-71],['牢区沙地',37,-108],['二员',65,-91],['黄管',49.5,-70],
      ['东桥',70,-52.5],['工业区',115,-108],['打印室',131,-87],['吊装室',111,-58],['组装室',135,-55],['罐装区',128,4]);
    const links=E.stairs.filter(f=>f.group==='north').map(f=>[f.x,f.z]);
    plans[1].links.push(...links);
@@ -138,7 +138,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    const pier=(...args)=>at('pier',...args),test=(...args)=>at('testStand',...args),
          pad=(...args)=>at('launchPad',...args),rail=(...args)=>at('railway',...args);
    Object.assign(first,{title:'全域总览',labels:[
-     ['中控楼',0,-117],['宿舍楼',-115,-71],['二员',65,-90],['中控桥',0,-71],
+     ['中控楼',0,-117],['宿舍楼',-115,-71],['二员',65,-90],['桥下滑索',0,-71],
      ['西大门',-100.5,-22],['工业区',112,-131],['罐装区',128,6],
      ...core,['黑室',34.3,9.1],['中心花园',8,54],rail('东区吊桥',0,-37),pier('码头',-63,54),
      pad('发射区',-25,127),test('水平试车间',72,77),test('丢包点',42,77),
@@ -281,9 +281,9 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      // Put narrow links beside their names. On small screens a three-
      // character plate is wider than the whole H2–H3 transfer corridor.
      let left=rightOf==null?3:X(rightOf)+2,right=w-3,ax=X(u),base=Z(v),minY=header+2+r,maxY=h-2-r;
+     if(name==='桥下滑索'||name==='中控桥')right=X(-2.4)-1;
      if(!secondary){
        if(name==='滑索')left=X(8.55)+3;
-       if(name==='中控桥')right=X(-2.4)-1;
        if(compact){
          if(name==='货运廊'){ax=X(-51.6);left=3;right=X(-51.6)-3;maxY=base=Z(-3.7)-r-2}
          if(name==='北广场')base=Z(-58.2)+r+4;
@@ -447,6 +447,8 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    if(fixed)g.drawImage(cached.sheet,(cached.x-mx)*k-border,(cached.z-mz)*k-border,w+2*border,h+2*border);
    function terrain(w,h){
    const X=x=>(x-mx)*k+w/2,Z=z=>(z-mz)*k+(h+header)/2;
+   // Mark the channel before drawing the terraces and the upper walkway.
+   if(E.north&&level<=2)rect(X(-83),Z(-82),137*k,22*k,'#103a48');
    if(full&&level===2&&(expanded||mz>12||mx< -44)){
      // Muted ground footprints locate the independent upper decks,
      // without putting ground obstacles or ground markers on this floor.
@@ -473,7 +475,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        continue;
      }
      const outdoor=r.group==='road'||r.group==='court'||r.group==='south'&&r.z>15;
-     const building=r.group==='lab'?(r.style==='water'?'#1b8199':'#365f89'):r.group==='north'?({sand:'#947453',trench:'#254b59',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70',works:'#626679',tankPad:'#39686f',tankWalk:'#369d9b'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
+     const building=r.group==='lab'?(r.style==='water'?'#1b8199':'#365f89'):r.group==='north'?({sand:'#947453',boarding:'#916f51',track:'#547d90',gallery:'#836450',pavers:'#685f58',industrial:'#396c70',works:'#626679',tankPad:'#39686f',tankWalk:'#369d9b'})[r.style]||'#526677':r.group==='spin'?'#3a6478':r.group==='blue'?'#335780':
        L.east.inside(r.x,r.z)||r.group==='fold'?'#346361':r.group==='court'&&Math.abs(r.z)<=16?'#546875':
        outdoor?'#42606b':'#455c70';
      rect(x1,z1,r.w*k+.32,r.d*k+.32,r.style==='ring'?'#546d7e':r.style==='pit'&&!r.rise?'#1b3656':
@@ -587,10 +589,13 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      circle(u,v,expanded?3*icon:4,accent);
      if(!expanded){rect(u-1,v-3,2,6,shade);rect(u-3,v-1,6,2,shade)}
    }
-   if(level===2&&E.north){
-     const cable=E.north.cable,u=X(cable.x),v=Z(cable.n),last=Z(cable.s);
+   if(level<=2&&E.north){
+     const cable=level===1?E.north.river:E.north.cable,u=X(cable.x),v=Z(cable.n),last=Z(cable.s);
      if(u>=-6&&u<w+6){
-       rect(u-icon,v,2*icon,last-v,'#ffcc62');
+       if(cable.river){
+         g.save();g.setLineDash([3.25*icon,1.7*icon]);
+         path([[u,v],[u,last]],'#ffcf52',2*icon);g.restore();
+       }else rect(u-icon,v,2*icon,last-v,'#ffcc62');
        for(const y of [v,last]){circle(u,y,3.55*icon,'#101e27');circle(u,y,2.4*icon,'#ffcc62')}
      }
    }
@@ -1445,19 +1450,21 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      rect(cx-47,y,94,3,'#091721aa');rect(cx-47,y,94*t,3,accent);
    }else if(hp>0&&(ladderDir||ropeDir)){
      const y=cy+H*.2,w=climb?246:218,left=cx-w/2,up=(ladderDir||ropeDir)>0;
-     const crossing=p.ride?.crossing||ropeDir&&p.z< -82;
-     const harbor=p.ride?.harbor||ropeDir&&p.z>65,destination=up?'前往码头':'前往发射区';
-     const gold='#ffd16b',caption=harbor?'滑索   '+destination:crossing?(up?'滑索   前往中控二楼':'滑索   前往中控桥'):ropeDir?(up?'滑索   上行至蓝室二楼':'滑索   下行至蓝室一楼'):
+     const crossing=ropeDir&&p.z< -60&&E.north?.lineAt(p.z);
+     const harbor=p.ride?.harbor||ropeDir&&p.z>65;
+     const destination=harbor?(up?'前往码头':'前往发射区'):crossing?.river?(up?'前往中控楼':'前往核心区'):
+       crossing?(up?'前往中控二楼':'前往中控桥'):'';
+     const gold='#ffd16b',caption=destination?'滑索   '+destination:ropeDir?(up?'滑索   上行至蓝室二楼':'滑索   下行至蓝室一楼'):
        ladder.side?(up?'检修梯   上行至机顶':'检修梯   下行至底座'):(up?'爬梯   上行至总裁室连廊':'爬梯   下行至浮力实验池');
      rect(left,y-20,w,40,'#061420eb');rect(left,y-20,3,40,gold);
      const keyX=climb?left+w-61:left+25;
      rect(keyX-16,y-11,32,22,gold);text(key('KeyF'),keyX,y+.3,17,'#101d28','center',true,29);
      if(climb){
-       text(harbor?destination:crossing?(up?'前往中控二楼':'前往中控桥'):(up?'↑  正在上行':'↓  正在下行'),left+22,y,16,white);
+       text(destination||(up?'↑  正在上行':'↓  正在下行'),left+22,y,16,white);
        text('换向',keyX+21,y,15,white);
      }else text(caption,left+46,y,15,white);
      if(climb){
-       const t=p.ride?p.ride.time/(harbor?coast.cable.duration:crossing?E.north.cable.duration:E.rope.duration):climb.t/ladder.duration;
+       const t=p.ride?p.ride.time/(harbor?coast.cable.duration:(crossing||E.rope).duration):climb.t/ladder.duration;
        rect(left,y+18,w,2,'#4c6472');rect(left,y+18,w*(up?t:1-t),2,gold);
      }
    }else if(hp>0&&a.mantleHint){

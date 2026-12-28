@@ -221,7 +221,7 @@ function createMatch(L,name,invitation,events,operation=null){
  // Air grabs can end on new container roofs and the west stair opening
  // has changed. Core rooms need the same geometry on both devices.
  const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
-     (next!=='core'||p.bridgeLayout===7&&(!party||p.northRules===1));
+     (next!=='core'||p.bridgeLayout===8&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
@@ -320,7 +320,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;m.bridgeLayout=7;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=8;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -525,7 +525,8 @@ function createMatch(L,name,invitation,events,operation=null){
  // Input snapshots carry a life number. Late packets from before a respawn
  // cannot move the new character back to the previous location.
  function validPosition(x,y,z,low,high,boost){
-   if(L.lab.ladder.contains(x,y,z)||L.extra.north?.cable.contains(x,y,z)||L.extra.coast?.cable.contains(x,y,z))return true;
+   if(L.lab.ladder.contains(x,y,z)||L.extra.north?.cable.contains(x,y,z)||
+      L.extra.north?.river.contains(x,y,z)||L.extra.coast?.cable.contains(x,y,z))return true;
    return L.can(x,z,y,.35,null,low,high,boost)&&y>=L.ground(x,z,.358,y)-.08&&
      L.airOK(x,z,y,L.ground(x,z,.362,y),high,boost)&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
  }
@@ -837,7 +838,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:7});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:8});
      }
    }
  }

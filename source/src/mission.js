@@ -6,7 +6,7 @@ const mission=(()=>{
  // Physical dimensions shared by the rendered helmet, shield and shot test.
  const shieldFit={center:.909,front:.48,back:.177,top:.882,half:.409,headY:1.563,headZ:.143,duck:.147,radius:.148};
  // Scales are relative to the standard player, independent of temporary forms.
- const infantrySize=.97,flameSize=.85*1.05*1.05,ninjaSize=.85*1.05;
+ const infantrySize=.985,flameSize=.85*1.05*1.05,ninjaSize=.85*1.05;
  // Only normal PvE scales incoming damage. Retain tenths until HP is displayed.
  const normalDamage=base=>base*8/10;
  const normalHits={rifle:[8,10,12].map(normalDamage),heavy:normalDamage(6),jet:normalDamage(5),sniper:normalDamage(44)};
@@ -206,7 +206,7 @@ const mission=(()=>{
  };
  const districtDrops=[
    [-41.53,-105.59,-4.4,null,'dorm'],[-46.05,-99,-8,null,'dorm'],[-30,-99.25,-8,null,'dorm'],[-14.89,-91.56,-8],
-   [2.98,-108.71,-8],[-7.75,-68,-10.6],[38,-105,-8],[56.52,-92.73,-8],[67.4,-106.42,-8],
+   [2.98,-108.71,-8],[-5.05,-64.6,-9.25],[38,-105,-8],[56.52,-92.73,-8],[67.4,-106.42,-8],
    [72.6,-85.4,-8,null,'factory'],[90,-97.5,-4.4,null,'factory'],[99.7,-67,-4.4,null,'factory'],
    [73.8,-65.4,-8,null,'factory'],[82.1,-11.85,-4.4,null,'tanks'],[104,-24.95,-8,null,'tanks']
  ];

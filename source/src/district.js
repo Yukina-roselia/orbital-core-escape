@@ -4,7 +4,7 @@
 function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solids,floors}){
  const first=zones.length;
  for(const [name,tone] of [
-   ['中控桥','#ffb65b'],['中控桥 · 桥下','#70d2df'],['中控 · 门厅','#ffcb71'],
+   ['中控桥','#ffb65b'],['中控桥 · 跨河滑索','#70d2df'],['中控 · 门厅','#ffcb71'],
    ['宿舍楼 · 庭院','#f2bc86'],['宿舍楼 · 一楼','#ffd3aa'],['宿舍楼 · 二楼','#ffbe8d'],
    ['宿舍沙地','#e4c589'],['牢区沙地','#e4c589'],['二员 · 员工通道','#88dedc'],
    ['二员 · 检查站','#8ce4d8'],['宿舍滨岸','#f2bc86'],['中控 · 二楼','#e69e80'],['二员 · 黄管','#fbd167'],['中控桥 · 上层','#ffc877'],['中控 · 滑索','#ffda78'],
@@ -17,9 +17,14 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  const underStaff=zones.push({name:'二员 · 临水通道',tone:'#88dedc'})-1;
  const floor=-8,upper=-4.4,low=-10.6,high=-5.4;
  const staffEast=-41;
- // The south end projects above the approach road. Its landing and the
- // pedestrian crossing beneath it share one footprint and two walkable levels.
+ // Upper bridge, two compact boarding terraces and open water between.
  const spanEnd=-51.8,spanHalf=2.75,spanStart=-83.8;
+ const landing=-9.25,bankWidth=2.1;
+ const docks=[
+   {bank:-60,step:-62.8,edge:-65.6,half:9,dir:-1},
+   {bank:-82,step:-79.2,edge:-76.4,half:6.5,dir:1}
+ ];
+ for(const d of docks)d.stop=(d.step+d.edge)/2;
  const onForedeck=(x,z)=>Math.abs(x)<=spanHalf&&z>=-56.5&&z<=spanEnd;
  // Bound the district by the actual waterfront. In particular the new
  // western car park and the industrial approach can own the adjacent cells.
@@ -174,7 +179,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    const q=block('prop',x-w/2,x+w/2,z-d/2,z+d/2,b,b+h,c);
    if(['bed','bench','desk','bales','trunk','rock','rim','seat','cart','hub'].includes(c))q.caseTop=true;
    if(part==='hub'&&['dispatch','counter','planter'].includes(c))q.caseTop=true;
-   if(c==='rim'&&part!=='dorm'&&!(part==='westLink'&&x< -35&&z< -65)){
+   if(c==='rim'&&part!=='dorm'&&part!=='span'&&!(part==='westLink'&&x< -35&&z< -65)){
      const stem=solid('prop',x-.18,x+.18,z-.18,z+.18,q.h,q.h+4.3,'tree',false);
      stem.rounding=.18;
    }
@@ -235,31 +240,36 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    }
    solid('wall',a-.03,a+.03,z1,z2,floorAt(a)-.07,upper-.37,'pier',false);
  }
- // The service pontoon runs under the pedestrian crossing. The two stair
- // returns meet the same promenade at the mouths of the two sand lanes.
- slab(-21,22,-76,-60,low,'trench');
- for(const [l,r] of [[-21,-14],[-10,10],[14,22]]){
-   slab(l,r,-82,-76,low,'trench');
-   X(-82,l,r,low,floor,'pier');
+ // No ground-level crossing. Each stair stops on its own bank, with a
+ // clear boarding lane below the bridge. The water is never a floor.
+ for(const {bank,step,edge,half,dir,stop} of docks){
+   const south=dir<0,n=Math.min(bank,step),s=Math.max(bank,step);
+   steps(-bankWidth,bankWidth,n,s,south?landing:floor,south?floor:landing,8);
+   slab(-half,half,Math.min(step,edge),Math.max(step,edge),landing,'boarding');
+   for(const f of [-1,1]){
+     const side=(a,b)=>f<0?[-b,-a]:[a,b];
+     slab(...side(bankWidth,half),n,s,landing,'boarding');
+     rail(...side(half-.105,half),Math.min(bank,edge),Math.max(bank,edge),landing);
+     rail(...side(1.34,half-.1),edge-dir*.13-.05,edge-dir*.13+.05,landing);
+     // The bridge rests on shore piers, leaving the entire channel open.
+     item(2.58*f,bank+dir*1.62,.62,.92,landing,upper-landing-.2,'pier');
+     solid('prop',...side(1.28,1.44),stop-.105,stop+.105,landing,landing+2.98,'rig',false);
+     if(!south){
+       rail(...side(bankWidth,f<0?21:22),-82.135,-82.035,floor);
+       X(-82,...side(bankWidth,f<0?21:22),-12.2,floor-.035,'pier');
+       item(2.19*f,-85.37,.58,1.1,floor,3.4,'pier');
+     }
+   }
+   solid('beam',-1.46,1.46,stop-.14,stop+.14,landing+2.78,landing+3.02,'rig',false);
  }
- for(const l of [-14,10])steps(l,l+4,-82,-76,floor,low,16);
- for(const x of [-21,22])rail(x-.058,x+.058,-82,-60,low,'guard');
- X(-60,-21,-17,low-1,low,'pier');
- for(const l of [-17,7])for(let x=l;x<l+10;x+=2)X(-60,x,x+2,low-1,roadY(x+1)-.4,'pier');
- for(const x of [-7,5])X(-60,x,x+2,low-1,floor-.4,'pier');
- X(-60,-5,5,low-1,floor-.01,'pier');
- X(-60,17,22,low-1,high,'pier');
- slab(-3.65,3.65,-82,-60,floor,'track');
- for(const [l,r] of [[-21,-14],[-10,-3.65],[3.65,10],[14,22]])rail(l,r,-82.08,-81.92,floor,'guard');
- for(const [x,z] of [[-16,-67],[-6.65,-72.43],[7.8,-66.4],[17.6,-72.3]])pack(x,z,2.5,1.86,1.33,low);
- for(const f of [-1,1]){
-   const x=3.65*f;
-   rail(x-.055,x+.055,-82,-60,floor,'guard');
-   for(const z of [-65.4,-76.6])item(f*2.63,z,.77,1.18,low,2.4,'pier');
-   for(const z of [-62.32,-72.68,-80.43,-85.37])item(f*2.19,z,.58,1.1,floor,3.4,'pier');
- }
- pack(-2.15,-67.78,1.76,2.05,1.42);
- pack(2,-76.84,1.68,1.57,1.04);
+ // Match the sloping plaza retaining wall, leaving the stairs open.
+ X(-60,-21,-17,-12.2,low,'pier');
+ for(const l of [-17,7])for(let x=l;x<l+10;x+=2)X(-60,x,x+2,-12.2,roadY(x+1)-.4,'pier');
+ for(const [l,r] of [[-7,-bankWidth],[bankWidth,7]])X(-60,l,r,-12.2,floor-.04,'pier');
+ X(-60,17,22,-12.2,high,'pier');
+ for(const f of [-1,1])item(f*5.55,-61.11,4.43,1.29,landing,.84,'rim');
+ pack(7.63,-64.02,1.42,1.2,1.03,landing);
+ pack(-5.32,-78.46,1.2,1.23,.95,landing);
  // The copper-coloured cable terminal has an open stairhead across
  // both sides. The through deck starts at the south edge of that landing.
  slab(-spanHalf,spanHalf,-89.75,spanStart,upper,'gallery');
@@ -279,43 +289,48 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  pack(-2.06,-66.73,1.16,1.41,1.11,upper+1.36);
  pack(-1.53,-68.41,1.11,1.24,.85,upper);
  solid('deck',-3.38,3.38,-81.18,-63.58,upper+3.86,upper+4.11,'cap',false);
- // Separate motion controls keep the two boarding points usable in both
- // directions. Only the narrow path followed by the rider is legal in air.
- const cable={
-   x:0,n:-100.2,s:-88,duration:2.15,
-   near(p){
-     if(Math.abs(p.y-upper)>.11||Math.abs(p.x)>.99)return 0;
-     if(Math.hypot(p.x,p.z-this.n)<1.91)return -1;
-     return Math.hypot(p.x,p.z-this.s)<1.91?1:0;
-   },
-   mount(p,dir){
-     const target=dir<0?this.n:this.s;
-     p.ride={crossing:true,dir,time:dir<0?this.duration:0,
-       anchor:target,dx:p.x,dz:p.z-target,join:Math.hypot(p.x,p.z-target)/4.6};
-     p.ride.span=p.ride.join;
-     p.prone=p.onGround=false;p.peek=null;p.vx=p.vy=p.vz=0;
-   },
-   lift(t){return 1.04*(4*t*(1-t))},
-   contains(x,y,z){
-     if(Math.abs(x)>.025||z<this.n-.01||z>this.s+.01)return false;
-     return Math.abs(y-upper-this.lift((this.s-z)/(this.s-this.n)))<.034;
-   },
-   advance(p,dt){
-     const r=p.ride;
-     p.vx=p.vy=p.vz=0;p.onGround=false;
-     if(r.join>0){
-       const part=Math.min(dt,r.join);
-       r.join-=part;dt-=part;
-       const u=r.join/r.span;
-       p.x=r.dx*u;p.z=r.anchor+r.dz*u;
-       if(!dt)return;
+ // Both lines have the same bidirectional control. Heights, graphics and
+ // network validation are derived from their own end stops and curvature.
+ function spanCable(n,s,y,duration,bow,river=false){
+   return {
+     x:0,n,s,y,duration,river,
+     near(p){
+       if(Math.abs(p.y-y)>(river?.04:.11)||Math.abs(p.x)>.99)return 0;
+       if(Math.hypot(p.x,p.z-this.n)<1.91)return -1;
+       return Math.hypot(p.x,p.z-this.s)<1.91?1:0;
+     },
+     mount(p,dir){
+       const target=dir<0?this.n:this.s;
+       p.ride={crossing:true,river,dir,time:dir<0?this.duration:0,
+         anchor:target,dx:p.x,dz:p.z-target,join:Math.hypot(p.x,p.z-target)/4.6};
+       p.ride.span=p.ride.join;
+       p.prone=p.onGround=false;p.peek=null;p.vx=p.vy=p.vz=0;
+     },
+     lift(t){return bow*(4*t*(1-t))},
+     contains(x,h,z){
+       if(Math.abs(x)>.025||z<this.n-.01||z>this.s+.01)return false;
+       return Math.abs(h-y-this.lift((this.s-z)/(this.s-this.n)))<.034;
+     },
+     advance(p,dt){
+       const r=p.ride;
+       p.vx=p.vy=p.vz=0;p.onGround=false;
+       if(r.join>0){
+         const part=Math.min(dt,r.join);
+         r.join-=part;dt-=part;
+         const u=r.join/r.span;
+         p.x=r.dx*u;p.z=r.anchor+r.dz*u;
+         if(!dt)return;
+       }
+       r.time=Math.min(this.duration,Math.max(0,r.time+dt*r.dir));
+       const t=r.time/this.duration;
+       p.x=this.x;p.z=this.s+(this.n-this.s)*t;p.y=y+this.lift(t);
+       if(r.time===0||r.time===this.duration){p.ride=null;p.onGround=true}
      }
-     r.time=Math.min(this.duration,Math.max(0,r.time+dt*r.dir));
-     const t=r.time/this.duration;
-     p.x=this.x;p.z=this.s+(this.n-this.s)*t;p.y=upper+this.lift(t);
-     if(r.time===0||r.time===this.duration){p.ride=null;p.onGround=true}
-   }
- };
+   };
+ }
+ const cable=spanCable(-100.2,-88,upper,2.15,1.04);
+ const river=spanCable(docks[1].stop,docks[0].stop,landing,2.55,-.32,true);
+ const lineAt=z=>z< -82?cable:river;
  part='span';
  slab(-spanHalf,spanHalf,-60.1,spanEnd,upper,'track');
  // Flush pedestrian paving carries the original lower route right
@@ -1479,5 +1494,5 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  }
  for(let j=startBlock;j<solids.length;j++)(j<tankBlock?factory:tanks).move(solids[j]);
  for(let j=startFloor;j<floors.length;j++)(j<tankFloor?factory:tanks).move(floors[j]);
- return {art,worldArt,factory,tanks,bridgeDeck,transfer,approach,shoulders,parcels,grades,flights,level,zone,spanEnd,spanStart,cable,southSpan,multilevel,inNorth,inWorks,shore,top:northLimit,right:eastLimit};
+ return {art,worldArt,factory,tanks,bridgeDeck,transfer,approach,shoulders,parcels,grades,flights,level,zone,spanEnd,spanStart,cable,river,lineAt,docks,southSpan,multilevel,inNorth,inWorks,shore,top:northLimit,right:eastLimit};
 }

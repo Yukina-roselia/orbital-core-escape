@@ -2074,7 +2074,7 @@ function createExpansion(zones,hard=false){
  function nearRope(p){
    if(!p.onGround)return 0;
    if(coast&&p.z>65)return coast.cable.near(p);
-   if(north&&p.z< -82)return north.cable.near(p);
+   if(north&&p.z< -60)return north.lineAt(p.z).near(p);
    if(Math.abs(p.y-B)<.12&&Math.hypot(p.x-rope.x,p.z-rope.z)<1.49)return 1;
    const edge=p.x<rope.x?49.3-p.x:p.x-50.42;
    if(Math.abs(p.y-U)<.08&&edge>=-.001&&edge<2.03&&Math.abs(p.z-rope.z)<1.45)return -1;
@@ -2082,7 +2082,7 @@ function createExpansion(zones,hard=false){
  }
  function mountRope(p,dir){
    if(coast&&p.z>65)return coast.cable.mount(p,dir);
-   if(north&&p.z< -82)return north.cable.mount(p,dir);
+   if(north&&p.z< -60)return north.lineAt(p.z).mount(p,dir);
    const down=dir<0;
    p.ride={dir,time:down?rope.duration:0,x:down?rope.x:p.x,z:down?rope.z:p.z,
      end:down?p.x:rope.end,join:down?Math.abs(p.z-rope.z)/3.7:0,offset:p.z-rope.z};
@@ -2090,7 +2090,7 @@ function createExpansion(zones,hard=false){
  }
  function ascend(p,dt){
    if(p.ride.harbor)return coast.cable.advance(p,dt);
-   if(p.ride.crossing)return north.cable.advance(p,dt);
+   if(p.ride.crossing)return (p.ride.river?north.river:north.cable).advance(p,dt);
    const r=p.ride,ease=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
    p.vx=p.vy=p.vz=0;p.onGround=false;
    if(r.join>0){

@@ -375,31 +375,37 @@ function createSound() {
         for(let i=0;i<6;i++)noise(.023+i*i*.009,2100,12700,.009,.63);
         break;
       case 'iceFire': case 'iceFire2': case 'iceFire3': {
-        // Body, firing pin, gas release and a few very short ice facets.
-        // The small differences are rendered once, not on the audio thread.
-        const k=id==='iceFire'?0:id==='iceFire2'?1:2, f=[1,.958,1.035][k];
-        room=.47;gain=.90;
-        noise(0,1520,10800,.004,.86,.00015);
-        noise(.0005,255,3900,.013,.89);
-        noise(.002,58,1430,.034,1.24);
-        tone(.0003,510*f,133,.013,.39,.00023);
-        tone(.001,170*f,69,.027,.63,.0026);
-        tone(.002,274,142*f,.023,.163,.001);
-        // Downward pressure pulse with a quiet second harmonic so the
-        // weight survives on small speakers which cannot reproduce 54 Hz.
-        let phase=0,v=0;
-        layer(.002,.042,.762,.013,()=>{
-          v+=1/rate;
-          phase+=tau*(52+18*Math.exp(-v*38)+3*k)/rate;
-          return Math.sin(phase)+.21*Math.sin(phase*2.01+.61);
-        });
-        noise(.008,800,10400,.015,.35,.002);
-        tick(.013+k*.0015,782*f,.24);
-        noise(.023,240,2100,.023,.38,.0021);
-        noise(.039+k*.002,2100,8900,.015,.18,.0008);
-        tone(.006,2810*f,1790*f,.019,.066);
-        tone(.016,4910*f,3580*f,.014,.036);
-        tick(.041+k*.002,1840*f,.095);
+        // Keep a single sharp report per round, including all three burst
+        // variations. The longer shower of ice (iceRing) plays on release.
+        const k=id==='iceFire'?0:id==='iceFire2'?1:2, f=[1,.967,1.034][k];
+        room=.38;gain=.93;
+        // Firing pin, expanding gas, then a short compression wave. Move
+        // the weight into the low mids so the crack survives small speakers.
+        noise(0,1690,13600,.0035,1.57,.00009);
+        noise(.00035,475,7550,.010,1.28,.00017);
+        noise(.0016,107,2380,.026,1.37,.0004);
+        tone(.0002,877*f,215,.0075,.36,.00016);
+        tone(.0007,254*f,88,.023,.745,.0009);
+        tone(.002,158,65+2*k,.029,.58,.0027);
+        tone(.0026,392,156*f,.015,.213,.0005);
+        // Closely spaced fractures strike the same pane. Short inharmonic
+        // partials give a glass edge without borrowing the headshot chime.
+        const split=.004+k*.00045;
+        noise(split,2400,12700,.0065,.65,.00013);
+        tone(split,3260*f,2170*f,.010,.145,.00023);
+        tone(split+.001,4394*f,4221*f,.015,.084,.00021);
+        tone(.009,2592*f,2520*f,.024,.124,.00029);
+        tone(.0094,6250*f,6060*f,.011,.055,.00024);
+        noise(.013,840,6600,.009,.52,.00032);
+        tick(.016+k*.0012,1030*f,.40);
+        noise(.024,190,2300,.016,.37,.0011);
+        tick(.033+k*.0017,1920*f,.219);
+        noise(.043,2700,11600,.009,.21,.00035);
+        const fleck=[3188,3986,3471][k];
+        tone(.022,1819*f,1782*f,.018,.107,.0005);
+        tone(.029,fleck*1.021,fleck,.019,.086,.00031);
+        tone(.030,fleck*1.59,fleck*1.58,.009,.046,.00039);
+        tone(.043,3690*f,3570*f,.017,.059,.00023);
         break;
       }
       case 'iceRing':
