@@ -725,7 +725,7 @@ function sendPose(dir,slot=a.slot){
  match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch,a.actions.evade,!!p.slide,canted,!!a.inspect,a.ads>.7,!!selection(slot));
 }
 function setPosition([x,y,z]){
- Object.assign(p,{x,y,z,highJump:false,airBoost:1,vaultUntil:0,grabUntil:0,grabBlocked:false,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,stepLift:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
+ Object.assign(p,{x,y,z,highJump:false,airBoost:1,vaultUntil:0,grabUntil:0,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,stepLift:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
  a.zone=L.zoneAt(x,z,y);
 }
 function teamOrigin(team){
@@ -1436,10 +1436,10 @@ function pressCommand(raw){
      else{
        p.highJump=a.form===1;
        p.vy=p.highJump?L.jump.giantSpeed:L.jump.speed;
-       p.onGround=false;p.vaultUntil=a.t+.34;p.jumpY=p.y;
+       p.onGround=false;p.vaultUntil=a.t+.34;p.jumpY=p.y;p.grabUntil=0;
      }
    }else if(code==='Space'&&!p.onGround&&!p.slide&&!p.prone&&!down('ControlLeft')){
-     // A second press can be a little early. It never adds upward speed.
+     // Only a new jump press in the air arms a grab. Allow a slightly early tap.
      p.grabUntil=a.t+.24;
    }
  }
@@ -2083,13 +2083,11 @@ function movePlayer(dt){
    if(!p.mantle){
      if(ok){
        p.eye=p.y+1.65-p.low*.56;
-       if(p.onGround){p.grabBlocked=false;audio.play('land',.59)}
+       if(p.onGround)audio.play('land',.59);
        else p.tuck=p.low>0;
      }else{
        // If the landing fills mid-climb, the body drops from here. Blend
        // out the planted hands, view offset and tilt without a camera pop.
-       // A blocked landing must not repeatedly arrest the same fall.
-       p.grabBlocked=true;
        m.t=prev;m.offset=(p.eye-p.y)/p.size-1.65;m.fade=1;m.exit=0;p.release=m;
      }
    }else{
@@ -2174,7 +2172,7 @@ function movePlayer(dt){
  if(p.vy>0&&p.y>maxY){p.y=Math.max(floor,maxY);p.vy=0}
  if(p.y<=floor){
    if(p.vy< -3.2)audio.play('land',.75);
-   p.vy=0;p.y=floor;p.onGround=true;p.highJump=false;p.airBoost=1;p.tuck=p.grabBlocked=false;p.vaultUntil=p.grabUntil=0;
+   p.vy=0;p.y=floor;p.onGround=true;p.highJump=false;p.airBoost=1;p.tuck=false;p.vaultUntil=p.grabUntil=0;
  }else p.onGround=false;
  const moved=hypot(p.x-ox,p.z-oz)/factor;
  if(slide){
@@ -2294,26 +2292,15 @@ function step(dt){
  a.swayX*=Math.exp(-dt*9);a.swayY*=Math.exp(-dt*9);
  const spread=gun.pump?shotgunSpreadScale*(.006+.012*a.move+.014*a.sprint+a.shock):.009+.012*a.move+.012*a.sprint+.004*a.slot+a.shock;
  a.spread=gun.melee?0:spread*(1-a.ads)*(.99-p.low*.37);
- if(p.vaultUntil>a.t||p.grabUntil>a.t||!p.onGround&&p.vy<=0){
-   // Check falls independently of the short take-off timer, including
-   // drops off box tops and failed jumps across a gap. No input, no grab.
-   if(!p.onGround&&!p.release&&!p.mantle&&!p.ride&&!p.climb&&!p.slide&&!a.douse&&!a.complete&&!a.bigMap&&a.hp>0){
-     const forward=down('KeyW')-down('KeyS');
-     if(forward<-.1)p.grabUntil=0;
-     const manual=p.grabUntil>a.t;
-     const handsFree=!fireHeld&&!down('Mouse0')&&!queued&&!a.contact&&!mouseAim&&!(a.ads>.14)&&a.reload<0;
-     let m=handsFree&&p.vaultUntil>a.t&&railAhead(true);
+ // Take-off and movement alone never request a pull, even beside a rail.
+ if(p.grabUntil>a.t&&!p.onGround&&!p.release&&!p.mantle&&!p.ride&&!p.climb&&!p.slide&&!a.douse&&!a.complete&&!a.bigMap&&a.hp>0){
+   if(down('KeyS')-down('KeyW')>.1)p.grabUntil=0;
+   else if(!fireHeld&&!down('Mouse0')&&!queued&&!a.contact&&!mouseAim&&a.ads<=.14&&a.reload<0&&!down('ControlLeft')&&!down('ControlRight')){
+     let m=p.vaultUntil>a.t&&railAhead(true);
      if(m&&m.top-p.jumpY>1.91)m=null;
-     if(!m&&handsFree&&!a.swapT&&!down('ControlLeft')&&!down('ControlRight')){
-       const auto=forward>.2&&!p.grabBlocked;
-       if(p.vy<=0&&(auto||manual))m=L.mantlePlan(p,a.bots,'fall',manual);
-       else if(p.vy>0&&auto&&L.id==='core')m=L.mantlePlan(p,a.bots,true);
-       // Facing a container while strafing along it is not an approach.
-       if(m&&!(manual&&m.falling)){
-         const right=down('KeyD')-down('KeyA'),dx=sin(p.angle),dz=-cos(p.angle);
-         const toward=forward*(dx*m.fx+dz*m.fz)+right*(dx*m.fz-dz*m.fx);
-         if(toward<.2*Math.max(1,hypot(right,forward)))m=null;
-       }
+     if(!m&&!a.swapT){
+       if(p.vy<=0)m=L.mantlePlan(p,a.bots,'fall',true);
+       else if(p.vaultUntil>a.t)m=L.mantlePlan(p,a.bots,true);
      }
      if(m)beginPull(m);
    }

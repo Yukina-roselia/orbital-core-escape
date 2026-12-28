@@ -32,8 +32,8 @@ function createModeGuide($,key,world,patterns,aimToggle){
    const perk='<br>拉栓、换弹时可疾跑，拉栓时也能滑铲。霰弹枪可装 '+slots[4].cap+' 发，每发 '+slots[4].pellets+' 颗弹丸。换弹时可开火打断。游击技能在击杀后加速 '+rushPercent+'，持续 '+guerrilla.duration+' 秒，有 '+Math.round(guerrilla.chance*100)+'% 概率回填 1 发。';
    const gear=touch?row('target','切换装备','AWM 支持 3.5× 和 7.25×。'+tactical+'<br>'+pump+perk):row('keys','切换装备',
      k('Digit1')+' M14，'+k('Digit2')+' P9，'+k('Digit3')+' 切刀，'+k('Digit4')+' AWM。<br>'+tactical+'<br>'+pump+perk);
-   const catchTip=touch?'下落时对准箱沿，前推摇杆或再点一次跳跃抓边。':
-     '下落时对准箱沿，按住 '+k('KeyW')+' 或再按一次 '+k('Space')+' 抓边。';
+   const catchTip=touch?'在空中贴近箱沿，正对箱子再点一次跳跃才能抓边。只推摇杆不会自动攀爬。':
+     '在空中贴近箱沿，正对箱子再按一次 '+k('Space')+' 才能抓边。按住不放不会自动攀爬。';
    const climb=row('climbIcon','攀爬与探头',(touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。')+catchTip);
    const supplies=row('aid','回血与补弹',(hard?'每局随机刷新 '+mission.supplyCount(map)+' 个绿色补给箱。每个最多回复 '+mission.supplyHp+' 点生命，补满所有枪的弹匣和备弹。':'靠近绿色补给箱，血包自动回满生命，同时补满备用弹药。')+'按 '+k('KeyR')+' 换弹。<br>'+recovery);
    const chart=touch?'轻点小地图查看全图':'按住 '+k('Tab')+' 查看地图';
