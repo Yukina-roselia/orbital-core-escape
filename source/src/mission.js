@@ -5,7 +5,8 @@ const mission=(()=>{
  const posts={2:'shield',3:'heavy',7:'flame',10:'shield',11:'heavy',13:'flame',15:'shield',18:'heavy',19:'flame',21:'shield',23:'sniper',24:'sniper',25:'sniper'};
  // Physical dimensions shared by the rendered helmet, shield and shot test.
  const shieldFit={center:.909,front:.48,back:.177,top:.882,half:.409,headY:1.563,headZ:.143,duck:.147,radius:.148};
- const ninjaSize=.85*1.05,infantrySize=.85*1.05*1.05;
+ // Scales are relative to the standard player, independent of temporary forms.
+ const infantrySize=.97,flameSize=.85*1.05*1.05,ninjaSize=.85*1.05;
  // Only normal PvE scales incoming damage. Retain tenths until HP is displayed.
  const normalDamage=base=>base*8/10;
  const normalHits={rifle:[8,10,12].map(normalDamage),heavy:normalDamage(6),jet:normalDamage(5),sniper:normalDamage(44)};
@@ -13,7 +14,7 @@ const mission=(()=>{
  const patterns={
    shield:{name:'盾兵',damage:normalDamage(8),size:1,bodyScale:2,capacity:1000,visor:4.8,color:'#73ebff',range:23,wind:.39,period:3,spacing:.074,spread:.46,live:.46,rest:2.15,ready:'护盾',cue:'瞄准',act:'连射',recover:'回充'},
    heavy:{name:'机枪兵',hp:1600,size:1.5,head:6,color:'#ffd564',range:20.4,wind:.79,live:.689*3,rest:2.15,ready:'警戒',cue:'预热',act:'连射',recover:'冷却'},
-   flame:{name:'喷火兵',hp:1200,size:infantrySize,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
+   flame:{name:'喷火兵',hp:1200,size:flameSize,head:headFactor(undefined,1.5),color:'#ff9663',range:5.32,wind:.73,live:1.21*3,rest:2.43,ready:'接近',cue:'蓄热',act:'喷射',recover:'冷却'},
    sniper:{name:'狙击兵',hp:150,color:'#ffba73',range:72,wind:1.38,live:.14,rest:3.3,ready:'警戒',cue:'锁定',act:'射击',recover:'拉栓'},
    ninja:{name:'忍者',hp:165,size:ninjaSize,damage:43,color:'#dfb4ff',range:4.35,wind:.135,live:.34,rest:.4,slash:.36,ready:'潜伏',cue:'蓄力',act:'突刺',recover:'收刀'}
  };
