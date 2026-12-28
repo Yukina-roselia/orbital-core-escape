@@ -745,6 +745,35 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
      box(x+4.22*k,y+.405,z-.36*s,.14,.1,.14,red);
    }
    plate(x,y-2.75,face+.153*s,2.9,'警戒哨  0'+(i+1),'ROOFTOP WATCH',s>0?0:pi);
+   // The new garden exposes the back of the south watch post. Wrap the
+   // clerestory around the existing solid. Keep all trim above the path.
+   if(s<0&&plan.coast){
+     const back=z+4.85,mid=z+2.615;
+     box(x,y-.19,back+.412,9.85,.073,.046,silver);
+     box(x,y-.31,back+.415,9.85,.081,.042,gold);
+     box(x,y-2.68,back,9.1,4.58,.021,0xaab8bc);
+     box(x,y-1.44,back+.024,8.67,1.81,.055,frame);
+     for(let j=-3;j<=3;j++){
+       box(x+j*1.2,y-1.44,back+.06,1.13,1.48,.025,0x204355);
+       box(x+j*1.2,y-.84,back+.077,1.08,.056,.017,0x70919d);
+     }
+     box(x,y-2.43,back+.18,9.09,.115,.47,iron);
+     box(x,y-2.49,back+.358,8.23,.044,.058,white);
+     for(const k of [-1,1]){
+       const end=x+k*4.55;
+       box(end,y-2.67,mid,.02,4.63,4.46,0xa5b4b9);
+       box(end+.018*k,y-1.43,mid,.037,1.81,4.46,frame);
+       for(let j=-1;j<=1;j++)box(end+.044*k,y-1.43,mid+j*1.37,.023,1.48,1.28,0x204355);
+       box(end+.058*k,y-2.43,mid,.19,.115,4.49,iron);
+       box(end+.021*k,y-3.74,mid,.04,1.86,3.44,iron);
+       for(let j=0;j<7;j++)box(end+.05*k,y-4.45+j*.226,mid,.032,.079,3.31,steel);
+       box(x+3.55*k,y-3.7,back+.022,1.63,2.48,.05,0x788b93);
+       box(x+3.55*k,y-3.03,back+.055,1.53,.29,.03,gold);
+     }
+     box(x,y-3.89,back+.03,5.13,2.8,.058,frame);
+     for(const k of [-1,1])box(x+k*1.24,y-3.95,back+.07,2.41,2.62,.034,0x566b73);
+     plate(x,y-3.13,back+.108,3.3,'中心花园','CENTRAL GARDEN    /    03');
+   }
    const pole=x-3.9*s;
    box(pole,y+1.32,z-2.4*s,.085,2.64,.085,steel);
    box(pole,y+2.68,z-2.4*s,.1,.1,.1,red);

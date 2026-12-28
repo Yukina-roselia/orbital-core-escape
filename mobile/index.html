@@ -123,7 +123,7 @@
   // Classic script execution errors go to window.onerror, not the loader's
   // promise. The client clears this flag synchronously once handlers exist.
   if($('lobby').hasAttribute('data-loading'))throw new Error('Client did not start');
-})([{"url":"../static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"../static/maps.51ece10e1b3e5f49.js","bytes":1317021},{"url":"../static/scene.a0beb1de99eafba0.js","bytes":561588},{"url":"../static/play.6bdd0293afb4b90d.js","bytes":191608},{"url":"../static/client.31098a8fa7922ae5.js","bytes":202663}]).catch(()=>{
+})([{"url":"../static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"../static/maps.8c98ed4fb253382d.js","bytes":1352963},{"url":"../static/scene.5e86f3bfc43851b0.js","bytes":578646},{"url":"../static/play.90cb397e24aec990.js","bytes":192250},{"url":"../static/client.c0eca09b4bf724bb.js","bytes":203001}]).catch(()=>{
   document.getElementById('bootLabel').textContent='加载失败';
   const retry=document.getElementById('fetchRetry');
   retry.hidden=false;retry.onclick=()=>location.reload();
@@ -1433,7 +1433,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.31.0</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.32.0</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>

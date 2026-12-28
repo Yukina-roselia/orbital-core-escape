@@ -8,11 +8,18 @@ function createLaunchSector(S){
    pearl=0xe9ebe9,orange=0xe65d23,gold=0xf6ae37,teal=0x157d85,azure=0x18597a;
  const names=['发射区 · 前场','发射区 · 整备库','发射区 · 塔下','发射区 · 发射台','发射区 · 指挥舱',
    '发射区 · 燃料场','发射区 · 运载轨道','发射区 · 输送管廊'];
- // The raised guideway and the lower service lane finish on the same
- // shoreline. There is no walking surface beyond the last support.
- const end=160,run=end-88,mid=(88+end)*.5;
+ // Track stations use v = z + 40.5. The first level section after the
+ // broken bridge carries the cable. From there the run to the two pipes
+ // is 58.2 m, followed by the blue apron and the mast at station 175.13.
+ const start=49.5,zip=51.3,quay=68.5,end=148,run=end-start,mid=(start+end)*.5;
+ const track=-42,car=71.5,span=19.9,saddle=9.04;
+ // The pair of exposed feed lines is on the pad side of the service
+ // walk. The web over the tubes finishes flush with the handrail.
+ const feeds=[111.69,112.95],riser=[-35.15,-13.36],bend=.9,pipeR=.43;
+ const inlet=riser[0]+bend,outlet=riser[1]-bend,pipeTop=U+1.06;
+ const pipeY=pipeTop-pipeR,bendY=pipeY-bend,pipeMid=(inlet+outlet)*.5;
  const decks=[
-   [-48,-36,88,end],[-52,-48,117,146],[-36,-27,114,124],[-36,-9,124,143],
+   [-48,-36,start,end],[-52,-48,117,146],[-36,-27,114,124],[-36,-9,124,143],
    [-36,-8,108,111],[-8,13,108,111],[9.5,13,111,123],[-8,13,123,126]
  ];
  const runs=[
@@ -21,6 +28,7 @@ function createLaunchSector(S){
  ];
  function level(x,z,y){
    if(y<F+1.8)return 1;
+   if(y>=U&&x>=riser[0]-.48&&x<=riser[1]+.48&&z>111&&z<113.57)return 2;
    for(const [l,r,n,s] of runs)if(x>=l&&x<=r&&z>=n&&z<=s)return 2;
    if(y>=U-.16)for(const [l,r,n,s] of decks)if(x>=l&&x<=r&&z>=n&&z<=s)return 2;
    return 1;
@@ -29,7 +37,7 @@ function createLaunchSector(S){
    const up=level(x,z,y)===2;
    if(x<=-36&&up)return names[6];
    if(x>=-8&&z>=98)return names[5];
-   if(up&&z>=108&&z<=111)return names[7];
+   if(up&&z>=108&&z<=113.57)return names[7];
    if(z<114)return names[0];
    if(x>=-36&&x<=-27&&z<=124)return names[1];
    if(z>=132&&x>=-21&&x<=-9&&up)return names[4];
@@ -38,7 +46,7 @@ function createLaunchSector(S){
  const points=[
    ['发射台',-19.5,126,U],['整备库',-31,118,U],['指挥舱',-18,135,U],
    ['塔下',-24,126,F],['燃料场',3,117,F],['轨道',-44,111,U],['输送管廊',-13,109.5,U],
-   ['发射前场',-24,79,F],['装卸场',-28,153,F]
+   ['发射前场',-24,70,F],['装卸场',-27,144,F]
  ];
  // The diagonal starts behind the last crate, six metres beyond the
  // return stairs. Clip the atlas, sea wall, map and feet to this outline.
@@ -47,16 +55,17 @@ function createLaunchSector(S){
  // The point at the channel splits into two banks. The western one
  // passes below the last level span, clear of the broken plates. Leave
  // the water between the eastern corner and the service bridge open.
- const point=[[-36.4,76.2],[-27.15,69.58],[-21.65,69.58],[-15.31,76.2]];
- slab(-49.6,-3.4,76.2,88,F,0x879599);
+ const point=[[-36.4,56.7],[-27.15,50.08],[-21.65,50.08],[-15.31,56.7]];
+ slab(-49.6,-3.4,56.7,quay,F,0x879599);
  plaza(point,F,0xb8baba);
+ slab(-52,14,quay,88,F,0x879599);
  slab(-52,2.65,146,end,F,0x788991);
  for(const e of [
-   [-52,88,-49.6,88],[-49.6,88,-49.6,76.2],[-49.6,76.2,...point[0]],
+   [-52,quay,-49.6,quay],[-49.6,quay,-49.6,56.7],[-49.6,56.7,...point[0]],
    [...point[0],...point[1]],[...point[1],...point[2]],[...point[2],...point[3]],
-   [...point[3],-3.4,76.2],[-3.4,76.2,-3.4,88],[-3.4,88,.5,88],[7.5,88,14,88],
-   [13.92,88,13.92,139.95],[13.92,139.95,2.65,145.91],[2.65,145.91,2.65,end],
-   [2.65,end,-51.92,end],[-51.92,end,-51.92,88]
+   [...point[3],-3.4,56.7],[-3.4,56.7,-3.4,quay],[-3.4,quay,.5,quay],[7.5,quay,14,quay],
+   [13.92,quay,13.92,139.95],[13.92,139.95,2.65,145.91],[2.65,145.91,2.65,end],
+   [2.65,end,-51.92,end],[-51.92,end,-51.92,quay]
  ])rail(...e,F);
  for(const [i,[l,r,n,s]] of decks.entries()){
    slab(l,r,n,s,U,[false,0x65798e,0x65798e,0x576875,false,light,light,light][i],2);
@@ -64,7 +73,8 @@ function createLaunchSector(S){
  }
  for(const [l,r,n,s,a,b,axis] of runs)steps(l,r,n,s,a,b,22,axis);
  for(const e of [
-   [-48,88,-48,88.58],[-48,93.14,-48,96],[-52,117,-48,117],[-52,145.9,-48,145.9],
+   [-36.06,start,-36.06,56.7],[-47.94,54,-47.94,56.7],
+   [-52,117,-48,117],[-52,145.9,-48,145.9],
    [-47.93,145.9,-47.93,end-.08],[-36.07,143,-36.07,end-.08],[-47.93,end-.08,-36.07,end-.08],
    [-36,114,-27,114],[-27,114,-27,124],[-27,124,-22,124],[-18,124,-9,124],
    [-9,124,-9,128.5],[-36,143,-9,143],
@@ -73,23 +83,25 @@ function createLaunchSector(S){
  ])rail(...e,U);
  // A screen on the outboard edge shields the dock. The opposite side is
  // open over the road, with the stair landing beside the two silver pipes.
- const screens=[[-47.92,96,117],[-51.9,117,146]];
+ const screens=[[-47.92,56.7,117],[-51.9,117,146]];
  for(const [x,n,s] of screens)wall(x-.06,x+.06,n,s,U,U+2.32,false);
  const legs=[];
  for(const x of [-47.38,-36.64])for(const z of [89.7,97.8,107.3,115.6,125.8,134.6,142.4])legs.push([x,z]);
  for(const x of [-33.5,-25.3,-9.5])for(const z of [125,141.97])legs.push([x,z]);
  legs.push([-51.1,118.5],[-51.1,140.3]);
  for(const [x,z] of legs)prop(x,z,.6,.6,F,U-F-.55,steel).stand=true;
- // The launch vehicle is horizontal on a wheeled transport cradle. Keep
- // both shoulders open, including a continuous lane back to the zipline.
- const track=-42;
  // Keep both ends open under the viaduct. The columns have the same
  // footprints at the terminal and at the north approach to the pad.
- const bents=[78.2,149.1,157.44];
+ const bents=[59.26,68.77,78.2,145.65];
  for(const z of bents){
-   for(const x of [-46.55,-37.45])prop(x,z,.91,1.18,F,2.73,steel);
-   beam(-47.32,-36.68,z-.67,z+.67,U-.87,U-.55,navy);
+   for(const x of [-46.55,-37.45])prop(x,z,.91,1.18,F,2.73,steel).stand=true;
+   beam(-47.32,-36.68,z-.67,z+.67,U-.87,U-.55,navy).stand=true;
  }
+ // The yellow transfer building sits below the inbound end of the train.
+ // Keep the service road and the covered lane separate from the track.
+ const plant=[-16,63.96,13.21,11.24,8.09];
+ prop(plant[0],plant[1],plant[2],plant[3],F,plant[4],false);
+ prop(-12.33,62.59,4.23,5.34,F+plant[4],5.12,false);
  // Drive-through canopy just behind the angled quay. Two protection
  // walls flank a second walking line from the front yard to the tip.
  beam(-33.26,-15.12,76.42,81.74,F+3.08,F+3.45,steel);
@@ -105,25 +117,65 @@ function createLaunchSector(S){
  }
  // Power cabinets and pipe manifolds on the stepped end of the island;
  // the lane along the southern edge stays open on the seaward side.
- const banks=[[-29.78,157.12,9.88,1.62,2.27],[-6.16,148.32,7.34,2.18,1.51]];
+ const banks=[[-29.78,145.66,9.88,1.62,2.27],[-5.85,141.17,4.35,1.71,1.51]];
  for(const [x,z,w,d,h] of banks)prop(x,z,w,d,F,h,navy);
  const drums=[-11.53,-7.79,-4.05];
- for(const x of drums)prop(x,155.12,2.45,2.45,F,3.64,false).rounding=1.225;
+ const drumLine=145.49,jib=144.96;
+ for(const x of drums)prop(x,drumLine,2.45,2.45,F,3.64,false).rounding=1.225;
  // The small loading jib faces outboard so that the two shoulders stay clear.
- prop(-36.74,150.69,.47,.49,U,5.76,metal);
- beam(-37.13,-32.32,150.48,150.9,U+5.38,U+5.77,steel);
+ prop(-36.74,jib,.47,.49,U,5.76,metal);
+ beam(-37.13,-32.32,jib-.21,jib+.21,U+5.38,U+5.77,steel);
  prop(track,end-1.02,3.72,.41,U,.74,navy);
- crate(-46.56,152.28,1.65,2.04,U,1.23,steel);
- prop(track,101.1,4.31,13.46,U,1.62,false);
- for(const z of [95.28,106.92]){
-   prop(track,z,5.05,.86,U+.51,4.19,false);
-   for(const s of [-1,1])prop(track+s*2.34,z,.49,1.08,U,.69,false);
+ crate(-46.56,143.28,1.65,2.04,U,1.23,steel);
+ // Separate the collars, tube and walkable edges of the transporter.
+ // A solid block across a collar would stop shots through the open
+ // space on either side of the tube. The curved shell has no handholds.
+ prop(track,car,4.31,span,U,1.62,false);
+ for(const dir of [-1,1]){
+   const z=car+saddle*dir;
+   beam(track-2.255,track+2.255,z-.395,z+.395,U+4.28,U+4.7,false);
+   prop(track,z,4.63,.91,U+1.245,.57,false).caseTop=false;
+   prop(track,z+dir*.934,1.57,dir>0?.28:.154,U+2.12,1.58,false);
+   for(const s of [-1,1]){
+     const x=track+s*2.29;
+     prop(x,z,.47,.82,U+1.475,3.15,false);
+     prop(x,z,.61,1.13,U,.69,false);
+     for(const h of [1.815,3.65])prop(track+s*1.655,z,.8,.53,U+h,.57,false).caseTop=false;
+   }
  }
- prop(track,101.1,2.72,13.28,U+1.62,2.58,false);
+ for(const [w,h] of [[.68,2.58],[1.68,2.24],[2.25,1.75],[2.59,.92]])
+   prop(track,car,w,span-.18,U+2.91-h/2,h,false).caseTop=false;
  // The cross-deck clears a supply truck below it. Its surface is a thin
  // metal grid over the two actual conduits, flush with the rail shoulder.
  beam(-36,-8,108,111,U-1.03,U-.2,false).stand=true;
- for(const x of [-32.54,-8.43])for(const z of [108.17,110.83])prop(x,z,.32,.32,F,2.58,steel);
+ for(const x of [-32.54,-8.43])for(const z of [108.17,110.83])prop(x,z,.32,.32,F,2.58,steel).stand=true;
+ // Split the elbow at equal intervals of *squared* height. This keeps
+ // the radial error below 4 cm even at the crown and leaves the curved
+ // undercut open. The tighter inner bend gets three short intervals.
+ const rack=[];
+ const outer2=(bend+pipeR)**2,inner2=(bend-pipeR)**2;
+ const cut=i=>i<=3?inner2*i/3:inner2+(outer2-inner2)*(i-3)/10;
+ for(const z of feeds)for(const s of [-1,1]){
+   const x=s<0?inlet:outlet,p=x+s*bend;
+   Object.assign(prop(p,z,2*pipeR,2*pipeR,F,bendY-F,false),{rounding:pipeR,stand:true,noPull:true});
+   for(let i=0;i<13;i++){
+     const h=cut(i),t=cut(i+1),a=(h+t)*.5;
+     const outer=Math.sqrt(outer2-a),inner=Math.sqrt(Math.max(0,inner2-a));
+     const b=beam(x+(s<0?-outer:inner),x+(s<0?-inner:outer),z-pipeR,z+pipeR,
+        bendY+Math.sqrt(h),bendY+Math.sqrt(t),false);
+     b.stand=b.noPull=true;
+   }
+ }
+ for(const z of feeds){
+   const b=prop(pipeMid,z,outlet-inlet,pipeR*2,pipeY-pipeR,pipeTop-pipeY+pipeR,false);
+   b.stand=true;
+ }
+ // Maintenance tread between the pipes and the two cap strips. These
+ // support a vault across the yellow rail, leaving the road open below.
+ for(const [z,d] of [[111.16,.22],[112.32,.46],[113.48,.22]]){
+   const b=beam(inlet,outlet,z-d/2,z+d/2,pipeTop-.13,pipeTop,false);
+   b.stand=true;rack.push([z,d]);
+ }
  const palms=[[-26.45,103.35],[-9.34,101.65]];
  for(const [x,z] of palms){
    prop(x,z,1.56,1.56,F,.37,0x87988e);
@@ -179,18 +231,20 @@ function createLaunchSector(S){
  // The white and amber launch control stack borders the east service spur.
  prop(11.13,92.84,4.94,8.08,F,10.62,light);
  const cargo=[
-   [-25.72,72.54,2.31,1.73,1.25,navy],[-7.53,78.67,4.44,1.58,1.39,metal],
+   [-25.72,53.04,2.31,1.73,1.25,navy],[-6.73,60.79,3.63,1.58,1.39,metal],
    [-18.31,83.62,2.79,1.63,1.69,teal],[-31.02,85.72,3.23,1.47,1.15,azure],
-   [-20.52,148.31,4.08,2.14,1.47,teal],[-18.69,156.71,2.32,2.31,1.34,light],
-   [-32.72,150.66,3.39,2.03,1.63,azure],[-50.12,154.28,1.94,2.64,1.21,steel],
+   [-21.93,145.31,4.08,2.14,1.47,teal],[-16.96,145.29,2.32,2.31,1.34,light],
+   [-32.72,69.61,3.39,2.03,1.63,azure],[-50.12,143.29,1.94,2.64,1.11,steel],
    [-49.53,93.81,2.68,1.97,1.35,teal],[-30.92,91.42,4,1.74,1.22,light],[-27.58,96.68,2.52,2.07,1.32,metal],
    [-10.27,89.94,4.14,1.55,1.57,light],[-3.32,97.14,2.61,1.62,1.23,metal],
    [-28.67,105.36,2.07,2.85,1.26,steel],[-31.84,112.47,2.38,1.41,1.07,light],
-   [-10.14,112.76,2.17,1.44,1.09,light],[-16.2,121.51,1.96,1.52,1.75,teal],
+   // Keep the western climb start out from under the ascending flight.
+   [-10.14,112.76,2.17,1.44,1.09,light],[-15.69,121.51,1.96,1.52,1.75,teal],
    // The deck girders leave 3.05 m here. Keep 1.94 m above each lid.
    [-38.95,132.13,2.6,1.71,1.11,teal],[-33.5,138.61,2.26,2.23,1.11,steel],
    [-11.43,134.45,2.61,1.4,1.11,metal],[-22.05,141.56,1.97,2.71,1.14,light],
    [-1.27,141.65,1.67,3.41,1.48,teal],[8.83,138.15,3.93,1.77,1.57,light],
+   [-38.12,52.6,2.32,2.17,1.64,0x596471,U],
    [-38.27,111.42,1.93,1.45,1.21,navy,U],[-46.74,114.08,1.9,2.42,1.42,light,U],
    [-37.48,120.63,2.15,1.79,1.39,light,U],[-51.03,126.6,1.34,4.3,2.18,steel,U],
    [-49.02,126.6,2.1,4.3,1.71,metal,U],[-50.31,134.71,2.12,3.05,1.26,azure,U],
@@ -312,18 +366,34 @@ function createLaunchSector(S){
    box(track,U-.1,mid,12,.2,run,0x35414e);
    // A steel expansion joint spans the last sloping and first level
    // triangles so neither bank exposes an open sub-pixel edge at 45°.
-   box(track,U-.012,88,11.99,.088,.163,metal);
-   box(4,F-.027,88,6.96,.093,.144,metal);
+   box(track,U-.012,start,11.99,.088,.163,metal);
+   box(4,F-.027,quay,6.96,.093,.144,metal);
    sheet(track,U+.022,mid,.45,run,0x28477a);
    for(const s of [-1,1]){
      const X=track+s*3.85;
      box(X,U-.014,mid,4.3,.068,run,pearl);
      box(track+5.94*s,U-.284,mid,.16,.53,run,0x5c6870);
-     for(const [off,w,c] of [[.36,.14,pearl],[.54,.08,metal],[1.57,.11,0x171e24],[5.41,.095,0xe8b22b]])
+     for(const [off,w,c] of [[.36,.14,pearl],[.54,.08,metal],[5.41,.095,0xe8b22b]])
        box(track+off*s,U+.026,mid,w,.022,run,c);
-     for(let z=89.6;z<end;z+=mobile?6.4:3.2)box(track+1.45*s,U+.018,z,.569,.021,.284,0x677986);
-     for(let z=92;z<end;z+=4)sheet(X,U+.024,z,4.3,.03,metal);
-     for(const z of [96,112,128,143,157])box(X,U-.623,z,2.38,.129,.38,white);
+     // A dark rebate, steel channel and a thin bevel shade the inside
+     // edge of each shoulder. The raised illusion is all in the paint:
+     // running, sliding and landing still use the one continuous slab.
+     for(const [off,w,c] of [[1.095,.19,0x2c3741],[1.26,.14,0x1f2931],
+        [1.5,.34,0x10171c],[1.688,.036,0x77818a],[1.749,.086,0xc1c6c7],[1.82,.056,0xd9dada]])
+       sheet(track+s*off,U+.025,mid,w,run,c);
+     for(let z=start+1.6;z<end;z+=mobile?6.4:3.2){
+       sheet(track+1.391*s,U+.03,z,.622,.184,0x485460);
+       sheet(track+1.391*s,U+.031,z-.099,.622,.036,metal);
+     }
+     for(let z=start+4;z<end;z+=4)sheet(X,U+.024,z,4.3,.03,metal);
+     // Baked contact strip below the carriage and each outrigger.
+     sheet(track+2.192*s,U+.028,car,.688,span+.17,0x7b8690);
+     sheet(track+2.6075*s,U+.028,car,.143,span+.17,0xa8b1b7);
+     for(const dir of [-1,1]){
+       const pos=car+dir*saddle;
+       patch(track+2.36*s,U+.022,pos,3.18,3.68);
+     }
+     for(const z of [65,80,96,112,128,143])box(X,U-.623,z,2.38,.129,.38,white);
      const tx=track+s*1.28;
      box(tx,U+.46,end-1.276,.54,.38,.13,dark);
      box(tx,U+.53,end-1.351,.37,.122,.03,red);
@@ -335,20 +405,23 @@ function createLaunchSector(S){
      }
    }
    sign(track,U+.462,end-1.229,1.79,.28,hazard,pi);
-   for(const z of [155.6,156.3,157])sheet(track,U+.037,z,3.52,.155,gold);
-   patch(-46.56,U+.029,152.28,2.76,3.19);
-   beam([-36.74,U+3.74,150.69],[-34.49,U+5.45,150.69],.151,steel);
-   for(const a of [-.08,.08])rod([-32.7+a,U+5.38,150.69],[-32.7+a,U+3.54,150.69],.027,dark);
-   box(-32.7,U+3.48,150.69,.35,.26,.29,gold);
-   if(!mobile)mesh(new T.TorusGeometry(.152,.032,5,9,pi*1.53),steel,-32.7,U+3.24,150.69,0,pi);
-   // Clear the cable's projected path across the west edge of the track.
-   for(const z of [88.58,93.14]){
-     box(-47.992,U+.59,z,.129,1.18,.132,orange);
-     box(-47.992,U+1.17,z,.139,.109,.139,white);
+   for(const z of [end-4.4,end-3.7,end-3])sheet(track,U+.037,z,3.52,.155,gold);
+   beam([-36.74,U+3.74,jib],[-34.49,U+5.45,jib],.151,steel);
+   for(const a of [-.08,.08])rod([-32.7+a,U+5.38,jib],[-32.7+a,U+3.54,jib],.027,dark);
+   box(-32.7,U+3.48,jib,.35,.26,.29,gold);
+   if(!mobile)mesh(new T.TorusGeometry(.152,.032,5,9,pi*1.53),steel,-32.7,U+3.24,jib,0,pi);
+   // The tripod and cable are drawn by paintHarbourLine. Keep the landing
+   // flat at both ends of the ride and carry the load into the viaduct.
+   box(-46.09,U-.371,zip+.43,3.82,.563,4.44,steel);
+   for(const off of [-1.37,.3,1.97])
+     beam([-47.78,U-.566,zip+off],[-45.24,U-1.34,zip+off],.219,navy);
+   for(const z of [start+.08,54]){
+     box(-47.935,U+.59,z,.129,1.18,.132,orange);
+     box(-47.935,U+1.17,z,.139,.109,.139,white);
    }
-   for(let j=0;j<9;j++)box(-47.69,U+.036,89.01+j*.349,.5,.016,.166,gold,pi/7);
-   panel(-47.8,U+1.39,101.07,2.86,half,7);
-   box(-47.939,U+1.39,101.07,.17,.84,2.98,navy);
+   for(let j=0;j<11;j++)box(-47.69,U+.047,start+.4+j*.349,.5,.016,.166,gold,pi/7);
+   panel(-47.8,U+1.39,58.87,2.86,half,7);
+   box(-47.939,U+1.39,58.87,.17,.84,2.98,navy);
    for(const [x,a,b] of screens){
      const z=(a+b)*.5,h=b-a;
      box(x,U+.29,z,.142,.58,h,navy);
@@ -361,17 +434,43 @@ function createLaunchSector(S){
    // Continue the apron below the original rail gauge. Short inlaid
    // strips cross the seams, leaving the three outside railings legible.
    const stripe=(x,z,w,d,c)=>box(x,F+.015,z,w,.023,d,c);
-   for(const [a,b,z] of [[-36.4,-15.31,76.2],[-49.6,-3.4,88],[-52,2.65,146]]){
+   for(const [a,b,z] of [[-36.4,-15.31,56.7],[-49.6,-3.4,quay],[-52,14,88],[-52,2.65,146]]){
      box((a+b)/2,F-.027,z,b-a,.083,.156,metal);
      stripe((a+b)/2,z,b-a,.037,navy);
    }
-   for(const [a,b] of [[76.2,88],[146,end]]){
+   for(const [a,b] of [[56.7,88],[146,end]]){
      box(track,F+.004,(a+b)/2,12,.006,b-a,steel);
      for(const s of [-1,1])stripe(track+s*3.83,(a+b)/2,.091,b-a,pearl);
      for(let j=a+1.17;j<b-.76;j+=2.29)stripe(track,j,.136,1.34,gold);
    }
+   // A yellow launch services stack marks the bend between the low
+   // causeway and the railway. The bulk of both volumes is collidable.
+   {
+     const [x,z,w,d,h]=plant;
+     const cap=0xf7ad21;
+     box(x,F+h*.5,z,w,h,d,light);
+     box(x,F+2.39,z,w+.048,4.72,d+.046,cap);
+     for(const y of [.17,4.84,h-.1])box(x,F+y,z,w+.21,.273,d+.22,navy);
+     box(x,F+6.48,z,w+.056,.923,d+.058,steel);
+     box(-12.33,F+h+2.56,62.59,4.23,5.12,5.34,pearl);
+     for(const [a,b,c] of [[.21,.42,navy],[3.91,.41,cap],[4.66,.81,dark]])
+       box(-12.33,F+h+a,62.59,4.36,b,5.48,c);
+     for(const s of [-1,1]){
+       const p=x+s*(w/2+.04);
+       box(p,F+1.61,z,.112,3.18,2.67,navy);
+       box(p+s*.041,F+1.44,z,.073,2.84,2.38,metal);
+       for(const offset of [-3.94,3.94])box(p,F+1.54,z+offset,.068,1.11,1.98,steel);
+       for(let j=-2;j<=2;j++)box(p,F+6.52,z+2*j,.108,1.17,.112,metal);
+     }
+     panel(x,F+5.94,z+d/2+.081,5,0,0);
+     patch(x,F+.009,z,w+2,d+2);
+     box(4,F+.005,78.25,7,.009,19.5,0x55626a);
+     for(const p of [.77,7.24])stripe(p,78.25,.133,19.5,pearl);
+     for(let j=0;j<6;j++)stripe(4,70+j*3.06,.13,1.91,gold);
+     for(let j=0;j<6;j++)stripe(-25.5+j*.51,72,.23,1.13,pearl);
+   }
    stripe(-24,84.6,.092,6.51,gold);
-   stripe(-24,75.94,.092,10.72,gold);
+   stripe(-24,66.7,.092,21.72,gold);
    for(const x of [-25.77,-22.23]){
      stripe(x,79.24,.125,6.47,pearl);
      box(x,F+3.028,79.08,.266,.14,4.67,dark);
@@ -392,14 +491,13 @@ function createLaunchSector(S){
      box(x,F+canopySill-.026,76.915,w,.062,.369,steel);
      box(x,F+.249,76.914,w,.36,.354,azure);
    }
-   // The loading jib looks down onto a marked drop zone. Make the
-   // compressor stacks easy to distinguish at a distance from the tanks.
+   // Paint the forward loading bay and the service strip behind the mast.
    for(const s of [-1,1]){
-     stripe(-32.72,150.66+s*1.57,4.41,.081,gold);
-     stripe(-32.72+s*2.17,150.66,.081,3.14,gold);
+     stripe(-32.72,69.61+s*1.57,4.41,.081,gold);
+     stripe(-32.72+s*2.17,69.61,.081,3.14,gold);
    }
-   stripe(-22,152.27,29,.103,pearl);
-   for(let j=0;j<7;j++)stripe(-35.18+4.18*j,153.76,2.38,.094,gold);
+   stripe(-22,143.68,29,.103,pearl);
+   for(let j=0;j<7;j++)stripe(-35.18+4.18*j,147.18,2.38,.094,gold);
    for(const [x,z,w,d,h] of banks){
      box(x,F+h+.022,z,w+.056,.072,d+.046,metal);
      for(const s of [-1,1]){
@@ -415,50 +513,73 @@ function createLaunchSector(S){
      patch(x,F,z,w+.88,d+.96);
    }
    for(const x of drums){
-     cyl(x,F+1.83,155.12,1.202,3.53,light,n);
+     cyl(x,F+1.83,drumLine,1.202,3.53,light,n);
      for(const [h,t,c] of [[.16,.31,navy],[1.14,.186,orange],[3.43,.31,steel]])
-       hoop(x,F+h,155.12,1.238,t,c);
-     cyl(x,F+3.613,155.12,.736,.083,navy,n);
-     for(const s of [-1,1])box(x+s*.834,F+2.31,154.261,.097,1.94,.097,metal);
-     patch(x,F,155.12,3.73,3.77);
+       hoop(x,F+h,drumLine,1.238,t,c);
+     cyl(x,F+3.613,drumLine,.736,.083,navy,n);
+     for(const s of [-1,1])box(x+s*.834,F+2.31,drumLine-.859,.097,1.94,.097,metal);
+     patch(x,F,drumLine,3.73,3.77);
    }
    patch(-24.24,F,79.11,20.64,7.33);
-   patch(-42,F,151.86,14.48,15.35);
+   patch(-42,F,144.58,14.48,6.58);
    // Rail transporter with an octagonal end frame, shock mounts and a
    // long launch tube. The approach and return present different ends.
-   box(track,U+.48,101.1,3.47,.88,13.29,dark);
-   box(track,U+1.22,101.1,4.29,.66,13.48,navy);
-   cyl(track,U+2.91,101.1,1.286,13.46,pearl,n,0,half);
-   patch(track,U+.023,101.1,7.4,17.2);
-   for(const [z,r,w,c] of [[94.45,1.31,.41,dark],[96.52,1.31,.22,gold],[101.1,1.3,.11,metal],
-      [104.76,1.31,.41,azure],[105.3,1.31,.23,orange],[107.7,1.32,.5,navy]])hoop(track,U+2.91,z,r,w,c,0,half);
+   box(track,U+.48,car,3.47,.88,span-.17,dark);
+   box(track,U+1.22,car,4.29,.66,span,navy);
+   box(track,U+1.585,car,4.31,.07,span,steel);
+   cyl(track,U+2.91,car,1.286,span-.18,pearl,n,0,half);
+   patch(track,U+.023,car,7.4,span+3.7);
+   for(const [off,w,c] of [[-9.68,.41,dark],[-7.28,.36,gold],[-6.8,.14,steel],[0,.11,metal],
+      [5.91,.41,azure],[6.43,.23,orange],[9.63,.5,navy]])hoop(track,U+2.91,car+off,1.31,w,c,0,half);
    for(const s of [-1,1]){
-     const z=101.1+5.82*s;
-     cyl(track,U+2.91,z+s*.965,1.08,.35,steel,n,0,half);
-     cyl(track,U+2.91,z+s*1.161,.925,.05,dark,n,0,half);
-     cyl(track,U+2.91,z+s*1.206,.74,.051,s<0?0x465f71:metal,n,0,half);
-     box(track,U+4.52,z,4.51,.44,.79,steel);
-     box(track,U+1.53,z,4.63,.57,.91,steel);
+     const z=car+saddle*s,frame=s<0?dark:0x77848b;
+     cyl(track,U+2.91,z+s*.751,1.08,.342,steel,n,0,half);
+     cyl(track,U+2.91,z+s*.931,.925,.05,dark,n,0,half);
+     if(s<0){
+       cyl(track,U+2.91,z-.978,.736,.064,0x465f71,n,0,half);
+       hoop(track,U+2.91,z-.969,.783,.087,metal,0,half);
+     }else{
+       // The nozzle sits inside the rear collar. Three concentric lips
+       // give it depth without filling the hole in the outer frame.
+       for(const [k,r,col] of [[.973,.81,metal],[1.014,.69,navy],[1.056,.48,dark]])
+         cyl(track,U+2.91,z+k,r,.04,col,n,0,half);
+     }
+     box(track,U+4.49,z,4.51,.42,.79,frame);
+     box(track,U+1.53,z,4.63,.57,.91,frame);
      for(const t of [-1,1]){
        const x=track+t*2.29;
-       box(x,U+3.05,z,.47,3.15,.82,navy);
-       box(x,U+.577,z,.61,.38,1.13,metal);
+       box(x,U+3.05,z,.47,3.15,.82,frame);
+       box(x,U+.517,z,.61,.346,1.13,metal);
        box(track+t*2.56,U+.57,z,.095,.126,.69,gold);
        beam([track+t*1.45,U+1.48,z],[x,U+.63,z],.29,steel);
        for(const j of [-1,1]){
          beam([track+t*.86,U+2.91+j*.85,z],[x,U+3.04+j*1.36,z],.36,dark);
+         beam([track+t*1.39,U+3.04+j*1.46,z],[x,U+3.04+j*.62,z],.319,frame,.817);
          cyl(track+t*2.28,U+3.05+j*1.3,z+s*.428,.112,.072,light,8,0,half);
        }
+       box(track+t*1.76,U+.436,z-s*1.32,.53,.62,2.33,steel);
+       if(!mobile)for(const off of [.64,1.41,2.15])
+         cyl(track+t*1.956,U+.387,z-s*off,.373,.195,dark,10,half);
      }
-     for(const j of [-1,1])box(track+s*2.16,U+1.2+j*.195,101.1,.067,.046,9.97,metal);
-     box(track+s*1.29,U+2.91,101.1,.041,.23,4.69,azure);
+     for(const j of [-1,1])box(track+s*2.139,U+1.2+j*.195,car,.067,.046,span-3.5,metal);
+     box(track+s*1.29,U+2.91,car,.041,.23,4.69,azure);
+     for(const k of [-6.31,-.47,6.27])box(track+s*2.14,U+1.184,car+k,.073,.12,.51,gold);
+   }
+   // The blue staging apron meets the unbroken shoulder just before the
+   // mast. Mark the edge, lane and tie-downs without adding another step.
+   sheet(-31.5,U+.014,119,8.82,9.82,0x3e6188);
+   sheet(-31.5,U+.014,126.8,8.82,5.78,0x3e6188);
+   for(const x of [-35.68,-27.32])sheet(x,U+.021,121.99,.105,15.86,pearl);
+   for(const z of [114.27,119.42,124.62,129.52])sheet(-31.5,U+.021,z,8.23,.064,metal);
+   for(const x of [-31.66,-28.56])for(const z of [119.04,122.07]){
+     sheet(x,U+.029,z,.52,.071,gold);sheet(x,U+.029,z,.072,.52,gold);
    }
    // Sources and service lines are usable cover. The exposed silver
    // tubes sit inside their walkable steel web across the road.
    for(const s of [-1,1]){
      const z=109.5+s*.75;
-     cyl(-21.95,U-.485,z,.457,28.1,metal,n,half);
-     for(const x of [-35.21,-25.5,-15.8,-8.58])hoop(x,U-.485,z,.488,.24,steel,half);
+     cyl(-21.95,U-.473,z,.457,28.1,light,n,half);
+     for(const x of [-35.21,-30.37,-25.5,-20.64,-15.8,-8.58])hoop(x,U-.473,z,.488,.24,steel,half);
      for(const h of [-.058,-.95])box(-22,U+h,109.5+s*1.412,28,.134,.17,steel);
      for(let i=0;i<17;i++){
        const x=-36+i*28/17;
@@ -467,13 +588,44 @@ function createLaunchSector(S){
    }
    // The continuous centre tread closes the gap between rounded pipes.
    // Toe strips leave the sides of both pipes visible from the roadway.
-   box(-22,U-.054,109.5,28,.11,.86,steel);
+   box(-22,U-.054,109.5,28,.11,.68,steel);
    for(const s of [-1,1]){
      box(-22,U-.032,109.5+s*1.24,28,.086,.36,steel);
-     box(-22,U+.016,109.5+s*.385,28,.02,.051,gold);
+     box(-22,U+.016,109.5+s*.309,28,.02,.051,gold);
    }
-   for(let i=0;i<=14;i++)box(-35.94+i*1.99,U-.016,109.5,.12,.075,2.96,steel);
+   for(let i=0;i<=14;i++)box(-35.94+i*1.99,U-.016,109.5,.12,.075,2.96,metal);
    for(const x of [-23,-14])patch(x,F,109.5,12,5.8);
+   // The silver feed returns rise out of the yard and curl onto the
+   // elevated rack. Each bend has a true circular section at both ends.
+   const len=outlet-inlet,pipeTint=0xacbac5;
+   const elbow=new T.TorusGeometry(bend,pipeR,mobile?8:12,mobile?6:8,half);
+   for(const z of feeds){
+     hoop(pipeMid,pipeY,z,pipeR,len,pipeTint,half);
+     for(const s of [-1,1]){
+       const x=s<0?inlet:outlet,p=x+s*bend;
+       mesh(elbow,pipeTint,x,bendY,z,0,s<0?half:0);
+       hoop(p,(F+bendY)*.5,z,pipeR,bendY-F,steel);
+       for(const [h,r,t,c] of [[F+.16,.479,.32,navy],[F+.45,.452,.16,gold],
+          [bendY-.21,.456,.22,navy],[bendY-.062,.491,.102,metal]])
+         cyl(p,h,z,r,t,c,mobile?8:12);
+       patch(p,F,z,1.98,1.98);
+     }
+     for(let j=0;j<=4;j++)hoop(inlet+.15+(len-.3)*j/4,pipeY,z,.449,.182,steel,half);
+   }
+   for(const [z,d] of rack)box(pipeMid,pipeTop-.065,z,len,.13,d,navy);
+   for(const s of [-1,1]){
+     const z=112.32+s*1.197;
+     box(pipeMid,pipeY-pipeR+.016,z,len,.137,.128,dark);
+     for(let j=0;j<14;j++){
+       const x=inlet+len*j/14;
+       beam([x,pipeY-pipeR,z],[x+len/14,pipeTop-.061,z],.108,steel);
+     }
+   }
+   for(let j=0;j<=14;j++){
+     const x=inlet+.055+(len-.11)*j/14;
+     box(x,pipeTop-.019,112.32,.11,.07,2.53,steel);
+     if(j%2===0)for(const z of [111.123,113.517])box(x,pipeY,z,.112,.78,.128,navy);
+   }
    for(const [x,z] of palms)G.palm(x,F+.37,z,5.89);
    // Long electric tractor with a blue chevron, wheel wells and side skirts.
    {
@@ -596,5 +748,7 @@ function createLaunchSector(S){
    for(const [x,z,w,a,c] of [[-18,123.95,3.7,0,1],[-34.5,108.06,2.77,0,0],[-6.1,108.06,2.77,0,0],
       [11,125.95,2.79,0,0],[-9.05,130.25,3.23,half,0]])box(x,U+.025,z+(c?.16:0),w,.026,.089,gold,a);
  }
- return {names,level,zone,draw,points};
+ // Only the inboard edge beyond the end of the short guard is open.
+ const dropEdge={x:decks[0][1],from:screens[0][1],to:runs[0][2],top:U};
+ return {names,level,zone,draw,points,dropEdge};
 }

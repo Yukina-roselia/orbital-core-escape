@@ -140,12 +140,12 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    Object.assign(first,{title:'全域总览',labels:[
      ['中控楼',0,-117],['宿舍楼',-115,-71],['二员',65,-90],['中控桥',0,-71],
      ['西大门',-100.5,-22],['工业区',112,-131],['罐装区',128,6],
-     ...core,['黑室',34.3,9.1],['中心花园',7,45],rail('东区吊桥',0,-37),pier('码头',-63,54),
+     ...core,['黑室',34.3,9.1],['中心花园',8,54],rail('东区吊桥',0,-37),pier('码头',-63,54),
      pad('发射区',-25,127),test('水平试车间',72,77),test('丢包点',42,77),
      ['总裁室',0,0,1],['北广场',0,-52,1],['南广场',2,25,1],
      ['北货场',140,-123,1],['打印室',131,-86,1],['组装室',137,-54,1],['吊装室',108,-60,1],
      ['停车场',-134,-99,1],['停机坪',-93,-1,1],pier('驳船',-91,51,1),
-     rail('桥下通道',0,22,1),rail('断桥',0,coast.breakAt,1),pad('燃料场',5,120,1),
+     rail('桥下通道',.8,29,1),rail('断桥',0,coast.breakAt,1),pad('燃料场',5,120,1),
      ['一员',-64,-72,1],['黄管',49,-70,2],['货运站',38,-17.5,2],
      ['宿舍沙地',-51,-111,1],['牢区沙地',37,-108,1],
      ['东环路',65,-20,1],['西环路',-64,16,1],['检查场',-137,-24,1],['北阶花园',0,-37,2],['展厅',63,4,2],['接待厅',-19,12,2]
@@ -168,7 +168,8 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  let westSpur;
  for(const r of E.floors){
    if(r.group==='coast'){
-     if(r.style==='coastStep'||r.area==='railway'&&r.rise&&r.x>22&&r.z>65&&r.axis==='z'&&r.rise>2){first.rooms.push(r);second.rooms.push(r)}
+     const crossLevel=r.area==='railway'&&r.style==='grade'&&r.closed;
+     if(r.style==='coastStep'||crossLevel){first.rooms.push(r);second.rooms.push(r)}
      else plans[r.story||1].rooms.push(r);
      // The west spur runs level into H3's freight hall, but its local
      // story changes at the door. Keep the same slab on both charts.
@@ -301,17 +302,21 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      if(x0+half>right+.01)continue;
      const gallery=!secondary&&(name==='试车控制室'||name==='码头·观景廊');
      const offsets=gallery?[-2.4,-1.8,0]:[0,-.42,.42,-.8,.8,-1.45,1.45,-2.36,2.36,-3.1,3.1];
+     // The broad garden stairs sit on the old label anchor. On phones,
+     // search the nearby water for a free plate before dropping a landmark.
+     if(!detail&&compact)offsets.push(-3.75,3.75,-4.35,4.35,-5.1,5.1);
      // Keep labels near their anchors even when a small chart has to fit
      // a district, a ramp and the icon for a stairway within a few pixels.
      let home,weight=Infinity;
-     for(const sx of (compact?[0,-1,1,-2,2,-3,3,-4,4]:[0])){
+     for(const sx of (compact?[0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6]:[0,-.75,.75])){
        if(Math.abs(sx)>=weight)break;
        const x=x0+sx*r;
        if(x-half<left||x+half>right)continue;
        for(const offset of offsets){
          const y=base+offset*r;
          if(y<minY||y>maxY||placed.some(b=>Math.abs(b.x-x)<b.half+half+2&&Math.abs(b.y-y)<b.r+r+2))continue;
-         const score=Math.abs(sx)+(gallery?0:Math.abs(offset))+(atGate(x,y,half,r)?100:0);
+         if(atGate(x,y,half,r))continue;
+         const score=Math.abs(sx)+(gallery?0:Math.abs(offset));
          if(score<weight){home={x,y};weight=score}
          if(weight<=Math.abs(sx))break;
        }
@@ -352,8 +357,8 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        if(Math.abs(dx)+Math.abs(dy)>r*3)continue;
        if(u-half<left-.01||u+half>right+.01||v<b.minY||v>b.maxY)continue;
        if(placed.some(t=>b!==t&&Math.abs(t.x-u)<t.half+half+2&&Math.abs(t.y-v)<t.r+r+2))continue;
-       let cost=Math.abs(dx)+Math.abs(dy);
-       if(atGate(u,v,half,r))cost+=1000;
+       const cost=Math.abs(dx)+Math.abs(dy);
+       if(atGate(u,v,half,r))continue;
        b.options.push({x:u,y:v,cost});
      }
      b.options.sort((a,b)=>a.cost-b.cost);
@@ -481,10 +486,16 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const trackPoint=t=>[X(tr.X(0,t)),Z(tr.Z(0,t))];
      if(level===1){
        for(const r of plans[2].rooms)if(r.area==='eastShore'&&r.story===2)footprint(r,'#6c6452');
-       const a=trackPoint(-61),b=trackPoint(-20),c=trackPoint(60),d=trackPoint(109);
-       for(const pts of [[a,b],[c,d]])path(pts,'#6c6452',Math.max(2,10*k));
-       g.save();g.setLineDash([4*icon,3*icon]);path([b,c],'#ffda83bd',1.7*icon);g.restore();
-     }else path([[X(109),Z(17)],[X(97),Z(7.5)],trackPoint(-61),trackPoint(109)],'#ffe195ab',1.68*icon);
+       // Keep the road beside the rails and the zig-zag service passage
+       // distinct. Painting a single thick stroke here concealed both exits.
+       for(const r of plans[2].rooms)if(r.area==='railway'&&r.story===2&&r.style!=='coastStep'&&
+         (tr.V(r.x,r.z)<-20||tr.V(r.x,r.z)>60))footprint(r,'#6c6452');
+       g.save();g.setLineDash([4*icon,3*icon]);path([trackPoint(-20),trackPoint(60)],'#ffda83bd',1.7*icon);g.restore();
+     }else{
+       path([[X(95.8),Z(4.97)],trackPoint(-61),trackPoint(150)],'#ffe195ab',1.68*icon);
+       const fork=[[111.9,5],[111.4,9],[109.1,12.61],[104.18,12.54],tr.point(7.26,-61),tr.point(7.26,-27.6),tr.point(8.4,-14)];
+       path(fork.map(([x,z])=>[X(x),Z(z)]),'#ffe195ab',1.25*icon);
+     }
      const canal=[[99.5,-33],[99.5,-23],[98.2,-13],[94.6,-3],[94.6,5.8]];
      path(canal.map(([x,z])=>[X(x),Z(z)]),'#ffe195a6',1.25*icon);
      const cable=coast.cable;
@@ -529,7 +540,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      }
      const wall=b.kind==='wall'||b.kind==='link'&&b.h===4,c=wall?'#afbfca':!arena?'#92a3ac81':b.kind==='pallet'?'#d5974e':b.kind==='shell'?'#7ce3d5':b.kind==='truck'?'#efbc55':'#8ba2b5';
      if(b.kind==='pot'||b.kind==='statue'||b.detail==='reservoir'||b.group==='coast'&&b.rounding>=b.w*.49)circle(X(b.x),Z(b.z),b.w*k*.5,c);
-     else if(b.orient)footprint(b,c,(wall?1.5:1)*icon,0);
+     else if(b.orient||b.outline)footprint(b,c,(wall?1.5:1)*icon,0);
      else rect(X(b.x1),Z(b.z1),Math.max((wall?1.5:1)*icon,b.w*k),Math.max((wall?1.5:1)*icon,b.d*k),c);
    }
    // The same surveyed route is cached in both Tab and the moving radar.

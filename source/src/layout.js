@@ -476,6 +476,26 @@ function attachMovement(layout){
   // A sprint off a container can outlast a speed buff. Index the
   // boosted flight radius too; a normal jump still uses normal reach.
   const takeoffAt=indexFootprints(tops,18.6,8);
+  const banksAt=indexFootprints((extra.floors||[]).filter(f=>f.style==='grade'&&Math.abs(f.rise)>1.8),8,8);
+  const launchPad=extra.coast?.areas.get('launchPad');
+  // Maximum clearance above a slope is the jump arc plus the elevation
+  // lost running downhill. At the foot, subtract any flat run-out first.
+  function downhillJump(x,z,y,h,v,speed){
+    for(const f of banksAt(x,z)){
+      const dx=x-f.x,dz=z-f.z,c=f.orient?.c??1,s=f.orient?.s??0;
+      const u=dx*c-dz*s,w=dx*s+dz*c,along=f.axis==='x';
+      if(Math.abs(along?w:u)>(along?f.d:f.w)*.5+.01)continue;
+      const length=along?f.w:f.d,grade=Math.abs(f.rise)/length;
+      const run=length*.5-Math.sign(f.rise)*(along?u:w);
+      const top=Math.max(f.h,f.h+f.rise),drop=grade*Math.min(length,run);
+      if(run<0||y>top+v*v/(2*jump.gravity)+.01||Math.abs(h-top+drop)>.04)continue;
+      const flat=Math.max(0,run-length);
+      const t=Math.max(v/jump.gravity,Math.min(run/speed,(v+speed*grade)/jump.gravity));
+      const gain=Math.min(drop,(speed*t-flat)*grade);
+      if(gain>=0&&y-h<=(v-jump.gravity*t*.5)*t+gain+.08)return true;
+    }
+    return false;
+  }
   // A sprinting jump from a crate beside descending stairs may be higher
   // than a jump from the local tread. Keep the normal limit everywhere else.
   function giantAirOK(x,z,y,h){return airOK(x,z,y,h,true)}
@@ -485,6 +505,7 @@ function attachMovement(layout){
     if(arena)h=0;
     if(y<=h+2.75)return true;
     const rise=high?addedRise:0,v=high?jump.giantSpeed:jump.speed;
+    if(boost>1&&!arena&&downhillJump(x,z,y,h,v,7.48*boost))return true;
     // A jump down a bank gains ground clearance while the character is
     // still rising. Count only the height available on the current bank.
     if(high&&y<=h+2.75+rise&&!arena){
@@ -515,6 +536,15 @@ function attachMovement(layout){
     }
     for(const slab of lipsAt(x,z))if(slab.h>h+.94&&slab.h<=y+.002&&y<=slab.h+.92+rise&&overlap(slab,x,z,.358))return true;
     if(h===extra.rope.bottom&&extra.overShaft(x,z,y)&&y<=extra.rope.top+.92+rise)return true;
+    // The open side of the launch rail has no guard to supply a take-off
+    // point. Bound a fall by the distance from its actual edge, including
+    // the first unsupported stride before vertical integration.
+    const edge=launchPad?.dropEdge;
+    if(edge&&h>=extra.coast.base-.01&&h<edge.top-1.8&&y<=edge.top+.92+rise){
+      const across=launchPad.frame.U(x,z)-edge.x,t=launchPad.frame.V(x,z);
+      const dt=(v+Math.sqrt(Math.max(0,v*v-2*jump.gravity*(y-edge.top))))/jump.gravity;
+      if(across>=-.001&&Math.hypot(across,Math.max(edge.from-t,t-edge.to,0))<=.365+7.48*boost*dt)return true;
+    }
     // On the low side of a guard the next real floor can be one or
     // two flights below us. Bound the fall by a nearby take-off lip and
     // the same horizontal and vertical speeds used for the local player.
@@ -776,7 +806,9 @@ function attachMovement(layout){
   function stepUp(p,x,z,block){
     if(!(p.onGround??p.ground??true)||p.vy>0||p.climb||p.ride||p.mantle)return;
     if(block&&!canStepOn(block))return;
-    const radius=Math.min(.36,p.radius||.36);
+    // A giant contacts a low lip before the centre foot reaches it.
+    // Test the same footprint that actually stopped this grounded move.
+    const radius=p.radius||.36;
     const limit=p.y+(p.prone||p.slide ? .18 : stepHeight)+.001;
     let y=block?block.h:floorY(x,z,p.y);
     if(!(y>p.y+.001&&y<=limit))return;
@@ -817,6 +849,7 @@ function attachMovement(layout){
       }
       if(y>p.y){
         p.stepLift=(p.stepLift||0)+(y-p.y);
+        if(radius>.36)p.rimHeight=y;
         p.y=y;
       }
       return true;
@@ -2015,8 +2048,16 @@ function createExpansion(zones,hard=false){
    const h=support(k,x,z,y);
    let top=80;
    for(const b of pieces[k].roofsAt(x,z,r)){
-     if(b.h<=y+.002||b.base<h+1.79||b.base>=top||!touchesBody(b,x,z,r))continue;
-     top=b.base;
+     if(b.h<=y+.002||b.base>=top)continue;
+     let underside=b.base;
+     // The bridge forks over a descending vehicle lane. At its edge a
+     // player's shoulder can reach the deck, far from its lowest corner.
+     if(b.style==='slope'&&b.plane){
+       const [mid,dx,dz]=b.plane,slope=Math.hypot(dx,dz);
+       underside=Math.max(b.base,mid+dx*(x-b.x)+dz*(z-b.z)-slope*r-.24*Math.hypot(1,slope));
+     }
+     if(underside<h+1.79||underside>=top||!touchesBody(b,x,z,r))continue;
+     top=underside;
    }
    return top;
  }

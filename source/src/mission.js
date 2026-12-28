@@ -135,7 +135,7 @@ const mission=(()=>{
  };
  const districtEntries=entries.core.concat([
    [-40,-85.5,-8,0,'dorm'],[.45,-101,-8,4],[35,-98.65,-8,2],[67.5,-88.45,-8,4],
-   [74,-97.5,-8,4,'factory'],[74,-67,-8,0,'factory'],[74,-38,-8,0,'tanks']
+   [74,-97.5,-8,4,'factory'],[74,-67,-8,0,'factory'],[75.2,-45,-8,0,'tanks']
  ]);
  const coastEntries=districtEntries.concat([
    [-76,36,-7.34,4,'pier'],[-16,93,-7.34,4,'launchPad'],[42,60,-7.34,4,'testStand'],[-100.5,-26.5,-7.34,4]

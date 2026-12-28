@@ -641,10 +641,10 @@ function paintWestShore(K,G,D,cars,units){
  }
 }
 
-function paintWaterfront(K,G,D,lawns,vans,cars){
- const {T,box,beam,rod,mesh,mobile}=K,{cyl,white,blue,signpost,patch}=D;
- const pi=Math.PI,half=pi/2,y=-7.34,marine=0x196573,ink=0x243c49,ivory=0xd8e2db,
-   yellow=0xf2b23d,glass=0x45b4be,stone=0xbcc6bc;
+function paintWaterfront(K,G,D,lawns,vans,cars,garden){
+ const {T,box,beam,rod,mesh,mobile}=K,{cyl,white,signpost,patch}=D;
+ const pi=Math.PI,y=-7.34,marine=0x196573,ink=0x243c49,ivory=0xd8e2db,
+   yellow=0xf2b23d,stone=0xbcc6bc;
  // Recessed shutters under the loading lip. Leave the east and south
  // approaches open and keep the glazed H3 entrance on the existing grade.
  for(const [i,x] of [-37.65,-30.24].entries()){
@@ -666,65 +666,167 @@ function paintWaterfront(K,G,D,lawns,vans,cars){
  box(-33.978,y+4.018,32.71,15.857,.218,.196,marine);
  box(-33.978,y+4.142,32.723,15.887,.07,.226,ivory);
  for(let j=0;j<6;j++)box(-40.153+j*2.58,y+.024,37.6,1.603,.019,.099,ivory);
- const X=-5.2,Z=42.46;
- // A tilted orbital sculpture above a shallow, climbable fountain.
- patch(X,y,Z,10.18,10.18);
- cyl(X,y+.239,Z,3.54,.478,0x546d74,48);
- cyl(X,y+.46,Z,3.49,.093,stone,48);
- cyl(X,y+.514,Z,3.212,.031,0x278d97,48);
- cyl(X,y+.549,Z,2.22,.034,0x24727e,40);
- cyl(X,y+.69,Z,.949,.39,ink,24);
- cyl(X,y+.89,Z,.925,.13,ivory,24);
- cyl(X,y+1.594,Z,.315,1.49,marine,20);
- for(let j=0;j<3;j++){
-   const a=j*pi*2/3;
-   mesh(new T.TorusGeometry(1.394,.051,6,34),j?ivory:yellow,X,y+3.06,Z,a,.067,.88);
-   const u=X+Math.sin(a)*.578,v=Z+Math.cos(a)*.578;
-   beam([u,y+.93,v],[X,y+2.98,Z],.123,ivory);
+ // Fans use the same convex outlines as the survey, including the
+ // rounded corners. One batch covers the dark lip and the grass facets.
+ function fan(vertices,material){
+   const poly=new T.BufferGeometry(),indices=[];
+   poly.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3));
+   for(let i=2;i<vertices.length;i++)indices.push(0,i,i-1);
+   poly.setIndex(indices);poly.computeVertexNormals();mesh(poly,material);
  }
- mesh(new T.IcosahedronGeometry(.484,1),glass,X,y+3.06,Z);
- for(let i=0;i<(mobile?8:16);i++){
-   const a=i*pi/(mobile?4:8),c=Math.cos(a),s=Math.sin(a);
-   cyl(X+c*3.038,y+.547,Z+s*3.038,.078,.039,blue,6);
-   if(!mobile)rod([X+c*2.59,y+.538,Z+s*2.59],[X+c*2.358,y+.777,Z+s*2.358],.024,glass);
- }
- for(const [x,z,w,d] of lawns){
-   patch(x,y,z,w*1.7,d*2);
-   box(x,y+.62,z,w+.037,.096,d+.037,stone);
-   box(x,y+.68,z,w-.238,.074,d-.265,0x435b37);
-   G.palm(x,y+.656,z,5.14+(x<0?1.19:0));G.hedge(x,y+.677,z,w-.189,d-.24,.411);
-   for(const a of [-1,1])G.bush(x+(w>d?a*w*.32:0),y+.75,z+(w>d?0:a*d*.3),.965,a<0);
- }
- for(const p of vans)drawTransport(K,D,p[0],y,p[1],p[2],p[3]);
- for(const [x,z] of cars)drawTransport(K,D,x,y,z,4.42,1.98,true);
- const grass=K.tile(0x708855,1,1,2);
- for(const [x,z,w,d] of [[-16,48.5,10.7,3.4],[-10,62.6,11.47,7.45],[6.3,69.9,7,4],[23,45,13.2,3.91],
-     [11,51,5.62,7.96],[13.58,58.87,13.65,3.2],[27.32,49.3,4,6.1]]){
-   box(x,y+.007,z,w,.025,d,grass);
-   for(const a of [-1,1])box(x,y+.035,z+d*.5*a,w,.066,.123,stone);
- }
- // Broken lanes leave the fountain, one towards the port and one
- // towards the garden stairs on the near side of the viaduct.
- for(const [x,z,u,v,c] of [[-46,42.5,-24,42.5,yellow],[-23.6,42.5,-13,42.5,yellow],[-12.9,42.5,-7.5,35.2,marine],
-       [-18.2,31,-18.2,35.8,marine],[-7.52,35.19,3.41,43.93,marine],[3.41,43.9,3.41,54.85,marine],
-       [3.41,54.85,22.7,54.85,marine],[22.7,54.85,24.68,55.79,yellow],[32.1,47.41,37,40.12,yellow],
-       [-21.97,42.5,-21.97,54.2,marine],[-21.97,54.21,-25.1,54.21,marine]]){
-   const dx=u-x,dz=v-z,angle=Math.atan2(dx,dz);
-   box((x+u)*.5,y+.017,(z+v)*.5,.142,.019,Math.hypot(dx,dz),c,angle);
-   for(const t of [.42,.8])for(const s of [-1,1]){
-     const a=angle+s*.774;
-     box(x+t*dx-Math.sin(a)*.339,y+.026,z+t*dz-Math.cos(a)*.339,.135,.014,.746,c,a);
+ function gardenBed(q,water=false){
+   const {outline,h,base}=q;
+   const points=outline.map(([x,z])=>[x,h,z]),rim=water?0x385059:0xd9dbcb;
+   const apron=water&&base===y;
+   fan(points,water?K.tile(apron?0x547477:0x76928b,1,1,3.6):K.tile(0x7f993f,1,1,2.6));
+   // A fine apron follows the filleted outside corners. The inside
+   // rim is left unobstructed so the water and nozzles remain legible.
+   if(apron){
+     const ring=outline.map(([x,z],i)=>{
+       const a=q.edges[(i+outline.length-1)%outline.length],b=q.edges[i];
+       const m=.4/(1+a.x*b.x+a.z*b.z);
+       return [x-(a.x+b.x)*m,base+.018,z-(a.z+b.z)*m];
+     });
+     fan(ring,K.tile(0xbcc1b6,1,1,1.5));
+     for(let i=0;i<ring.length;i++){
+       const [x,h,z]=ring[i],[u,,v]=ring[(i+1)%ring.length];
+       box((x+u)/2,h,(v+z)/2,.058,.026,Math.hypot(u-x,v-z)+.019,ivory,Math.atan2(u-x,v-z));
+     }
+   }
+   for(let i=0;i<points.length;i++){
+     const [x,,z]=points[i],[u,,v]=points[(i+1)%points.length];
+     const len=Math.hypot(u-x,v-z),ang=Math.atan2(u-x,v-z);
+     box((x+u)*.5,(h+base)/2,(z+v)*.5,.047,h-base,len+.011,water?0x24383f:0x637076,ang);
+     box((x+u)*.5,h-.034,(z+v)*.5,water?.119:.14,.092,len+.038,rim,ang);
+     if(water){
+       box((x+u)*.5,base+.081,(z+v)*.5,.052,.034,len+.018,0x72b7c2,ang);
+       if(len>4.1)for(let j=1,n=Math.ceil(len/4.1);j<n;j++){
+         const a=x+(u-x)*j/n,c=z+(v-z)*j/n;
+         box(a,base+.213,c,.086,.119,.31,ink,ang);
+         box(a,base+.218,c,.09,.061,.27,white,ang);
+       }
+     }
    }
  }
- for(const [x,z,name,sub,yaw] of [[-24,46.92,'←  码头','PIER   /   03',half],[8.6,46.86,'←  上桥','EAST LIFT BRIDGE',pi],
-       [21.1,44.77,'←  黑室','H4    /    NE',pi],[-25.7,41.23,'离心   →','H3   /   WEST',half]]){
+ for(const bed of garden.beds)gardenBed(bed);
+ for(const bowl of garden.rims)gardenBed(bowl,true);
+ // A row of jets arcs into the narrow spillway.
+ const water=garden.rims[1].h;
+ for(let i=-4;i<=4;i++){
+   const x=4.27+i*1.44,v=1-Math.abs(i)/5,d=.47+1.39*v;
+   const from=t=>[x-.29*t,water+.024+4*t*(1-t)*(.42+.67*v),54.41+d*t];
+   const samples=mobile?5:8;
+   for(let j=0;j<samples;j++)rod(from(j/samples),from((j+1)/samples),.031,j%3?0xb4e4e5:0xe1fcfb);
+   cyl(x,water+.017,54.41,.087,.042,ink,8);
+   cyl(x-.29,water+.01,54.41+d,.193,.019,0x70aeb7,10);
+   cyl(x-.29,water+.023,54.41+d,.104,.014,0xd4eef2,9);
+ }
+ // A broad crest links the two planted banks. The retaining edges
+ // touch the sloping planes exactly. Do not lay a flat grass decal over
+ // these paths, which can be crossed at any angle or used for a jump.
+ const {l,r,n,ridge,front,s,high}=garden;
+ const kerb=0xe3e1cb;
+ for(const [i,f] of garden.landings.entries()){
+   const a=f.l,b=f.r,c=f.n,d=f.s,ground=z=>f.h+f.rise*(z-c)/(d-c);
+   const point=(x,z)=>[x,ground(z),z];
+   const A=point(a,c),B=point(b,c),C=point(b,d),E=point(a,d);
+   // Keep the inlaid trims flush, even on a diagonal across a slope.
+   function stripe([x,,z],[u,,v],w,color=kerb){
+     const dx=u-x,dz=v-z,k=w*.5/Math.hypot(dx,dz);
+     const corner=(x,z,sign)=>[x-sign*k*dz,ground(z+sign*k*dx)+.014,z+sign*k*dx];
+     fan([corner(x,z,1),corner(x,z,-1),corner(u,v,-1),corner(u,v,1)],color);
+   }
+   if(i===0){
+     fan([A,B,C,E],K.tile(0x8e9694,1,1,3));
+     for(let j=0;j<9;j++){
+       const x=-5.7+j*1.44;
+       stripe(point(x,c+.22),point(x,d-.18),.093,ivory);
+     }
+   }else{
+     const count=i===1?1:3;
+     for(let j=0;j<count;j++){
+       const u=a+(b-a)*j/count,v=a+(b-a)*(j+1)/count;
+       const p=point(u,c),q=point(v,c),m=point(v,d),o=point(u,d);
+       const near=j%2?p:q,far=j%2?m:o;
+       fan([p,q,far],K.tile(0x829e31,1,1,3.1));
+       fan([o,near,m],K.tile(0x98b738,1,1,3.1));
+       stripe(near,far,.118);stripe(p,o,.103);
+       const z=c+(d-c)*(j%2?.68:.37),x=u+(v-u)*.43;
+       G.bush(x,ground(z),z,1.26);
+       G.bush(x+1.38,ground(z),z,.73,true);
+       G.bush(v-.96,ground(c+.82),c+.82,.92);
+     }
+     for(const [u,v] of [[A,B],[B,C],[C,E]])stripe(u,v,.115);
+   }
+   // Side faces close the small open triangles beside the edge beds.
+   for(const x of [a,b]){
+     const z=f.rise>0?c:d,t=f.rise>0?d:c;
+     const side=[[x,y,z],[x,high,t],[x,y,t]];
+     if((x===a)!==(f.rise>0))side.reverse();
+     fan(side,0x697981);
+   }
+ }
+ for(const b of garden.tiers){
+   box(b.x,b.h-.208,b.z,b.w,.384,b.d,0x596a6b);
+   box(b.x,b.h-.036,b.z,b.w+.012,.072,b.d+.012,kerb);
+   if(b.base>y){
+     box(b.x,b.h+.003,b.z,b.w-.117,.013,b.d-.122,0x536626);
+     G.hedge(b.x,b.h,b.z,b.w-.184,b.d-.21,.486);
+   }
+ }
+ for(const [x,z,h,red] of [[-17.8,50,.94],[-9.3,64.71,.83],[-4.75,65.06,1.23],[-7.8,70,.85,true],
+    [-3.7,72.3,1.3],[-.45,70.04,.94,true],[.38,71.88,.92],[-2.81,80.54,1.24],[-6.55,77.68,.94,true]])
+   G.bush(x,y+.31,z,h,red);
+ for(const [x,z,top,h] of garden.trunks){
+   if(!top)box(x,y+.028,z,1.26,.071,1.26,0x787f76);
+   patch(x,y+top,z,2.6,2.18);
+   G.palm(x,y+top,z,h);
+ }
+ for(const [x,z,w,d] of lawns){
+   patch(x,y,z,w*1.35,d*1.64);
+   box(x,y+.463,z,w+.018,.094,d+.018,stone);
+   box(x,y+.511,z,w-.178,.023,d-.179,0x465a33);
+   G.hedge(x,y+.53,z,w-.233,d-.22,.55);
+ }
+ for(const [x,z,w,d] of vans)drawTransport(K,D,x,y,z,w,d);
+ for(const [x,z] of cars)drawTransport(K,D,x,y,z,4.42,1.94,true);
+ // The lane from H3 skirts the planted rise and reaches the open mouth
+ // of the tunnel under the track. White pavers mark the crossing.
+ for(const [x,z,u,v,c] of [[-46,42.5,-16.8,42.5,yellow],[-16.8,42.5,-8.1,37.48,marine],
+       [-8.1,37.48,-7.52,31,marine],[-18.2,31,-18.2,35.8,marine],
+       [-23.1,42.5,-23.1,54.2,marine],[-23.1,54.2,-25.1,54.2,marine],[28.08,40.47,28.08,47.97,yellow],
+       [28.08,47.97,31.12,49.51,yellow],[32.1,47.41,37,40.12,yellow],
+       [23.84,51.79,18,51.79,marine],[-11,51.8,-20.9,51.8,marine]]){
+   const dx=u-x,dz=v-z,angle=Math.atan2(dx,dz);
+   box((x+u)*.5,y+.017,(z+v)*.5,.127,.018,Math.hypot(dx,dz),c,angle);
+   for(const t of [.42,.8])for(const s of [-1,1]){
+     const a=angle+s*.774;
+     box(x+t*dx-Math.sin(a)*.302,y+.026,z+t*dz-Math.cos(a)*.302,.12,.014,.69,c,a);
+   }
+ }
+ for(const a of [-1,1]){
+   box((l+r)*.5,high+.014,(front+ridge)/2+a*.091,r-l,.018,.067,yellow);
+   box((l+r)*.5,high+.012,(front+ridge)/2+a*1.051,r-l,.018,.091,ivory);
+ }
+ for(let i=0;i<8;i++)box(27.41+i*.59,y+.014,48.47-i*.59,.365,.019,2.038,ivory,-pi*.25);
+ for(let j=0;j<9;j++)box(-23.9+j*2.27,y+.022,42.66,1.06,.016,.105,ivory);
+ for(const [x,z,top] of garden.lamps){
+   const h=y+top+5.42;
+   box(x,h-2.71,z,.135,5.42,.135,0x5b6265);
+   box(x,y+top+.21,z,.185,.42,.185,ink);
+   for(const d of [-1,1]){
+     beam([x,h-.068,z],[x+d*1.03,h+.277,z],.106,0x596063,.115);
+     box(x+d*1.08,h+.266,z,.67,.091,.19,ink);
+     box(x+d*1.08,h+.216,z,.584,.022,.153,white);
+   }
+ }
+ for(const [x,z,name,sub,yaw] of garden.signs){
    box(x,y+1.27,z,.139,2.54,.139,ink);
+   box(x,y+2.72,z,3.46,.844,.1,ink,yaw);
    for(const a of [yaw,yaw+pi]){
-     box(x,y+2.72,z,3.46,.844,.1,ink,a);
      signpost(x+.068*Math.sin(a),y+2.72,z+.068*Math.cos(a),3.32,a===yaw?name:name.replace(/[←→]/g,c=>c==='←'?'→':'←'),sub,a,'#ffcb5b');
    }
  }
- for(let j=0;j<9;j++)box(-23.9+j*2.27,y+.022,42.66,1.06,.016,.105,ivory);
  // Kerbed asphalt ramp into the south face of the centrifuge.
  for(const i of [-1,1]){
    const th=Math.atan(.1);
@@ -749,20 +851,42 @@ function paintEastShore(K,G,D,T){
  const {box}=K,{signpost,white}=D,b=-7.34,pi=Math.PI;
  for(const s of [-1,1])box(37+s*3.32,b+.013,39.956,.139,.016,.763,0xf4b232);
  for(const x of [33.55,40.45])box(x,-4.977,30.99,.137,.019,3.96,0xf1af2f);
- for(const i of [-1,1]){
-   // Match the centre marks on the turn to both straight approaches.
-   const lane=[T.point(i*.35,-61),[96.46,7.41+i*.436],[98.59,7.87+i*.45],
-     [101.51,9.81+i*.46],[104.62,13.29+i*.469],[107,15.67+i*.48]];
-   for(let j=1;j<lane.length;j++){
-     const [x,z]=lane[j-1],[u,v]=lane[j];
-     K.beam([x,-4.374,z],[u,-4.374,v],.087,0xeec361,.078);
+ // Both centre lines turn into the toll lane. The separate blue rail bed
+ // comes from the quay, aligning with the rolling stock all the way south.
+ const turn=[[111.9,6.75],[111.59,9.29],[110.67,11.27],[109.1,12.61],
+   [107,13.06],[104.18,12.54],[102.53,12.24],[101.11,12.6],T.point(7.26,-61)];
+ const bed=[[95.8,4.97],[95.78,5.85],[95.58,6.95],[95.2,7.84],T.point(0,-61)];
+ function stripe(points,offset,width,height,color){
+   const verts=[],idx=[],end=points.length-1;
+   for(let j=0;j<=end;j++){
+     const [x,z]=points[j],[u,v]=points[j-1]||[x,z-1];
+     const [a,b]=points[j+1]||[x-1,z+1];
+     const dx=j===end?-1:a-u,dz=j===end?1:b-v,scale=1/Math.hypot(dx,dz);
+     for(const side of [-1,1]){
+       const amount=offset+side*width*.5;
+       verts.push(x+dz*scale*amount,-4.4+height,z-dx*scale*amount);
+     }
+     if(j){const i=j*2;idx.push(i-2,i,i-1,i,i+1,i-1)}
    }
+   const g=new K.T.BufferGeometry();
+   g.setAttribute('position',new K.T.Float32BufferAttribute(verts,3));
+   g.setIndex(idx);g.computeVertexNormals();K.mesh(g,color,0,0,0);
+ }
+ stripe(bed,0,3.4,.011,0x35414e);
+ stripe(bed,0,.45,.021,0x28477a);
+ for(const i of [-1,1]){
+   stripe(turn,i*.094,.061,.017,0xe6c973);
+   for(const [q,w,c] of [[.36,.14,0xe3edec],[.54,.08,0xa8b7bf],[1.57,.11,0x171e24]])
+     stripe(bed,i*q,w,.022,c);
    box(111.98+i*3.31,-4.384,35.73,.11,.016,7.4,0xf0bd63);
-   const [x,z]=T.point(i*4.21,-61);
+ }
+ for(const q of [-4.21,4.21,10.12]){
+   const [x,z]=T.point(q,-61);
    box(x,-7.67,z,.86,6.21,.92,0x596778,pi/4);
    box(x,-5.71,z,1.2,.46,1.4,0x364558,pi/4);
  }
- for(let i=0;i<4;i++)box(102.42+i*.731,-4.374,9.53+i*.822,2.21,.023,.24,0xeddba4,pi/4);
+ // Contrasting give-way marks on the service spur, below the lane split.
+ for(let i=0;i<5;i++)box(107.97+i*.708,-4.384,17.67,.36,.019,.68,0xdbcda9);
  box(108.07,-3.12,40.88,.113,2.64,.113,0x405567);
  signpost(108.07,-1.73,40.88,2.95,'上层栈台','SOUTH BERTH   /   02',pi,'#ffc657');
  // Complete the concrete return above the garden-side door.
@@ -854,23 +978,170 @@ function paintHarbourLine(K,D,cable){
  for(let i=0;i<14;i++)rod(point(i/14),point((i+1)/14),.043,0xd38a17);
 }
 
-function paintRailway(K,G,D,edges,fractures,{profile,towers,landing,booth}){
+// These light pools are vertex colours on the same concrete atlas as the
+// bridge. The dogleg can be seen from both ends without extra scene lights.
+function paintBridgeGallery(K,D,cases){
+ const {T,mesh,box,beam}=K,{white,amber,red}=D;
+ const F=-7.34,U=-3.74,H=F+2.34,angle=Math.atan2(H-U,6.14),half=Math.PI/2;
+ const frame=0x182933,rim=0x5c7175;
+ const lamps=[
+  // centre, elevation above pavement, falloff and linear RGB
+  [.43,21.72,1.54,2.9,.38,.59,.54],[.86,28.79,1.69,2.78,.55,.044,.023],
+  [3.83,37.69,1.86,2.96,.14,.31,.27],[.45,42.36,1.5,3.08,.32,.54,.51],
+  [7.28,34.27,1.74,2.89,.52,.263,.079],[11.47,32.72,1.39,2.78,.15,.31,.29],
+  [11.55,26.34,1.57,2.87,.23,.44,.42],[10.31,21.32,2.68,3.31,.87,.39,.117]
+ ];
+ // Use the local frame of the real gallery faces, rather than billboards.
+ const concrete=K.tile(0xffffff,1,1,1.83);
+ function wash(q,t,w,d,turn=0,floor=false){
+   const rows=Math.ceil(d*(K.mobile?.8:1.18)),cols=Math.ceil(w*(K.mobile?.8:1.18));
+   const g=new T.PlaneGeometry(w,d,cols,rows),v=g.attributes.position,tint=[];
+   const mid=floor?.024:.816+d/2,cos=Math.cos(turn),sin=Math.sin(turn);
+   for(let i=0;i<v.count;i++){
+     const a=v.getX(i),b=v.getY(i),x=q+cos*a,z=floor?t-b:t-sin*a,y=floor?mid:mid+b;
+     const edge=Math.max(Math.abs(a*2/w),Math.abs(b*2/d));
+     const shade=(floor?.097:.071)*(1-edge**4*.53);
+     let r=shade*.61,h=shade*1.06,k=shade;
+     for(const [u,s,e,rad,R,G,B] of lamps){
+       const d2=((x-u)**2+(z-s)**2+(y-e)**2*.49)/(rad*rad);
+       if(d2>1.48)continue;
+       const light=(1-d2/1.48)**2*(floor?.89:1.49);
+       r+=light*R;h+=light*G;k+=light*B;
+     }
+     tint.push(r,h,k);
+   }
+   g.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+   mesh(g,concrete,q,F+mid,t,turn,0,floor?-half:0);
+ }
+ for(const [l,r,n,s] of [[-1.24,2.26,18.31,26.69],[-1.24,5.56,26.69,30.08],
+  [2.06,5.56,30.08,36.72],[-1.24,5.56,36.72,40.11],[-1.24,2.26,40.11,45.9],
+  [5.56,8.96,32.61,36.25],[8.96,13,20.37,36.25]]){
+   wash((l+r)*.5,(n+s)*.5,r-l,s-n,0,true);
+ }
+ for(const [q,n,s,side,h=3.35] of [[-1.24,18.3,30.08,1],[2.26,18.3,26.69,-1],
+   [2.06,30.08,36.72,1],[5.56,26.69,32.61,-1],[5.56,36.25,40.11,-1],
+   [-1.24,36.72,45.9,1],[2.26,40.11,45.9,-1],[8.96,20.37,24.73,1,4.8],
+   [8.96,24.73,32.61,1,2.88],[13,24.73,36.25,-1,2.1]]){
+   wash(q+side*.019,(n+s)*.5,s-n,h-.816,side*half);
+ }
+ for(const [t,l,r,side,h=3.35] of [[26.69,2.26,5.56,1],[30.08,-1.24,2.06,-1],
+   [36.72,-1.24,2.06,1],[40.11,2.26,5.56,-1],[32.61,5.56,8.96,1,2.89],
+   [36.25,5.56,8.96,-1,2.89],[36.25,8.96,13,-1,2.1],[20.37,8.96,13,1,4.8]]){
+   wash((l+r)*.5,t+side*.019,r-l,h-.816,side>0?0:Math.PI);
+ }
+ // The apron slopes above this corridor. Enclose the stair stringers
+ // and planted face with a thin steel liner parallel to the deck.
+ const roof=q=>U+(H-U)*(q-7.21)/6.14;
+ const sheet=(l,r,t,d,b,h,c)=>box((l+r)/2,roof((l+r)/2)-b,t,(r-l)/Math.cos(angle),h,d,c,0,angle);
+ sheet(7.19,13.08,30.49,11.55,.299,.046,frame);
+ sheet(7.21,13.03,36.34,.16,.774,1.11,frame);
+ box(6.59,U-.264,34.43,1.31,.117,3.64,frame);
+ for(const z of [25.01,29.32,32.78,36.05]){
+   sheet(z===32.78?7.21:8.91,13.01,z,.123,.349,.055,rim);
+ }
+ for(const q of [9.27,11.32,12.82])box(q,roof(q)-.339,30.5,.104,.037,11.32,0x2e4347);
+ // Keep the low branch lights attached to the soffit and outside headroom.
+ for(const [q,t,base,material] of [[.5,21.72,U-.3,white],[1.1,28.81,U-.3,red],
+    [3.83,37.69,U-.3,white],[.5,42.36,U-.3,white],[7.01,34.27,U-.3,amber],
+    [11.26,32.72,roof(11.26)-.355,white],[11.26,26.34,roof(11.26)-.355,white],
+    [10.76,21.32,U+1.21,amber]]){
+   const low=q>8&&t>24;
+   box(q,base-.049,t,low?.28:1.48,.136,low?1.2:.28,frame);
+   box(q,base-.128,t,low?.163:1.24,.035,low?1:.164,material);
+   D.patch(q,F+.017,t,low?2.64:3.28,4.66,D.pool);
+ }
+ // Underfloor conduit, paired steel ties and recessed floor markers.
+ for(const [q,n,s] of [[.51,18.36,29.89],[3.81,26.81,39.89],[.51,36.84,45.75]]){
+   for(const side of [-1,1]){
+     box(q+side*.94,U-.415,(n+s)/2,.082,.09,s-n,rim);
+     for(const z of [n+1.06,s-1.04]){
+       box(q+side*1.475,F+.032,z,.165,.021,.38,frame);
+       box(q+side*1.475,F+.047,z,.08,.014,.297,amber);
+       if(!K.mobile)D.patch(q+side*1.475,F+.024,z,.73,.91,D.pool);
+     }
+   }
+   for(const t of [n+.41,s-.51])box(q,U-.394,t,3.58,.216,.19,frame);
+ }
+ // Metal transport cases with recessed pulls, clasps and red reflectors.
+ for(const [x,z,w,d,h] of cases){
+   for(const side of [-1,1]){
+     const t=z+side*(d*.5+.013);
+     box(x,F+h*.49,t,w-.29,.045,.046,frame);
+     box(x,F+h*.69,t,.255,.11,.039,frame);
+     box(x,F+h*.69+.025,t+side*.023,.181,.035,.033,rim);
+     box(x,F+.113,t,w*.464,.039,.041,0xc63a2c);
+     if(d>2){
+       box(x+side*w*.5,F+h*.51,z,.064,.07,d,frame);
+       for(const a of [-.24,0,.24])box(x+side*w*.5,F+h*.5,z+a*d,.067,h,.059,frame);
+     }
+   }
+ }
+}
+
+function paintRailway(K,G,D,edges,fractures,{profile,booth,vehicles,saddles,screens,beds,sides,entries,sill,house,cases}){
  const {T,box,beam,rod,mesh,mobile}=K;
  const {white,amber,red,signpost}=D,F=-7.34,U=-3.74;
  const steel=0x677986,pale=0xe9ebe9,ink=0x263541,metal=0xa8b7bf,navy=0x28477a,
    blue=0x155988,gold=0xe8b22b,rust=0x9d5527,black=0x171e24,pi=Math.PI;
- const span=brokenTrackHalfWidth;
- // Carry the road's flared landing out over the two concrete bearings.
- // These lips follow the very same bevels as the walkable floor and rails.
- const deckY=profile[0][2];
- for(const i of [-1,1]){
-   for(let j=1;j<landing.length;j++){
-     const [q,t]=landing[j-1],[u,v]=landing[j];
-     beam([i*(q-.09),deckY-.214,t],[i*(u-.09),deckY-.214,v],.214,ink,.54);
+ const span=brokenTrackHalfWidth,Y=profile[0][2],fork=profile[0][1],foot=profile[1][1];
+ // The concrete aprons line up with the approach from the tank yard.
+ // Blue guide strips stay on the lower steel bed between the two roads.
+ for(const t of [-55,-39,-25]){
+   for(const x of [-4.17,4.17]){
+     box(x,Y-3.65,t,1.28,6.59,1.76,steel);
+     box(x,Y-.79,t,2.23,.85,2.74,ink);
    }
-   box(i*5.17,deckY-3.68,-56.5,1.16,6.38,1.73,steel);
-   box(i*5.17,deckY-.647,-56.5,2.18,.58,2.54,ink);
-   for(let j=0;j<5;j++)box(i*5.55,deckY+.018,-57.91+j*.69,.948,.019,.166,j%2?black:gold,i*.491);
+   box(0,Y-.81,t,10.03,.53,1.03,ink);
+ }
+ for(const [a,b,u,v] of [[-61,fork,Y,Y],[fork,foot,Y,F]]){
+   const theta=Math.atan2(u-v,b-a),len=Math.hypot(b-a,u-v);
+   for(const x of [7.166,7.354])box(x,(u+v)*.5+.019,(a+b)*.5,.061,.021,len,0xe6c973,0,0,theta);
+   for(const x of [10.72,6.17])box(x,(u+v)*.5-.263,(a+b)*.5,.235,.397,len,ink,0,0,theta);
+ }
+ for(const [x,t,k] of [[5.91,-40,1],[9.03,-40,-1],[8.24,-31,-1]]){
+   box(x,Y+.016,t,.15,.018,1.96,pale);
+   for(const d of [-1,1])box(x+d*.206,Y+.018,t+.61*k,.14,.019,.76,pale,-k*d*.61);
+ }
+ // The long, low road edge breaks for a small yellow access platform.
+ function davit(q,h,t,sign){
+   for(const d of [-1,1]){
+     const v=t+d*.98;
+     beam([q-sign*1.42,h+.055,v],[q,h+2.04,t],.114,gold);
+     beam([q,h+.032,v],[q,h+2.04,t],.079,metal);
+     box(q-sign*.74,h+.024,v,1.52,.049,.138,gold);
+     box(q-sign*1.44,h+.041,v,.17,.067,.238,ink);
+   }
+   box(q,h+2.05,t,.38,.31,.25,gold);
+   box(q+sign*.18,h+2.04,t,.043,.159,.18,black);
+ }
+ davit(13.03,Y,-51.05,1);
+ davit(-9.93,U,23.325,-1);
+ // Cantilevered checkpoint, sloping gold end panels and dark blue
+ // plinth. No cable tower or crossbeam over the player's line of sight.
+ box(3.755,Y+3.094,booth,2.13,.513,3.52,steel);
+ box(3.81,Y+3.517,booth,4.46,.075,5.81,ink);
+ box(3.81,Y+3.56,booth,4.15,.06,5.62,metal);
+ for(const i of [-1,1]){
+   const x=3.755+i*1.119,t=booth+i*1.81;
+   box(x,Y+1.873,booth,.038,1.661,3.36,0x324d5c);
+   box(x,Y+2.34,booth,.046,.27,3.36,0x4c6776);
+   box(x,Y+1.077,booth,.138,.15,3.66,steel);
+   box(x,Y+2.782,booth,.102,.144,3.65,ink);
+   for(const j of [-1,1])box(x,Y+1.931,booth+j*.835,.066,1.704,.061,ink);
+   box(3.755,Y+1.89,t,2.1,1.645,.063,0x345669);
+   box(3.755,Y+1.093,t,2.18,.169,.096,steel);
+   box(3.77,Y+2.928,t+i*.59,3.46,.064,.14,white);
+   box(3.755,Y+.145,t+i*.28,2.4,.28,.922,steel);
+   beam([3.58,Y+.204,t+i*.36],[2.376,Y+3.25,t+i*.36],.823,gold,.621);
+   beam([3.37,Y+.215,t+i*.665],[2.18,Y+3.25,t+i*.665],.095,ink);
+ }
+ signpost(4.893,Y+.631,booth,2.66,'东区吊桥','EAST    /    BRIDGE',pi/2,'#afe7ff');
+ for(const v of vehicles)drawTransport(K,D,...v);
+ const [carX,,carZ]=vehicles[0];
+ box(carX,Y+1.562,carZ+.155,1.962,.107,2.46,gold);
+ for(const i of [-1,1]){
+   box(carX+i*.971,Y+.811,carZ,.058,.526,4.362,0xe7a02a);
+   box(carX,Y+.9,carZ+i*2.22,1.914,.348,.063,gold);
  }
  // The continuous gauge rolls down onto the slumped slab. Only the
  // outer sheeting buckles. The walking and ballistics planes coincide.
@@ -879,15 +1150,19 @@ function paintRailway(K,G,D,edges,fractures,{profile,towers,landing,booth}){
    const broken=w===span;
    const strip=(x,y,d,high,c,offset=.5,span=length)=>
      box(x,a+(b-a)*offset+y,n+(s-n)*offset,d,high,span,c,0,0,theta);
-   strip(0,-.38,w*2-.11,.36,0x5c6870);
-   strip(0,.005,3.4,.016,0x35414e);
-   strip(0,.016,.45,.013,navy);
+   if(n!==foot)strip(0,-.38,w*2-.11,.36,0x5c6870);
+   strip(0,.005,3.4,.016,broken?0x555456:0x35414e);
+   strip(0,.016,broken?.52:.45,.013,broken?0x344872:navy);
    const m=Math.ceil(length/3.24);
    for(const i of [-1,1]){
      for(const [x,r,col] of [[.36,.14,pale],[.54,.08,metal],[1.57,.11,black],[w-.59,.095,gold]]){
-       strip(i*x,.026,r,.022,col);
+       if(!broken||x===1.57)strip(i*x,.026,r,.022,col);
+       else for(let j=0;j<m;j++){
+         const shift=(j%2-.5)*.039*i,offset=(j+.5)/m;
+         strip(i*x+shift,.026,r,.025,x>2?0x888580:col,offset,length/m-.171);
+       }
      }
-     if(n!==-61&&!broken)strip(i*(w-.12),-.215,.26,.57,ink);
+     if(!broken)strip(i*(w-.12),-.215,.26,.57,ink);
      for(let j=0;j<m;j++){
        const t=(j+.5)/m;
        strip(i*(1.7+w)*.5,.009,w-1.734,.021,!broken?(j%6?pale:0xd6deda):[0x939fa5,0xacaca9,0x8495a1][(j+(i>0?1:0))%3],t,length/m-.041);
@@ -909,10 +1184,37 @@ function paintRailway(K,G,D,edges,fractures,{profile,towers,landing,booth}){
  }
  // Fractured ribs, loose reinforcing bars and pieces of the collapsed
  // deck. Supporting polygons are generated alongside the walkable track.
+ // Give each sheared plate a different exposed aggregate face. Its top
+ // edge follows the exact clipped floor; the serrations hang below it.
+ const brokenFaces=[],tones=[],stone=new T.Color();
+ function chip(a,b,c,dir,col){
+   brokenFaces.push(...a,...(dir>0?b:c),...(dir>0?c:b));
+   stone.set(col);
+   for(let i=0;i<3;i++)tones.push(stone.r,stone.g,stone.b);
+ }
  for(const [j,f] of fractures.entries()){
    const {n,s,x,u,v,y,rise,dir,left,right}=f;
    const h=z=>y+rise*(z-n)/(s-n);
    const a=[u,h(n+left)-.12,n+left],b=[v,h(s-right)-.12,s-right];
+   const cuts=mobile?3:5;
+   let pre,base;
+   for(let k=0;k<=cuts;k++){
+     const f=k/cuts,z=a[2]+f*(b[2]-a[2]),q=u+f*(v-u);
+     const upper=[q+dir*.02,h(z)-.016,z];
+     const lower=[q+dir*(.054+.13*((j+k*2)%3)),h(z)-.37-.121*((7*k+j)%5),z];
+     if(k){
+       chip(pre,base,upper,-dir,(k+j)%2?0x777871:0xa09b91);
+       chip(upper,base,lower,-dir,(k+j)%3?0x4a4945:0x626867);
+     }
+     pre=upper;base=lower;
+   }
+   // Rolled reinforcement curls outward over water, never onto the deck.
+   if(j%3===0){
+     const p=.47,q=u+p*(v-u),z=a[2]+p*(b[2]-a[2]);
+     const p1=[q,h(z)-.17,z],p2=[q+dir*.49,h(z)+.045,z+.09],
+       p3=[q+dir*.84,h(z)+.53,z+.28],p4=[q+dir*1.12,h(z)+.565,z+.47];
+     beam(p1,p2,.063,rust);beam(p2,p3,.06,ink);beam(p3,p4,.052,rust);
+   }
    beam(a,b,.184,j%4?steel:metal,.239);
    beam([x,h(n)+.012,n],[u,h(n+left)+.012,n+left],.041,black);
    if(j%3!==2){
@@ -932,8 +1234,14 @@ function paintRailway(K,G,D,edges,fractures,{profile,towers,landing,booth}){
      box(x-dir*(.13+m*.176),h(z)+.065,z,.228,.129,.321,m?steel:ink,m*.6,m*.15,.17);
    }
  }
+ if(brokenFaces.length){
+   const rubble=new T.BufferGeometry();
+   rubble.setAttribute('position',new T.Float32BufferAttribute(brokenFaces,3));
+   rubble.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+   mesh(rubble,steel);
+ }
  {
-   const r=.27,low=U-1.68;
+   const r=.27,low=U-railBreak.sag;
    const drum=(dist,rad,len,m)=>mesh(new T.CylinderGeometry(rad,rad,len,mobile?12:22),m,
      -4.12+dist*Math.sin(r),low+.715,railBreak.center-.05+dist*Math.cos(r),r,0,pi/2);
    drum(0,.719,2.52,0xd5dddd);
@@ -942,121 +1250,158 @@ function paintRailway(K,G,D,edges,fractures,{profile,towers,landing,booth}){
      drum(i*1.31,.593,.063,pale);drum(i*1.35,.245,.053,ink);drum(i*1.383,.172,.028,metal);
    }
  }
- // Dark stripe under the broken rail and the yellow access gate.
- for(const k of [7,11]){
-   box(-5.934,U+.58,k,.164,1.29,.159,gold);
-   box(-5.934,U+1.249,k,.193,.109,.194,white);
-   box(-5.934,U+.795,k,.176,.192,.176,black);
- }
- for(let i=0;i<6;i++)box(-5.691,U+.041,7.46+i*.625,.464,.018,.18,gold,.51);
- // Cable-stayed lift bridge. The tilted frames are visible on the
- // approach from the assembly plant as well as from the launch pad.
- for(const [z,h,dir] of towers){
-   for(const i of [-1,1]){
-     const x=i*4.5,cap=[i*5.48,h+12.92,z+3.84*dir];
-     beam([x,h+.09,z],cap,.648,gold,.91);
-     beam([i*5.03,h+1.39,z-dir*.06],[i*5.72,h+12.92,z+dir*3.93],.195,pale);
-     box(i*4.98,h-2.14,z,1.35,5.13,2.42,ink);
-     box(i*5.29,h-5.57,z,1.66,4.13,3.14,steel);
-     box(i*5.16,h+.15,z,1.01,2.6,1.17,gold);
-     for(let j=1;j<=5;j++){
-       const dz=j*1.86,ground=-4.4+Math.min(1,Math.max(0,(z+dir*dz+47)/16))*.66;
-       rod([cap[0],cap[1]-j*.42,cap[2]-j*dir*.14],[i*4.98,ground,z+dir*dz],.056,ink);
-     }
-     rod(cap,[i*4.88,h+.17,z-dir*4.23],.093,steel);
-     box(cap[0],cap[1],cap[2],.72,.194,.7,red);
-   }
-   box(0,h+12.31,z+dir*3.62,11,.87,1.04,gold);
-   box(0,h+11.78,z+dir*3.62,7.9,.16,.56,ink);
-   box(0,h+11.66,z+dir*3.62,6.76,.115,.27,white);
- }
- for(const i of [-1,1]){
-   box(4.43,U+1.957,booth+i*1.975,2.244,1.29,.048,0x203e53);
-   box(4.443,U+2.677,booth+i*1.997,2.33,.073,.103,white);
- }
- box(3.126,U+1.96,booth,.086,1.286,3.34,0x1d394a);
- box(3.101,U+1.96,booth,.139,1.34,.082,metal);
- signpost(3.12,U+.968,booth,2.711,'东区吊桥','EAST   /   06',-pi/2,'#9edfff');
- for(const z of [-13.1,14.24,33.67,61.97]){
-   box(0,U-.568,z,12.47,.31,.45,ink);
-   for(const i of [-1,1]){
-     const a=i*5.83;
-     box(a,U+2.93,z,.156,6.08,.21,steel);
-     beam([a,U+5.62,z],[a*.644,U+6.22,z],.15,ink);
-     box(a*.709,U+6.01,z,1.446,.147,.394,ink);
-     box(a*.709,U+5.927,z,1.22,.057,.31,white);
-   }
- }
- drawTransport(K,D,-4.31,U,24.63,2.37,7.13);
- // Segmented steel crawler saddles with an open crown.
- for(const z of [17.5,45,61.08]){
+ // The first pair of saddles encloses a low carrying sled. A second
+ // pair straddles the descent to the broken deck. The spine is runnable.
+ for(const [j,z] of saddles.entries()){
+   const closed=j%2===1;
    for(const d of [-1,1]){
-     const x=4.57*d;
-     box(x,U+1.13,z,1.08,2.26,1.68,ink);
-     box(x,U+.45,z,1.193,.72,1.81,black);
-     for(const s of [-1,1]){
-       const p=t=>[d*4.37*Math.cos(t),U+2.32+4.37*Math.sin(t),z+s*.55];
-       for(let j=0;j<6;j++)beam(p(j*.182),p((j+1)*.182),.423,black);
-       beam(p(1.09),p(1.15),.451,gold);
+     const x=2.04*d;
+     box(x,U+.445,z,.898,.89,1.47,ink);
+     box(x,U+1.278,z,.827,1.148,1.341,black);
+     box(x,U+.47,z,.932,.18,1.52,steel);
+     for(const a of [-1,1]){
+       const line=closed?[[1.93,1.19],[2.56,1.66],[2.56,4.76],[1.88,5.47],[0,5.47]]:
+         [[1.96,1.24],[2.63,2.07],[2.64,3.48],[2.13,4.6],[.84,5.35]];
+       const v=z+a*.379;
+       for(let k=1;k<line.length;k++){
+         const [l,b]=line[k-1],[r,t]=line[k];
+         beam([d*l,U+b,v],[d*r,U+t,v],.437,black,.429);
+       }
+       beam([d*2.63,U+2.36,v],[d*1.54,U+1.94,v],.37,ink);
+       beam([d*2.63,U+3.88,v],[d*1.56,U+4.36,v],.383,ink);
+       if(!mobile){
+         box(d*2.6,U+2.5,v,.64,.54,.512,0x343f46);
+         rod([d*2.45,U+1.26,v],[d*2.9,U+2.04,v],.078,steel);
+         rod([d*2.35,U+3.81,v],[d*1.61,U+4.87,v],.083,steel);
+       }
      }
-     for(let j=0;j<=6;j++)box(d*4.37*Math.cos(j*.18),U+2.32+4.37*Math.sin(j*.18),z,.382,.38,1.26,steel,0,j*.18*d);
-     for(let j=0;j<3;j++)box(x,U+.73+j*.36,z-.854,.712,.124,.062,j?steel:gold);
+     box(d*2.61,U+3.2,z,.369,1.13,1.16,ink);
+     box(d*2.34,U+1.08,z,.29,.118,1.31,0xe39c26);
+     for(const a of [-1,1])box(d*2.05,U+.26,z+a*.582,.9,.44,.289,black);
    }
  }
- // Gantry shadows, lamps, recessed grilles and the red service gate.
- // Shadow under the continuous steel deck follows the real open portals.
- box(0,F+.013,20,11.99,.02,78.91,0x3a4e58);
- for(const i of [-1,1]){
-   for(const x of [1.16,1.42]){
-     const a=i*x;
-     rod([a,U-.685,-17.8],[a,U-.685,43.67],.081,x<1.4?steel:0xd0963b);
-   }
-   for(let j=0;j<12;j++){
-     const z=-17.3+5.4*j;
-     box(i*3.08,F+.03,z,3.31,.014,.044,0x182a33);
-     if(j%2===0)box(i*1.26,U-.79,z,.62,.095,.111,0x26343c);
-   }
-   for(const z of [5,19.73,31.64,37.48]){
-     box(i*4.36,U-.814,z,1.04,.183,.196,0x934b21);
-     box(i*4.36,U-.919,z,.813,.061,.156,amber);
+ for(const [a,b] of [[6.65,15.75],[16.84,21.81],[45.73,52.42],[53.7,58.54]]){
+   for(const d of [-1,1]){
+     const x=d*1.79;
+     box(x,U+.687,(a+b)/2,.553,.173,b-a,ink);
+     for(let t=a+.32;t<b;t+=2.03)box(x+d*.265,U+.393,t,.074,.794,.087,black);
    }
  }
- for(let j=0;j<14;j++){
-   const z=-18+5.8*j;
-   box(0,U-.67,z,11.96,.24,.418,0x394959);
-   for(const i of [-1,1]){
-     box(i*2.87,U-.83,z,2.44,.096,.338,ink);
-     box(i*2.87,U-.901,z,2.24,.05,.236,z>32?amber:white);
-     if(j%2===0)D.patch(i*2.87,F,z,4,4.5,D.pool);
+ for(const [n,s] of screens){
+   box(-5.869,U+2.413,(n+s)/2,.269,.126,s-n,0xe67f17);
+   const count=Math.ceil((s-n)/6.7);
+   for(let i=0;i<=count;i++){
+     const t=n+(s-n)*i/count;
+     box(-5.868,U+1.2,t,.348,2.726,.263,steel);
+     box(-5.865,U+2.584,t,.39,.067,.312,ink);
    }
  }
- box(0,F+1.54,43.9,5.71,3.08,.126,black);
- for(let n=0;n<19;n++)box(-2.62+.29*n,F+1.53,43.76,.056,2.73,.074,steel);
- for(const h of [.27,1.28,2.88])box(0,F+h,43.71,5.55,.063,.093,steel);
- for(const d of [-1,1]){
-   box(2.83*d,F+1.44,43.66,.107,2.81,.11,red);
-   box(4.8*d,F+.036,21,.19,.046,39.6,0xedbb56);
+ // Outside stair structure, with an open view into the road tunnels.
+ // The columns and treads are the load-bearing shapes in createRailway.
+ for(const z of [22.19,30.39]){
+   const h=z<26?U:(F+U)/2;
+   box(-8.1,h-.256,z,4.22,.173,.183,ink);
+   if(z<26)for(const d of [-1,1])
+     beam([-8.1+d*1.971,h-1.06,z],[-8.1+d*1.24,h-.28,z],.093,steel);
  }
- signpost(0,F+2.53,43.561,2.83,'检修封闭','SERVICE    /    09',pi,'#ff7566');
- for(const [x,z,a,name,sub] of [[-5.7,16.56,-pi/2,'桥下通道  →','TUNNEL   /   01'],[-5.7,26.78,-pi/2,'←  水平试车间','TEST HALL   /   02'],
-   [5.72,23.43,pi/2,'←  花园','GARDEN   /   01'],[-.88,30,-pi/2,'↑  发射区','LAUNCH   /   04']])
-   signpost(x,F+2.11,z,2.44,name,sub,a,'#ffd278');
- for(const [x,z] of [[-13.43,34.1],[-10.45,49.92],[11.69,30.7],[9.82,35.41],[19,-10.83],[41.75,-7.5]]){
-   box(x,F+.014,z,4.44,.02,4.94,0x658551);
-   G.bush(x,F,z,1.8,true);
+ for(const q of [-6.9,-9.16]){
+   box(q,U-.181,23.4,1.98,.122,2.24,ink);
+   for(let j=0;j<5;j++)box(q-.747+j*.363,U+.012,22.237,.128,.019,.31,gold,-.47);
  }
- // Planted separator between the maintenance lane and the test stand.
- for(const z of [14,23.7,35.75,49.6,56.9]){
-   const x=14;
-   box(x,F+.013,z,3.36,.029,4.515,0x698054);
-   G.hedge(x,F+.03,z,2.67,3.95,.61);
-   if(z<15||z>51)G.bush(x-.19,F+.235,z+.77,1.18);
+ for(const [x,z,w,d] of beds)G.hedge(x,F+.51,z,w-.09,d-.09,.39);
+ // Painted guide lanes and skylight pools lead through both road arches.
+ for(const [n,s,t] of [[5.16,18.3,12.82],[45.9,57.8,51.1]]){
+   box(0,F+.013,(n+s)*.5,11.93,.019,s-n,0x3c474c);
+   for(const x of [-4.7,-2.26,.17,2.6,5.03]){
+     box(x,U-.324,(n+s)*.5,.23,.302,s-n,ink);
+     for(const k of [-1,1]){
+       box(x,U-.489,t+k*3.12,.431,.076,1.49,black);
+       box(x,U-.537,t+k*3.12,.293,.037,1.31,white);
+     }
+   }
+   for(const v of [-3.02,-.112,.112,3.02])
+     box(0,F+.03,t+v,31.94,.014,.074,v>1||v< -1?pale:0xeab64f);
+   for(const q of [-6,6]){
+     box(q,U-.318,(n+s)*.5,.173,.447,s-n,0x283d4c);
+     box(q,U-.535,(n+s)*.5,.253,.046,s-n,steel);
+     for(const z of [t-3.38,t+3.38]){
+       box(q*.497,U-.301,z,5.89,.186,.133,black);
+       box(q*.497,U-.417,z,5.89,.047,.253,steel);
+       box(q,U-.462,z,.279,.397,.363,ink);
+       box(q,U-.648,z,.287,.041,.326,gold);
+     }
+   }
+   // The braced concrete cheeks read from the garden through the van
+   // opening. The narrow strips sit against solid walls, not the lane.
+   const side=t<20?1:-1,at=t<20?s:n;
+   for(const q of t<20?[-5.96]:[-5.96,5.96]){
+     const p=at+side*.1,r=at+side*3.48;
+     for(const z of [p,r])box(q,F+1.72,z,.097,3.42,.184,steel);
+     beam([q,F+.15,p],[q,U-.307,r],.083,metal,.153);
+     if(q<0){
+       box(q-.031,F+1.82,p,.089,.23,.207,gold);
+       box(q-.031,F+.25,r,.089,.23,.207,gold);
+     }
+   }
+   for(const q of [-5,0,5])D.patch(q,F+.036,t,4.83,5.8,D.pool);
  }
- for(let z=8;z<58;z+=3.33)box(11.95,F+.021,z,.132,.014,1.82,pale);
- for(const [x,n,s] of [[-10,12,48],[9,9,39]])for(let z=n;z<s;z+=3.38)
-   box(x,F+.02,z,.104,.02,1.67,0xffc652);
- for(const [x,z,line] of [[7.33,6,8],[13.4,-3,58]])for(let j=0;j<line;j+=3)
-   box(x+j,F+.02,z,1.34,.02,.092,pale);
+ // Deep blue base, ochre stripe, steel lintels and pools of light
+ // distinguish the walkable service spine from the vehicle carriageways.
+ for(const [l,r,n,s] of sides){
+   for(const [y,h,col] of [[.36,.72,0x273f48],[.768,.096,0xc99327]]){
+     box((l+r)/2,F+y,(n+s)/2,r-l+.032,h,s-n+.032,col);
+   }
+ }
+ for(const z of entries){
+   for(const x of [-1.243,2.263]){
+     box(x,F+1.34,z,.172,2.68,.336,ink);
+     box(x,F+.728,z,.173,.176,.363,gold);
+   }
+   box(.51,F+2.58,z,3.622,.159,.328,black);
+   box(.51,F+2.445,z,1.27,.063,.21,white);
+   signpost(.51,F+2.968,z+(z<30?-.165:.165),3.16,'桥下通道','SERVICE   /   02',z<30?pi:0,'#ffe3a6');
+ }
+ paintBridgeGallery(K,D,cases);
+ // A red mesh service shutter closes only the blind recess. The
+ // illuminated back wall points to the open turn along the left side.
+ box(1.019,F+1.418,30.024,2.01,2.832,.107,black);
+ for(const a of [-1,1]){
+   box(1.03+a*.986,F+1.44,29.947,.1,2.88,.117,red);
+   for(let j=-4;j<=4;j++){
+     const x=j*.207,z=1-Math.abs(x);
+     beam([1.03+x-z*a,F+1.438-z,29.916],[1.03+x+z*a,F+1.438+z,29.916],.041,0xa72827);
+   }
+ }
+ box(1.03,F+2.85,29.94,2.11,.105,.18,red);
+ D.patch(.97,F+.021,29.07,2.04,1.94,D.shade);
+ signpost(5.534,F+2.33,31.06,2.63,'出口  →','EAST    /    LEDGE',-pi/2,'#ffe3a6');
+ // The walkway above the branch has its own light-blue fascia and
+ // a short second stair. Slim strips divide the sloped planting beds.
+ for(const z of [20.525,23.733]){
+   box(13.347,sill+1.09,z,.195,2.3,.125,ink);
+   box(13.396,sill+.55,z,.147,.304,.12,gold);
+ }
+ box(13.245,sill+2.167,22.13,.29,.118,3.254,ink);
+ box(13.087,sill+2.125,22.13,.087,.047,2.78,red);
+ box(13.41,sill+.027,22.13,.103,.039,2.991,0xf5a134);
+ box(11.045,house+.294,21.52,4.85,.12,6.68,ink);
+ box(11.045,house-.465,24.743,4.598,.793,.072,0x21687c);
+ box(11.045,house-.053,24.79,4.64,.106,.091,blue);
+ signpost(11.08,house-.512,24.8,2.72,'试车场','TEST   /   RAMP',0,'#97e1f4');
+ const slope=Math.atan2(sill-U,6.14);
+ for(const [z,d,c] of [[29.39,.152,steel],[31.11,1.32,0xa6acaa],[35.93,1.86,0xafb6aa],[37.195,.182,steel]]){
+   box(10.28,(U+sill)/2+.026,z,Math.hypot(6.14,U-sill),.03,d,c,0,slope);
+ }
+ for(const [q,z] of [[8.45,33.31],[10.63,33.19],[12.8,33.45],[12.1,29.95]]){
+   G.bush(q,U+(sill-U)*(q-7.21)/6.14,z,.83);
+ }
+ for(const [q,z] of [[-13.43,33.1],[-10.45,48.26],[8.1,39.17],[19,-10.83],[41.75,-7.5]]){
+   box(q,F+.014,z,3.61,.02,3.17,0x658551);
+   G.bush(q,F,z,1.6,true);
+ }
+ for(let t=8;t<58;t+=3.33)box(14.32,F+.022,t,.13,.022,1.82,pale);
+ for(let t=4;t<48;t+=3.38)box(-12.87,F+.02,t,.082,.02,1.67,0xffc652);
+ for(let t=13.4;t<71.4;t+=3)box(t,F+.02,-3,1.34,.02,.092,pale);
  for(let i=1;i<edges.length;i++){
    const [a,x]=edges[i-1],[b,u]=edges[i];
    for(const q of [-2.95,0,2.95])beam([x+q,F+.019,a],[u+q,F+.019,b],.041,q===0?pale:gold);

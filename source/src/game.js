@@ -1318,7 +1318,7 @@ function updateForm(dt){
    a.maxHp=healthLimit(owner,a.baseHp);
  }
  // Expand the movement radius only when clear. Never push the player out of
- // a corner as the skill ends. Stairs and ledges still use their original probes.
+ // a corner as the skill ends. Air grabs use the normal reach even while enlarged.
  const want=.36*p.size;
  if(want<=p.radius||L.can(p.x,p.z,p.y,want,null,p.low,p.highJump,p.airBoost))p.radius=want;
  // A player may finish a climb close to a wall while enlarged.
@@ -2133,6 +2133,13 @@ function movePlayer(dt){
    const fromX=p.x,fromZ=p.z;
    L.travel(p,p.vx*stride,p.vz*stride,a.bots);
    floor=L.ground(p.x,p.z,foot,p.y);
+   // Only enlarge the foot for a rim the giant actually stepped onto.
+   // Release it as soon as the normal foot reaches the top or leaves it.
+   if(p.rimHeight!==undefined){
+     if(p.onGround&&p.radius>foot&&p.rimHeight===p.y&&floor<p.y&&
+        L.ground(p.x,p.z,p.radius,p.y)===p.y)floor=p.y;
+     else p.rimHeight=undefined;
+   }
    if(p.onGround&&L.onGrade(p.y-floor,hypot(p.x-fromX,p.z-fromZ)))p.y=floor;
  }
  const dv=L.jump.gravity*dt;

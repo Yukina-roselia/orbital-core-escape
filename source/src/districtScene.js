@@ -329,12 +329,12 @@ function worksPavement(K,plan){
      ring(x,z,4.68,.76,'#4f6269');ring(x,z,5.12,.119,gold);
      for(const f of [-1,1])line(x-3.03,z+5.53*f,x+3.03,z+5.53*f,.19,light,[.47,.32]);
    }
-   rect(70,-46,9.8,12.05,'#4a5962');
+   rect(70,-46,9.8,3.05,'#4a5962');
    for(const f of [-1,1]){
-     line(74.9+f*4.47,-46,74.9+f*4.47,-34,.105,light);
-     line(74.9+f*.125,-46,74.9+f*.125,-34,.073,gold);
+     line(74.9+f*4.47,-46,74.9+f*4.47,-43,.105,light);
+     line(74.9+f*.125,-46,74.9+f*.125,-43,.073,gold);
    }
-   chevron(77.1,-37.5,Math.PI,light);
+   chevron(77.1,-44.7,Math.PI,light);
    bay(104.43,-36.9,7.49,7.9,'#596974');bay(105.44,-15.7,3.54,6.72,'#414c54');
    bay(80.61,-3.54,2.98,8.04,ink);bay(97.79,-42.7,2.99,8.02,ink);
    for(const z of [-24.97,-11.84])line(78,z,101.5,z,.12,'#f4edd6',[.38,.33]);
@@ -2614,12 +2614,17 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    // The loading ramp, return ramp and drawbridge approach share the
    // collision endpoints. The upper road leaves the service lane open.
    const upperRoad=-4.4,traffic=tile(0x627078,1,1,4.97),lane=0xffdc80;
-   box(74.9,upperRoad-.16,-2.5,9.8,.32,23,traffic);
+   const deckStart=-19,deckZ=(9+deckStart)/2,span=9-deckStart;
+   box(74.9,upperRoad-.16,deckZ,9.8,.32,span,traffic);
    for(const f of [-1,1]){
-     box(74.9+4.56*f,upperRoad-.43,-2.5,.44,.32,23,slate);
-     box(74.9+4.47*f,upperRoad+.006,-2.5,.107,.012,23,ivory);
-     box(74.9+.125*f,upperRoad+.006,-2.5,.079,.012,23,lane);
-     for(const z of [-13.55,4.5,8.25])box(74.9+4.74*f,upperRoad+.66,z,.11,.18,.38,amber);
+     box(74.9+4.56*f,upperRoad-.43,deckZ,.44,.32,span,slate);
+     const end=f<0&&plan.shore?-13:9;
+     box(74.9+4.47*f,upperRoad+.006,(deckStart+end)/2,.107,.012,end-deckStart,ivory);
+     if(f<0&&plan.shore)box(70.43,upperRoad+.006,4,.107,.012,10,ivory);
+     // The centre lines peel away towards the toll canopy at the crest.
+     const stop=plan.shore?-16.25:9;
+     box(74.9+.125*f,upperRoad+.01,(deckStart+stop)/2,.079,.012,stop-deckStart,lane);
+     for(const z of [-18.35,-13.55,4.5,8.25])box(74.9+4.74*f,upperRoad+.66,z,.11,.18,.38,amber);
    }
    for(const z of [-8.15,3.46])box(74.9,upperRoad-.53,z,9.69,.48,1.11,concrete);
    // Clip each stretch of the quay to its actual four survey points,
@@ -2663,16 +2668,11 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
          beam(deck(x,z,k),deck(u,v,k),.043,Math.abs(k)>1?ivory:lane,.083);
        }
      }
-     // Turn southwest into the two yellow guides coming from the tanks.
-     // The outer stripe follows the angled lip, clear of the open junction.
-     const [lipX,lipZ]=plan.approach.at(-2).outline[3]; // q=-4.9, t=-61
+     // A recessed rail bed picks up the industrial line at the canal.
+     // The road with the paired yellow lines approaches from the tanks.
+     const [lipX,lipZ]=plan.approach.at(-2).outline[3];
      const mouth=q=>[lipX+(q+4.9)*Math.SQRT1_2,upperRoad+.024,lipZ+(q+4.9)*Math.SQRT1_2];
      beam(deck(95.8,4.97,-3.52),mouth(-4.31),.043,ivory,.083);
-     for(const i of [-1,1]){
-       const join=[deck(95.8,4.97,i*.156),deck(95.56,6.59,i*.18),deck(95.19,7.82,i*.21),
-         mouth(i*.35)];
-       for(let j=1;j<join.length;j++)beam(join[j-1],join[j],.043,lane,.083);
-     }
      for(const z of [-32.73,-27.3]){
        for(const side of [-1,1])box(96.57+side*.52,-7.963,z,.222,.014,1.48,ivory,-side*.76);
      }
@@ -2862,11 +2862,13 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
    part('works');
    // The blue yard shuttles use the same collision dimensions on the
    // loading apron, the service lane and the high road.
-   function shuttle({x,z,w,d,base}){
+   function shuttle({x,z,w,d,base,slope=0}){
      const side=w>d,width=Math.min(w,d),length=Math.max(w,d),front=length/2;
-     const panel=(u,y,v,a,c,e,m)=>side?box(x-v,base+y,z+u,e,c,a,m):box(x+u,base+y,z+v,a,c,e,m);
-     const axle=(u,y,v,r,h,m)=>side?cyl(x-v,base+y,z+u,r,h,m,10,0,half):cyl(x+u,base+y,z+v,r,h,m,10,half);
-     const at=(u,y,v)=>new T.Vector3(side?x-v:x+u,base+y,side?z+u:z+v);
+     const tilt=-Math.atan(slope),rise=-Math.sin(tilt),run=Math.cos(tilt);
+     const Y=(y,v)=>base+y*run+v*rise,Z=(y,v)=>z+v*run-y*rise;
+     const panel=(u,y,v,a,c,e,m)=>side?box(x-v,base+y,z+u,e,c,a,m):box(x+u,Y(y,v),Z(y,v),a,c,e,m,0,0,tilt);
+     const axle=(u,y,v,r,h,m)=>side?cyl(x-v,base+y,z+u,r,h,m,10,0,half):cyl(x+u,Y(y,v),Z(y,v),r,h,m,10,half);
+     const at=(u,y,v)=>new T.Vector3(side?x-v:x+u,side?base+y:Y(y,v),side?z+u:Z(y,v));
      function hull(path,m){
        const tris=[];let last;
        for(const [v,r,y,h] of path){
@@ -2880,7 +2882,7 @@ async function buildNorthDistrict(K,G,plan,A,checkpoint){
        for(let i=1;i<7;i++)tris.push(last[0],last[i],last[i+1]);
        const g=new T.BufferGeometry().setFromPoints(tris);g.computeVertexNormals();mesh(g,m,0,0,0);
      }
-     patch(x,base,z,1.41*w,1.41*d);
+     if(!slope)patch(x,base,z,1.41*w,1.41*d);
      panel(0,.52,.34,width-.53,.423,length-.82,black);
      panel(0,.82,1.13,width-.11,.38,length-2.28,iron);
      panel(0,1.98,1.13,width-.12,2.14,length-2.44,0x224269);

@@ -67,7 +67,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      if(z>=-23){
        z-=tanks.oz;
        return x>=80.5&&x<=100.9&&z>=-42.6&&z<=4.3||
-              x>=70&&x<=80.6&&z>=-34&&z<=9;
+              x>=70&&x<=80.6&&z>=-43&&z<=9;
      }
      z-=factory.oz;
      return x>=79&&x<=109.5&&z>=-110&&z<=-85||
@@ -901,13 +901,25 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  }
  // Keep the low autonomous tug separate from its taller freight body.
  // Its rounded nose is cover at knee height and may be climbed.
- function freight(x,z,w,d,base){
+ function freight(x,z,w,d,base,slope=0){
    const side=w>d,l=x-w/2,r=x+w/2,n=z-d/2,s=z+d/2;
-   const cargo=solid('prop',l,side?r-2.34:r,side?n:n+2.34,s,base,base+3.36,'rig',false);
-   cargo.rounding=.15;
-   const pod=solid('prop',side?r-2.34:l,r,n,side?s:n+2.34,base,base+1.19,'rig',false);
-   pod.rounding=.36;pod.caseTop=true;
-   art.push({part,kind:'prop',style:'rig',vehicle:'shuttle',x,z,w,d,base,h:base+3.36});
+   if(slope){
+     // The tow pod is a landing. Keep its surface level across the two
+     // wheels, and fit the taller body to the rising road in short spans.
+     const split=n+2.34,top=base+(split-z)*slope+1.19;
+     const pod=solid('prop',l,r,n,split,base-slope*d/2,top,'rig',false);
+     pod.rounding=.28;pod.caseTop=true;
+     for(let i=0;i<5;i++){
+       const a=split+(s-split)*i/5,b=split+(s-split)*(i+1)/5;
+       solid('prop',l,r,a,b,base+(a-z)*slope,base+((a+b)*.5-z)*slope+3.36,'rig',false);
+     }
+   }else{
+     const cargo=solid('prop',l,side?r-2.34:r,side?n:n+2.34,s,base,base+3.36,'rig',false);
+     cargo.rounding=.15;
+     const pod=solid('prop',side?r-2.34:l,r,n,side?s:n+2.34,base,base+1.19,'rig',false);
+     pod.rounding=.36;pod.caseTop=true;
+   }
+   art.push({part,kind:'prop',style:'rig',vehicle:'shuttle',x,z,w,d,base,h:base+3.36,slope});
  }
  // The pressure shells have an open bore, including the two that face
  // down the southbound paint line. A ray can pass through either end.
@@ -1362,23 +1374,27 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      X(9,86,112,floor,-3.1,'perimeter');
    }else X(9,70,112,floor,-3.1,'perimeter');
    Z(70,-46,9,-12.12,floor,'pier');
-   rail(70,70.14,-46,-34,floor,'parapet');
-   rail(70,70.14,-14,9,floor,'parapet');
+   rail(70,70.14,-46,-43,floor,'parapet');
+   rail(70,70.14,-19,9,floor,'parapet');
    const pad=(l,r,n,s)=>slab(l,r,n,s,floor,'tankPad',false);
    // The loaded road climbs to the east drawbridge, above the service
    // road. The lower lane goes under the level span, never into the fill.
-   pad(70,80.6,-46,-34);pad(79.8,80.6,-34,-14);
-   pad(70,80.6,-14,9);
-   factoryGrade(70,79.8,-34,-14,floor,upper);
-   X(-14,70,79.8,floor,upper-.21,'pier');
-   slab(70,79.8,-14,9,upper,'tankRoad',false);
+   const riseStart=-43,crest=-19,slope=(upper-floor)/(crest-riseStart);
+   pad(70,80.6,-46,riseStart);pad(79.8,80.6,riseStart,crest);
+   pad(70,80.6,crest,9);
+   factoryGrade(70,79.8,riseStart,crest,floor,upper);
+   X(crest,70,79.8,floor,upper-.21,'pier');
+   slab(70,79.8,crest,9,upper,'tankRoad',false);
+   // Blue transporter on the inbound ramp. Leave the kerbside line and
+   // the opposing lane clear at the start of the drawbridge approach.
+   freight(72.56,-31.4,2.61,8.4,floor+(-31.4-riseStart)*slope,slope);
    // Westbound drawbridge branch z=10..22. The lower service lane
    // remains fenced against the water underneath the open upper turn.
    if(shore){
-     rail(70,70.14,-14,-13,upper,'parapet');
+     rail(70,70.14,crest,-13,upper,'parapet');
      rail(70,70.14,-1,9,upper,'parapet');
-   }else rail(70,70.14,-14,9,upper,'parapet');
-   for(const [n,s] of [[-14,-13.35],[-10.35,9]])rail(79.66,79.8,n,s,upper,'parapet');
+   }else rail(70,70.14,crest,9,upper,'parapet');
+   for(const [n,s] of [[crest,-13.35],[-10.35,9]])rail(79.66,79.8,n,s,upper,'parapet');
    slab(79.8,80.6,-13.35,-10.35,upper,'tankWalk');
    for(const z of [-13.35,-10.35])rail(79.74,80.6,z-.043,z+.043,upper);
    for(const z of [-8.15,3.46])for(const x of [70.74,79.14])
@@ -1386,7 +1402,7 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
    freight(72.4,4.35,2.73,7.72,upper);
    pack(78.39,3.09,1.61,1.86,1.18,upper);
    pack(78.34,3.09,1.3,1.46,1.02,upper+1.18);
-   item(72.31,-42.78,1.86,4.45,floor,.56,'rim');
+   item(71.62,-44.53,1.86,2.39,floor,.56,'rim');
    item(80.71,-35.64,1.42,3.43,floor,.56,'rim');
    // A planted verge sits down in the gap between the approach slope
    // and the pipe walk. Keep the upper crossover and service lane clear.

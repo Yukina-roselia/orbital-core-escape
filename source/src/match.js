@@ -221,7 +221,7 @@ function createMatch(L,name,invitation,events,operation=null){
  // Air grabs can end on new container roofs and the west stair opening
  // has changed. Core rooms need the same geometry on both devices.
  const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
-     (next!=='core'||p.bridgeLayout===6&&(!party||p.northRules===1));
+     (next!=='core'||p.bridgeLayout===7&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
@@ -320,7 +320,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;m.bridgeLayout=6;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=7;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -530,6 +530,16 @@ function createMatch(L,name,invitation,events,operation=null){
      L.airOK(x,z,y,L.ground(x,z,.362,y),high,boost)&&y+1.81-.56*low<=L.overhead(x,z,.358,y)+.08;
  }
  function validSizedPosition(b,x,y,z,low,now){
+   if(checkSizedPosition(b,x,y,z,low,now))return true;
+   // Positions arrive rounded to millimetres. A diagonal coastline can
+   // cut through that one cell. Test its corners with all the same rules.
+   if(L.extra.coast&&!L.extra.section(x,z,y)){
+     for(const u of [x-.0005,x+.0005])for(const v of [z-.0005,z+.0005])
+       if(L.extra.section(u,v,y)==='coast'&&checkSizedPosition(b,u,y,v,low,now))return true;
+   }
+   return false;
+ }
+ function checkSizedPosition(b,x,y,z,low,now){
    // Only host-confirmed effects can extend horizontal take-off reach.
    // Include a final landing after the buff, never grant extra movement credit.
    const small=b.form===-1||b.shrinkReady>now+formSkill.cooldown-formSkill.duration-1.2;
@@ -589,8 +599,10 @@ function createMatch(L,name,invitation,events,operation=null){
      // Only a kill resolved here on the host can raise the speed limit.
      const boosted=Math.max(0,Math.min(now,b.rushEnd)-Math.max(b.last,b.rushEnd-guerrilla.duration));
      const cable=L.extra.coast?.cable;
-     const riding=rate<1&&cable&&(cable.contains(x,y,z)||cable.contains(u,h,w));
-     const travel=Math.hypot(x-u,z-w)/(8.3*(riding?1:rate));
+     // Use the cable's speed only while crossing its measured corridor.
+     // A mixed foot/ride snapshot can straddle the mount or dismount.
+     const riding=cable&&(cable.contains(x,y,z)||cable.contains(u,h,w));
+     const travel=Math.hypot(x-u,z-w)/Math.max(8.3*rate,riding?cable.speed:0);
      const cost=Math.max(travel-(guerrilla.speed-1)*Math.min(boosted,travel/guerrilla.speed),Math.abs(y-h)/12);
      if(cost>budget)return;
      // Position is rounded to a millimetre on the wire. Test both sides
@@ -825,7 +837,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:6});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:7});
      }
    }
  }

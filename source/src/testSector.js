@@ -352,7 +352,7 @@ function createTestSector(S){
      for(let j=0;j<3;j++)B(37.095,1.94+j*.09,z,.046,.043,.6,steel);
      B(37.096,1.32,z+.28,.053,.34,.064,i===2?blue:zinc);
    }
-   for(const y of [.22,.91])B(34.2,y,76.1,1.64,.4,2.81,navy);
+   for(const y of [.22,1.01])B(34.2,y,76.1,1.64,.4,2.81,navy);
    for(const k of [-1,1]){
      B(34.2,.62,76.1+1.11*k,1.18,1.14,.38,yellow);
      cylinder(34.17,.43,76.1+k*1.02,.43,1.7,ink,12,half);

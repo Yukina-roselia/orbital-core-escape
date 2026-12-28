@@ -132,7 +132,7 @@ function createCoast(zones,{begin,solid,surface,stairs,solids}){
  const diagonal=-Math.PI/4,track=siteFrame(51.6,51.6,diagonal);
  const pier=siteFrame(13,14);
  const testing=siteFrame(...track.point(16.1,-1.7),diagonal,30,50);
- const launch=siteFrame(...track.point(0,109),diagonal,-42,88);
+ const launch=siteFrame(...track.point(0,128.5),diagonal,-42,88);
  add('westShore','#82d3ed',createWestShore);
  add('westService','#82d3ed',S=>createServiceRoad(S,false));
  add('eastService','#69ddec',S=>createServiceRoad(S,true));
@@ -159,7 +159,7 @@ function createCoast(zones,{begin,solid,surface,stairs,solids}){
    if(!a&&cable.contains(x,y,z))return ids.get('码头 · 滑索平台');
    return a?ids.get(a.zone(x,z,y))??ids.get(a.names[0]):ids.get('中心花园');
  }
- const cable=harbourLine(launch.point(-46.8,91.75),pier.point(-41,71.5));
+ const cable=harbourLine(launch.point(-46.8,51.3),pier.point(-41,71.5));
  return {sea,base,regions,areas,region,level,zone,cable,track,breakAt:railBreak.center,
    // The 30 cm patrol grid cannot resolve the hairline gaps between the
    // torn shoulders. Keep the AI on the continuous centre deck here.
@@ -184,12 +184,12 @@ function quayEdges(points){
 // The harbour zip connects two raised landings above the water. It has
 // no invisible road. A peer can only occupy the actual straight corridor.
 function harbourLine([x,z],[u,v]){
- const dx=u-x,dz=v-z,dist=Math.hypot(dx,dz),duration=dist/8.2,y=-3.74;
+ const dx=u-x,dz=v-z,dist=Math.hypot(dx,dz),speed=10.35,duration=dist/speed,y=-3.74;
  const height=t=>{
    const q=Math.max(0,Math.min(1,(t-.075)/.81));
    return y-.56*4*q*(1-q);
  };
- return {x,z,u,v,y,dist,duration,height,
+ return {x,z,u,v,y,dist,speed,duration,height,
    near(p){
      if(Math.abs(p.y-y)>.14)return 0;
      return Math.hypot(p.x-x,p.z-z)<1.84?1:Math.hypot(p.x-u,p.z-v)<1.84?-1:0;
@@ -436,13 +436,47 @@ function createWaterfront(S,T){
  const {slab,plaza,rail,prop,crate,grade}=S;
  const b=-7.34,stone=0xa2a79f,trim=0x3a5460,mint=0x46ab9a;
  // Both ends meet the same western edge of the diagonal viaduct.
- const end=T.ox+T.oz-16*Math.SQRT2,south=T.Z(-16,53),landing=end-41;
+ const end=T.ox+T.oz-16*Math.SQRT2,landing=end-41;
  slab(-25,24,31,landing,b,stone);
  slab(24,27,31,33,-5,stone);
  rail(24,31,24,33,-5,mint);
  grade(24,28,33,landing,-5,b);
  slab(28,33,33,landing,b,stone);
- plaza([[-25,landing],[41,landing],[end-south,south],[-25,65]],b,0x788387);
+ // The road climbs onto the long promenade. Both planted wings and the
+ // broad central steps meet its level lip. Cut away the old flat ground
+ // underneath so walking, flying shots and the nav grid see one surface.
+ const garden={l:-13.65,r:25.02,n:42.8,ridge:44.68,front:47.14,s:50.8,high:b+.8,
+   landings:[],beds:[],tiers:[],trunks:[],rims:[]};
+ const {l,r,n,ridge,front,s,high}=garden;
+ const [cx,cz]=T.point(-16,53),cut=T.point(-9,53),toe=T.point(-9,60),west=[-6,84];
+ plaza([[-25,landing],[41,landing],[end-n,n],[-25,n]],b,stone);
+ slab(-25,l,n,s,b,stone);
+ plaza([[r,n],[end-n,n],[end-s,s],[r,s]],b,stone);
+ plaza([[-25,s],[end-s,s],[cx,cz],west,[-25,65]],b,0xafa99d);
+ // The bevel is concave at the bridge foot. Keep it as two convex quays.
+ plaza([[cx,cz],cut,toe,west],b,0xafa99d);
+ const turf=(left,right,top,bottom,a,c)=>{
+   const f=grade(left,right,top,bottom,a,c,'z',false,false);
+   garden.landings.push(f);
+ };
+ turf(l,r,n,ridge,b,high);
+ slab(l,r,ridge,front,high,0x757e81);
+ // The two grassy banks taper at slightly different angles.
+ slab(l,-7.55,front,front+.24,high,0x757e81);
+ turf(l,-7.55,front+.24,s,high,b);
+ S.steps(-7.55,8.14,front,s,high,b,5,'z',false,0xc9c5b8);
+ turf(8.14,r,front,s,high,b);
+ for(const [edge,dir] of [[l,-1],[r,1]]){
+   const start=dir===1?n+1.18:n-.29;
+   // Keep x=26 clear all the way down from the H4 ramp. A single
+   // narrow ledge here gives access to the crest from the side road.
+   const shelves=dir===1?[[.5,start,s+.12,b]]:
+     [[1.35,start,s+.16,b],[.58,Math.max(start+.96,n+1.01),s-1.67,b+.4]];
+   for(const [w,z1,z2,base] of shelves){
+     const bed=prop(edge+dir*w/2,(z1+z2)/2,w,z2-z1,base,.4,false);
+     garden.tiers.push(bed);
+   }
+ }
  grade(-48,-44,29,41,-6.14,b);
  slab(-48,-25,41,44,b,0x626e74);
  // The loading court shares its entire east edge with the garden.
@@ -459,16 +493,63 @@ function createWaterfront(S,T){
  rail(-48,41,-48,44,b,mint);
  rail(-40,44,-25,44,b,mint);
  rail(-25,44,-25,51,b,mint);rail(-25,59,-25,65,b,mint);
- rail(-25,65,end-south,south,b,mint);
- prop(-5.2,42.46,7.08,7.08,b,.51,false).rounding=3.54;
- prop(-5.2,42.46,1.84,1.84,b+.51,3.99,false).rounding=.92;
- const lawns=[[-20.6,46.56,3.94,1.46],[-13,33.75,3.14,1.36],[10.18,43.8,1.98,6.72],[-10.23,50,3.29,1.63],[8.75,50,3.73,1.67],
-   [-20.06,60,6.3,1.97],[-6.2,63.1,2.32,5.34],[6.3,69.9,2.16,4.04],[23,45.62,8.2,2.24],[27.32,49.3,1.87,5.5],[15,58.84,8.31,1.74]];
- for(const [x,z,w,d] of lawns){
-   prop(x,z,w,d,b,.64,0x798a7e);
-   prop(x,z,.25,.25,b+.64,3.8,false);
+ rail(-25,65,...west,b,mint);rail(...west,...toe,b,mint);
+ // Share the actual curved perimeter between the shallow pool, its inner
+ // spillway and the collision survey. Each ledge is a normal walking step.
+ function island(points,base,height){
+   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]);
+   const l=Math.min(...xs),r=Math.max(...xs),n=Math.min(...zs),s=Math.max(...zs);
+   const q=prop((l+r)/2,(n+s)/2,r-l,s-n,base,height,false);
+   // Keep the exact extrema for vertical shots on a straight edge.
+   // Centre ± half-width may round inward by one floating-point unit.
+   q.x1=l;q.x2=r;q.z1=n;q.z2=s;
+   q.outline=points;q.edges=quayEdges(points);
+   return q;
  }
- const vans=[[-15.6,37.81,8.6,2.78],[20.23,51,9.63,2.79],[-.6,59.3,2.79,10.38],[30.36,40.15,2.8,7.96]];
+ for(const scale of [1,.54]){
+   const corners=[[-14.26,52.62],[21.12,52.62],[5.85,60.76]].map(([x,z])=>
+     [4.5+(x-4.5)*scale,55.5+(z-55.5)*scale]);
+   const ring=[];
+   for(let i=0;i<3;i++){
+     const [x,z]=corners[i],[u,v]=corners[(i+2)%3],[a,c]=corners[(i+1)%3];
+     for(let j=0;j<=6;j++){
+       const t=j/6,h=.2*(1-t)**2,k=.2*t*t;
+       ring.push([x+h*(u-x)+k*(a-x),z+h*(v-z)+k*(c-z)]);
+     }
+   }
+   garden.rims.push(island(ring,scale===1?b:b+.43,scale===1?.43:.39));
+ }
+ // Low angular turf beds framing the diagonal road to the pier. Leave
+ // wide crosscuts at both tunnel mouths and at the return to the steps.
+ for(const corners of [
+   [[-21.8,48.17],[-16.29,43.04],[-16.29,50.86],[-21.8,50.86]],
+   [[-10.6,63.96],[.69,63.96],[.69,65.06],[-7.72,71.25],[-10.6,68.84]],
+   [[-5.4,72.23],[1.86,66.97],[1.86,71.86],[-3.59,76.4],[-5.4,75.3]],
+   [[-7.46,75.53],[-1.16,80.39],[-1.16,83.33],[-7.46,80.76]]
+ ])garden.beds.push(island(corners,b,.31));
+ const lawns=[[-13,33.62,3.14,1.36],[-20.86,60.02,5.42,1.52],[-19.37,64.39,4.73,1.42],
+    [21.72,54.37,3.91,1.29],[15.92,60.48,3.88,1.25],[4.54,71.73,2.73,1.34],[-.58,77.91,2.94,1.29]];
+ for(const [x,z,w,d] of lawns)prop(x,z,w,d,b,.51,0x8e968e);
+ // Place the branching lights in the planted verges. Keep the stairs,
+ // H4 approach and lanes through both bridge openings unobstructed.
+ garden.lamps=[[-13.94,46.4,.8],[25.27,46.4,.4],[17.31,60.48,.51],[-18.59,60.02,.51],[.4,77.91,.51]];
+ for(const [x,z,top] of garden.lamps)prop(x,z,.135,.135,b+top,5.42,false);
+ garden.signs=[[-24.57,46.92,'←  码头','PIER   /   03',Math.PI/2],
+   [21.67,54.37,'←  上桥','EAST LIFT BRIDGE',Math.PI],[-25.7,40.14,'离心   →','H3   /   WEST',Math.PI/2]];
+ for(const [x,z,,,yaw] of garden.signs){
+   const w=yaw===Math.PI?1.73:.05,d=yaw===Math.PI?.05:1.73;
+   prop(x,z,.139,.139,b,2.54,false);
+   S.beam(x-w,x+w,z-d,z+d,b+2.298,b+3.142,false);
+ }
+ for(const [x,z,top,h] of [[-17.82,48.43,.31,6.83],[-9.3,66.05,.31,6.36],[-2.28,72.76,.31,7.41],
+    [-4.87,79.66,.31,6.85],[-20.85,60.02,.51,6.77],[12.96,61.32,0,7.42],[5.55,70,0,7.43],
+    [24.53,52.53,0,7.1],[29.58,43.28,0,6.88],[-16.19,39.94,0,6.58]]){
+   const trunk=prop(x,z,.39,.39,b+top,h*.73,false);trunk.rounding=.195;
+   garden.trunks.push([x,z,top,h]);
+ }
+ // The H4 truck stops just short of the ramp. The central lane between
+ // the fountain and the loading yard is no longer walled by trailers.
+ const vans=[[-15.6,37.81,8.6,2.78],[19.42,32.56,8.86,2.55],[-13.82,68.91,2.79,9.86]];
  for(const [x,z,w,d] of vans)prop(x,z,w,d,b,3.26,false).rounding=.22;
  const cars=[[-16.6,55.2],[17.22,36.1],[9,63.28]];
  for(const [x,z] of cars){
@@ -477,13 +558,14 @@ function createWaterfront(S,T){
    prop(x,z,4.42,1.94,b,1.075,false).rounding=.21;
    prop(x-.155,z,2.42,1.94,b+1.075,.53,false).rounding=.13;
  }
- for(const [x,z,w,d,h] of [[-12,57.32,2.1,2.24,1.14],[-8.4,55,3.3,2.78,1.42],[19,40.9,2.1,2.7,1.31],
-    [6.6,36,2.7,2.2,1.28],[4.3,68.1,1.86,1.92,1.74],[18.94,58.24,2.16,2.7,1.44],[42.95,35.21,1.58,1.6,1.32]])
+ for(const [x,z,w,d,h] of [[-12,57.32,2.1,2.24,1.14],[-7.1,61.21,3.3,2.78,1.42],[10.9,39.9,2.1,2.7,1.31],
+    [10.4,32.63,2.7,2.2,1.28],[3.8,67.7,1.86,1.92,1.74],[18.94,58.14,2.16,2.7,1.44],[42.95,35.21,1.58,1.6,1.32]])
    crate(x,z,w,d,b,h,0x607280);
  const names=['中心花园','码头 · 东桥','离心 · 南坡','黑室 · 花园路','离心 · 装卸坪'];
  return {names,zone(x,z){return names[x<=-24&&z<=41?(x< -44?2:4):x< -25?1:x>25?3:0]},
-   points:[['中心花园',1,42,b],['离心南坡',-46,35,-6.74],['离心装卸坪',-35,36.6,b],['码头东桥',-28,42,b],['花园东路',28,45.1,b]],
-   draw:(K,G,D)=>paintWaterfront(K,G,D,lawns,vans,cars)};
+   points:[['中心花园',1,42,b],['离心南坡',-46,35,-6.74],['离心装卸坪',-35,36.6,b],['码头东桥',-28,42,b],['花园东路',28,45.1,b],
+     ['花园台阶',1,46.16,high],['喷泉东路',21,51.95,b],['花园南岸',.13,82.11,b]],
+   garden,draw:(K,G,D)=>paintWaterfront(K,G,D,lawns,vans,cars,garden)};
 }
 
 function createEastShore(S,T){
@@ -515,14 +597,14 @@ function createEastShore(S,T){
  beam(60.9,61.1,21.9,27.1,.66,4,false);
  for(const z of [21.83,27.17])beam(60.8,61.2,z-.156,z+.156,-5.38,-.56,trim);
  crate(47.91,30.46,1.52,1.28,b,1.32,0x48728b);
- // A sweeping western exit for the bridge and two separate terminal
- // decks on the south bank. A flight connects the high and low roads.
- const [l,n]=T.point(-4.9,-61),[r,s]=T.point(4.9,-61);
- const bend=[[l,n],[97,3.25],[101.2,5.4],[107,10],[107,19.75],[r,s]];
- plaza(bend,U,deck,2);
- plaza([[r,s],[107,19.75],[107,22]],U,deck,2);
- rail(101.2,5.4,107,10,U);
- rail(r,s,107,22,U);
+ // The canal freight track meets the two traffic lanes at the booth.
+ // Partition the deck at the actual material seam, not down the roadway.
+ const [l,n]=T.point(-4.9,-61),edge=T.point(4.9,-61),[r,s]=T.point(10.85,-61);
+ plaza([[l,n],[97,3.25],[101.2,5.4],edge],U,0x455564,2);
+ plaza([edge,[101.2,5.4],[107,10],[107,19.75],[r,s]],U,0x606a70,2);
+ plaza([[r,s],[107,19.75],[107,22]],U,0x606a70,2);
+ rail(101.2,5.4,107,10,U,0x9caab0);
+ rail(r,s,107,22,U,0x9caab0);
  slab(107,116.8,32,41.5,U,deck,2);
  slab(113,125,32,44,y,deck);
  rail(107,32,107,41.5,U);rail(107,41.5,116.8,41.5,U);
@@ -543,26 +625,35 @@ function createEastShore(S,T){
 const brokenTrackHalfWidth=3.24;
  // Measured along the 225° track from its origin. Share the four joints
  // between the ramp, the torn perimeter, the stranded pod and the HUD.
-const railBreak={start:64,down:73,center:75,up:77,end:90};
+const railBreak={start:64,down:73,center:75,up:77,end:90,sag:3.6};
 function createRailway(S){
  const {slab,plaza,wall,crate,prop,beam,rail,steps,grade}=S;
  const F=-7.34,U=-3.74,Y=-4.4,metal=0x455564,ash=0x6c7e86,steel=0x9caab0,orange=0xefaa32;
- const cap=(a,b,n,s,y)=>slab(a,b,n,s,y,metal,2);
- // The fixed landing widens on both sides of the curved road. Keep the
- // original grade exactly between -47 and -31, inside the narrower span.
- const landing=[[4.9,-61],[6.42,-58.65],[6.42,-54.35],[4.9,-52.5]];
- const span=brokenTrackHalfWidth,low=U-1.68,booth=-19.23;
+ const cap=(a,b,n,s,y,c=metal)=>slab(a,b,n,s,y,c,2);
+ const span=brokenTrackHalfWidth,low=U-railBreak.sag,booth=-50.45;
  const {start,down,center,up,end}=railBreak;
- const towers=[[-47.65,Y,1],[-26.85,U,-1]];
- const profile=[[-61,-52.5,Y,Y,4.9],[-52.5,-47,Y,Y,4.9],[-47,-31,Y,U,4.9],
-   [-31,-22,U,U,4.9],[-22,start,U,U,6],[start,down,U,low,span],[down,up,low,low,span],
-   [up,end,low,U,span],[end,109,U,U,6]];
- plaza([...landing,...landing.slice().reverse().map(([q,t])=>[-q,t])],Y,metal,2);
- for(const [n,s,a,b,w] of profile.slice(1)){
+ // The north checkpoint stands BETWEEN the guideway and the road. At
+ // the fork only the guideway climbs. The road drops to the test yard.
+ const fork=-27.6,foot=-14;
+ const profile=[[-61,fork,Y,Y,4.9],[fork,foot,Y,U,6],[foot,start,U,U,6],
+   [start,down,U,low,span],[down,up,low,low,span],[up,end,low,U,span]];
+ for(const [n,s,a,b,w] of profile){
    if(a===b)cap(-w,w,n,s,a);
    else grade(-w,w,n,s,a,b,'z',0x566877,w!==span).story=2;
  }
- for(const i of [-1,1])rail(i*5.94,end,i*5.94,109,U);
+ cap(4.9,10.85,-61,fork,Y,0x606a70);
+ cap(-6,-4.9,fork-2.5,fork,Y);
+ const road=grade(6,10.85,fork,foot,Y,F,'z',0x606a70);
+ road.closed=true;road.closedTo=Y;road.story=2;
+ // A small lookout outside the parapet over the circular tank gallery.
+ cap(10.85,13.33,-52.5,-49.6,Y,0x858b86);
+ rail(10.79,-61,10.79,-52.5,Y,steel);
+ rail(10.79,-49.6,10.79,fork,Y,steel);
+ rail(10.85,-52.5,13.33,-52.5,Y);rail(10.85,-49.6,13.33,-49.6,Y);
+ rail(13.33,-52.5,13.33,-49.6,Y);
+ rail(-4.84,-61,-4.84,fork-2.5,Y,steel);
+ rail(-5.94,fork-2.5,-4.84,fork-2.5,Y,steel);
+ rail(-5.94,fork-2.5,-5.94,fork,Y,steel);
  const fractures=[];
  // Retain one continuous running surface between the snapped outer plates.
  // Each piece has a ragged outside edge and a flush join at the track.
@@ -592,68 +683,139 @@ function createRailway(S){
  const {c,s,u,v}=pod.orient;
  plaza([[-u,-v],[u,-v],[u,v],[-u,v]].map(([a,b])=>
    [pod.x+a*c+b*s,pod.z-a*s+b*c]),low,false,2);
- for(const i of [-1,1]){
-   const x=i*4.84,u=i*5.94;
-   for(let j=1;j<landing.length;j++){
-     const [a,n]=landing[j-1],[b,s]=landing[j];
-     rail(i*(a-.06),n,i*(b-.06),s,Y);
-   }
-   rail(x,-52.5,x,-47,Y);rail(x,-31,x,-22,U);
-   rail(x,-22,u,-22,U);
-   for(const [a,b] of i<0?[[-22,7],[11,start]]:[[-22,-12],[-8,53],[58,start]])rail(u,a,u,b,U);
-   for(const [z,h] of towers)prop(i*4.5,z,.65,.95,h,2.2,orange);
+ // A glazed checkpoint and the single broad yellow cantilever seen
+ // from the north ramp. Leave the road and both shoulders independent.
+ wall(2.65,4.86,booth-1.79,booth+1.79,Y,Y+2.85,0x273957);
+ beam(1.66,5.96,booth-2.83,booth+2.83,Y+3.22,Y+3.51,steel);
+ prop(3.42,booth+2.17,1.02,.64,Y,1.23,orange);
+ const vehicles=[
+   [6.33,Y,-54.39,1.94,4.42,true],
+   [-10.86,F,10.49,8.52,2.79,false],
+   [-11.85,F,26.5,1.94,4.42,true]
+ ];
+ for(const [x,h,t,w,d,car] of vehicles){
+   if(!car){prop(x,t,w,d,h,3.26,false).rounding=.22;continue}
+   prop(x,t,w,d,h,1.075,false).rounding=.21;
+   prop(x,t+.155,1.94,2.42,h+1.075,.53,false).rounding=.13;
  }
- // A small bridge watch station, a service lorry and pressure clamps.
- for(const [x,z,w,d,h] of [[3.86,-42.7,1.36,1.25,1.19],[-3.91,-19.45,2.08,2.4,1.2],
-    [-4.21,-.15,2.34,4.44,1.3],[4.21,10.25,2.63,4.48,1.24],[-4.58,34,1.9,2.4,1.8],
-    [4.46,41.6,2.47,2.44,1.08],[-4.8,58.23,1.7,4.42,1.13],[3.88,93.1,2.32,2.17,1.64]]){
-   crate(x,z,w,d,z<-31?Y+.66*(z+47)/16:U,h,z<0?0x577a8b:0x596471);
+ const stacks=[
+   [10,-53.76,1.26,1.99,Y,1.26,2],[-3.82,-54.4,1.51,2.03,Y,1.1,1],
+   [-4.84,-8.9,1.68,2.03,U,1.2,2],[-4.99,-4,1.26,2.59,U,1.08,1],
+   [-4.8,3.1,1.67,2.34,U,1.11,1],[-4.97,19.87,1.42,2.05,U,1.13,2],
+   [-4.97,26.46,1.35,2.08,U,1.06,2],[5.18,41.53,1.37,2.11,U,1.09,1],
+   [-4.82,36.4,1.61,2.27,U,1.16,1],[-4.92,53.85,1.42,1.89,U,1.13,1],
+   [4.87,56.25,1.63,1.48,U,1.16,1],
+   [-3.91,6.93,2.43,1.78,F,1.18,2],[3.63,6.92,1.88,1.79,F,1.16,1],
+   [-2.2,56.06,2.41,1.94,F,1.11,2],[2.28,56.17,2.44,1.88,F,1.11,1]
+ ];
+ for(const [x,t,w,d,b,h,count] of stacks)for(let j=0;j<count;j++)
+   crate(x,t,w,d,b+j*h,h,j?0xa6a398:0x485762);
+ const saddles=[4.68,26.43,43.67,60.55];
+ for(const t of saddles)for(const i of [-1,1])prop(i*2.04,t,.85,1.41,U,1.91,false);
+ for(const [a,b] of [[6.65,15.75],[16.84,21.81],[45.73,52.42],[53.7,58.54]]){
+   for(const i of [-1,1])prop(i*1.79,(a+b)/2,.52,b-a,U,.83,0xafb4b4);
  }
- wall(3.16,5.7,booth-1.97,booth+1.96,U,U+3.12,0x247a9b);
- beam(3.01,5.85,booth-2.12,booth+2.11,U+3.12,U+3.38,steel);
- prop(-4.31,24.63,2.37,7.13,U,3.06,false);
- for(const t of [17.5,45,61.08])for(const i of [-1,1]){
-   prop(i*4.57,t,1.03,1.6,U,2.61,false);
- }
- for(const [n,s] of [[-15,-3],[12,21],[29,37],[46,55]]){
-   wall(-6,-5.78,n,s,U,U+2.1,0xa6b3ba);
-   beam(-5.77,-5.74,n,s,U+1.28,U+1.53,0xe67832);
- }
- // Plaza below the deck with a through tunnel and a service alcove.
+ const screens=[[-6.93,22.05],[24.6,61.7]];
+ for(const [n,s] of screens)wall(-5.99,-5.76,n,s,U,U+2.42,0x46525a);
+ rail(-5.94,foot,-5.94,screens[0][0],U,steel);
+ rail(5.94,foot,5.94,-12,U,steel);
+ rail(5.94,-8,5.94,18.3,U,steel);
+ rail(5.94,37.35,5.94,start,U,steel);
+ rail(-5.94,61.7,-5.94,start,U,steel);
+ // Lower pavement. Two full-width road underpasses continue to the
+ // west garden and the test-stand gates. Do not fence the southern fill.
  slab(-16,14,-15.5,53,F,ash);
  plaza([[-16,-15.5],[-11.5,-20],[14,-20],[14,-15.5]],F,ash);
  slab(-9,14,53,60,F,ash);
- // Join the northern and western workshop thresholds edge-to-edge.
  slab(14,72.1,-7,-1.7,F,ash);
  slab(14,16.1,-1.7,60,F,ash);
  plaza([[14,-20],[25,-20],[50,-7],[14,-7]],F,ash);
- for(const [a,b] of [[-6,25]])rail(a,-20,b,-20,F);
+ rail(-6,-20,6,-20,F);rail(10.85,-20,25,-20,F);
  rail(25,-20,50,-7,F);rail(50,-7,72.1,-7,F);rail(72.1,-7,72.1,-1.7,F);
- rail(-16,53,-9,53,F);rail(-9,53,-9,60,F);rail(-9,60,16.1,60,F);
- rail(16.1,51.3,16.1,60,F);
- // Keep the space below the moving deck fully playable.
- for(const i of [-1,1])for(const z of [-17,-3,6,14,24,39,50,58.8]){
-   if(i>0&&z===50)continue;
-   prop(i*4.62,z,1.14,1.17,F,U-F-.21,steel);
- }
- for(const [x,n,s] of [[-5.38,-3,5],[-5.38,11.5,19],[-5.38,25.5,30],[-5.38,37.5,44],
-     [5.38,-5,10],[5.38,20,31],[5.38,37.5,48],[-.53,10,16],[-.53,27.4,35.5]]){
-   wall(x-.28,x+.28,n,s,F,U-.23,0x486670);
-   for(const dir of [-1,1])beam(x+dir*.29-.014,x+dir*.29+.014,n,s,F+.85,F+1.22,0xe2aa3c);
- }
- wall(-5.1,5.1,43.95,44.32,F,U-.2,0x283e49);
- for(const [x,z,w,d,h] of [[-9.1,1.73,3.48,1.86,1.36],[-12.1,18,2.1,2.65,1.25],[-3.12,15.03,1.95,2.1,1.36],
-     [3.72,25.7,1.49,1.55,1.48],[-2.75,36.4,2.63,1.7,1.42],[1.84,41.47,2.58,1.69,1.19],
-     [11.22,11,1.72,2.33,1.41],[-12.18,45.4,2.24,2.23,1.46],[18,-6.8,3.06,2.43,1.62],
-     [24,-6,2.27,2.54,2.23],[34,-5.31,3.06,2.9,1.3],[57,-5.56,2.67,2.23,1.73]])crate(x,z,w,d,F,h,0x465865);
- steps(-13,-6,7,11,F,U,20,'x');
+ rail(-9,60,16.1,60,F);rail(16.1,51.3,16.1,60,F);
+ for(const [x,n] of [[-4.92,-16.84],[-4.92,-4.12],[4.92,-4.12],[-4.92,58.64],[4.92,58.64]])
+   prop(x,n,1.02,1.14,F,U-F-.39,steel);
  steps(6,13,-12,-8,U,F,20,'x');
- const bank=grade(6,10.5,40,53,F,U,'z',0x74975b);
- bank.story=2;bank.closed=true;bank.closedTo=F+2.4;
- const back=40+13*2.4/(U-F);
- wall(6,10.5,back-.51,back,F,F+2.06,0x455769);
- cap(6,10.5,53,58,U);
- rail(10.5,53,10.5,58,U);rail(6,58,10.5,58,U);
+ for(const [x,z,w,d,h] of [[-9.1,1.73,3.48,1.86,1.36],[-12.1,36.1,2.1,2.65,1.25],
+      [-12.18,41.4,2.24,2.23,1.46],[18,-6.8,3.06,2.43,1.62],[24,-6,2.27,2.54,2.23],
+      [34,-5.31,3.06,2.9,1.3],[57,-5.56,2.67,2.23,1.73]])crate(x,z,w,d,F,h,0x465865);
+ const beds=[[-2.56,16.19,3.63,1.11],[4.63,16.19,2.15,1.11],
+   [-3.38,46.86,3.79,1.15],[4.44,46.86,2.28,1.15],[4.34,56.91,2.22,1.24],
+   [-6.69,20.36,1.33,2.72],[-6.77,34.2,1.31,4.64]];
+ for(const [x,t,w,d] of beds)prop(x,t,w,d,F,.51,0x617177);
+ // The landing above the car is reached by two parallel flights, not
+ // one transverse stair. The outer run starts just under the platform.
+ const mid=(F+U)/2;
+ cap(-10.2,-6,22.05,24.6,U,steel);
+ cap(-10.2,-6,28.2,30.5,mid,steel);
+ // There is less than a standing height below the half-landing and
+ // upper run. Close the plinth while leaving the approach arch open.
+ wall(-10.2,-6,28.2,30.5,F,mid-.2,0x414f59);
+ wall(-8.1,-6,24.6,28.2,F,mid,0x414f59);
+ steps(-10.2,-8.1,24.6,28.2,F,mid,10);
+ steps(-8.1,-6,24.6,28.2,U,mid,10);
+ for(const [a,b,h] of [[22.05,24.6,U],[28.2,30.5,mid]]){
+   rail(-10.2,a,-10.2,b,h);
+   const z=a===22.05?a:b;rail(-10.2,z,-6,z,h);
+ }
+ rail(-10.2,24.6,-8.1,24.6,U);rail(-6,28.2,-6,30.5,mid);
+ for(const z of [22.16,30.39])for(const x of [-10.09,-6.13])
+   prop(x,z,.169,.169,F,(z<26?U:mid)-F-.18,metal);
+ // A solid abutment surrounds the narrow dogleg, so both entrances
+ // really break line of sight. Yellow waist stripes follow these faces.
+ const sides=[];
+ const bank=(l,r,n,s,h=U-.2)=>{
+   wall(l,r,n,s,F,h,0x485860);
+   sides.push([l,r,n,s]);
+ };
+ bank(-5.94,5.94,4.26,5.16);
+ bank(-5.94,-1.24,18.3,30.08);
+ bank(-5.94,2.06,30.08,36.72);
+ bank(-5.94,-1.24,36.72,45.9);
+ // The retaining wall steps down with the apron. A full-height box
+ // here intersects both return routes at the corridor's east wall.
+ bank(2.26,8.96,18.3,24.73);
+ bank(2.26,7.21,24.73,26.69);
+ bank(5.56,7.21,26.69,32.61);
+ bank(5.56,7.21,36.25,37.35);
+ bank(5.56,5.94,37.35,40.11);
+ bank(7.21,8.96,24.73,32.61,U-.6);
+ bank(7.21,8.96,36.25,37.35,U-.6);
+ bank(2.26,5.94,40.11,45.9);
+ const entries=[18.3,45.9];
+ for(const t of entries)beam(-1.24,2.26,t-.13,t+.13,F+2.55,U-.2,0x18202b);
+ const cases=[
+   [1.57,22,1.19,1.54,1.22],[-.62,29.18,.97,1.38,1.13],
+   [4.88,31.22,1.05,1.32,1.07],[4.78,39.39,1.03,1.17,1.22],[9.91,27.38,1.48,3.26,1.49],
+   [10.22,21.43,1.36,2.12,.78,0x616d6a],[11.58,21.43,1.36,2.12,1.56,0x55625c]
+ ];
+ for(const [x,t,w,d,h,c=0x314456] of cases)crate(x,t,w,d,F,h,c);
+ // The offset spur climbs through a window onto an intermediate apron.
+ // The low service lane at q=14.42 continues below it without a trace lip.
+ const sill=F+2.34;
+ const house=U+1.33;
+ bank(8.96,13.35,18.3,20.37,house);
+ bank(13,13.35,20.37,20.57,house);bank(13,13.35,23.68,24.73,house);
+ bank(13,13.35,24.73,36.25,sill-.2);
+ bank(8.96,13,36.25,37.35,sill-.2);
+ wall(8.71,8.96,18.3,24.73,U-.2,house,0x176788);
+ beam(8.71,13.35,18.3,24.73,house,house+.26,steel);
+ beam(8.96,13.35,24.51,24.73,F+3.58,house,0x175d77);
+ beam(13,13.35,20.57,23.68,sill+2.15,house,0x213840);
+ // The box lids end far enough before the lintel to allow a reverse drop.
+ crate(12.805,22.13,1.09,3.11,F,2.34,0x3f5657);
+ cap(13.35,16,20.35,37.35,sill,0xbec4bf);
+ cap(6,8.71,18.3,24.73,U,0x929c98);
+ cap(6,7.21,24.73,37.35,U,0xaab1ab);
+ rail(6,18.3,8.71,18.3,U);rail(13.35,20.35,16,20.35,sill);
+ rail(16,20.35,16,37.35,sill);rail(13.35,37.35,16,37.35,sill);
+ // These risers start above an occupied floor. Their first tread must
+ // never replace the passage floor for someone running underneath.
+ const returnFlight=steps(7.21,13.35,24.73,29.31,U,sill,9,'x',false,0xa6aaa7);
+ returnFlight.closed=0;returnFlight.story=2;
+ const grass=grade(7.21,13.35,29.31,37.35,U,sill,'x',0x719948,[1]);
+ grass.story=2;
+ rail(6,37.35,7.21,37.35,U);
  // Two bends in the low maintenance causeway between the islands.
  const edges=[[60,53.6],[67,53.6],[78,39.5],[84,39.5],[91,46],[109,46]];
  for(let j=1;j<edges.length;j++){
@@ -661,14 +823,16 @@ function createRailway(S){
    plaza([[x-3.5,n],[x+3.5,n],[v+3.5,s],[v-3.5,s]],F,ash);
    for(const i of [-3.5,3.5])rail(x+i,n,v+i,s,F);
  }
- const names=['东区吊桥','发射轨道','桥下通道','中心花园','水平试车 · 北路','发射区 · 断桥','发射区 · 辅桥','吊桥 · 东阶'];
- const level=(x,z,y)=>y>(z>start-1?-6:-5.56)?2:1;
+ const names=['东区吊桥','发射轨道','桥下通道','中心花园','水平试车 · 北路','发射区 · 断桥','发射区 · 辅桥','吊桥 · 东阶','花园 · 折梯','桥洞 · 检修道'];
+ const level=(x,z,y)=>z>=start&&x<7||y> -5.56?2:1;
  function zone(x,z,y){
    if(z>=60&&x>20)return names[6];
-   if(level(x,z,y)===2)return names[z< -15?0:z>start?5:1];
+   if(z>=22.05&&z<=30.5&&x<=-6&&x>=-10.2)return names[8];
+   if(z>=18.3&&z<=45.9&&x>=-1.24&&x<=13.35&&y<sill-.02)return names[9];
+   if(level(x,z,y)===2)return names[z< -14?0:z>=start?5:z>=20&&x>6?7:1];
    return names[x< -6?3:x>6?z< -7?7:4:2];
  }
- return {names,zone,level,points:[['东区吊桥',0,-37,-3.99],['花园西梯',-14,9,F],['发射轨道',0,15,U],
-   ['桥下通道',0,22,F],['试车北路',39,-3.24,F],['断桥',0,center,U-1.68],['发射辅桥',39.5,82,F]],
-   draw:(K,G,D)=>paintRailway(K,G,D,edges,fractures,{profile,towers,landing,booth})};
+ return {names,zone,level,points:[['东区吊桥',0,-37,Y],['花园西梯',-9,23.31,F],['发射轨道',0,15,U],
+   ['桥下通道',0,15,F],['检修道',.45,25,F],['试车北路',39,-3.24,F],['断桥',0,center,low],['发射辅桥',39.5,82,F]],
+   draw:(K,G,D)=>paintRailway(K,G,D,edges,fractures,{profile,booth,vehicles,saddles,screens,beds,sides,entries,sill,house,cases})};
 }

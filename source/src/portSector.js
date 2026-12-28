@@ -409,19 +409,60 @@ function createPortSector(S){
      [roof,roof+.33].flatMap(f=>wing.flatMap(([x,z])=>[x,f,z])),3));
    canopy.setIndex([0,1,2,0,2,3,4,6,5,4,7,6]);canopy.computeVertexNormals();
    mesh(canopy,smoke);
+   // Mitered courses follow the three glazed edges, including the bevel
+   // at the zip end. Only the roof skin rises; the old soffit stays put.
+   const normals=wing.map(([x,z],i)=>{
+     const [u,v]=wing[(i+1)%4],w=Math.hypot(u-x,v-z);
+     return [(v-z)/w,(x-u)/w];
+   });
+   const miters=normals.map(([a,b],i)=>{
+     const [c,d]=normals[(i+3)%4],scale=1/(1+a*c+b*d);
+     return [(a+c)*scale,(b+d)*scale];
+   });
+   const course=(offset,h,rise=0)=>wing.map(([x,z],i)=>{
+     // Stop the lower cladding at the quay instead of extending onto it.
+     if(h<1&&(i===0||i===3))return [x,y+h,z+offset/normals[i?2:0][1]];
+     return [x+offset*miters[i][0],y+h+(i===1||i===2?rise:0),z+offset*miters[i][1]];
+   });
+   function skin(a,b,c,count=4){
+     const g=new T.BufferGeometry(),points=[];
+     for(let i=0;i<count;i++){
+       const j=(i+1)%4;
+       points.push(...a[i],...b[i],...b[j],...a[i],...b[j],...a[j]);
+     }
+     g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+     g.computeVertexNormals();mesh(g,c);
+   }
+   const rise=2.14,crown=course(.48,7.85,rise),lip=course(.48,7.67,rise);
+   skin(course(.205,7.26),course(.205,7.67,rise),0x30353a);
+   skin(course(.205,7.67,rise),lip,0x12171d);
+   skin(lip,crown,0x171e25);
+   skin(course(.317,6.89),course(.317,7.366),0x171e25);
+   skin(course(.317,7.366),course(.205,7.366),0x42474c);
+   skin(course(.329,6.984),course(.329,7.059),white);
+   skin([crown[0],crown[1]],[crown[3],crown[2]],0x47505a,1);
+   // Raked graphite apron below the sill with a small silver return.
+   skin(course(.095,-1.79),course(.35,-1.63),0x6e787d,3);
+   skin(course(.35,-1.63),course(.61,.56),0x343b43,3);
+   skin(course(.61,.56),course(.61,.665),ice,3);
+   skin(course(.61,.665),course(0,.665),0x515960,3);
    B(-38,7.274,68.75,.25,.338,5.5,black);
    B(-38,3.5,68.75,.34,.2,5.5,slate);
    for(const [i,{side,w}] of glazing.entries()){
      const strip=(u,v,h,l,d,t,c)=>B(side.X(u,v),h,side.Z(u,v),l,t,d,c,side.yaw);
      const band=(h,d,t,c)=>strip(w/2,0,h,w+.045,d,t,c);
-     band(3.53,.486,.468,slate);band(3.657,.523,.057,brass);
-     band(7.162,.605,.63,black);band(7.338,.639,.128,brass);
-     band(7.022,.647,.071,ice);band(3.286,.35,.051,white);
+     band(3.53,.538,.468,0x404950);band(3.657,.573,.086,ice);
+     band(7.162,.605,.63,black);
+     band(3.286,.35,.051,white);
+     for(const t of [.33,.67]){
+       const extent=.21+rise*(i===0?t:i===1?1:1-t);
+       strip(w*t,-.21,7.38+extent/2,.054,.036,extent,0x181f25);
+     }
      const n=Math.ceil(w/2.87);
      for(const h of [0,3.6]){
        band(h+1.881,.048,2.59,D.glass);
-       band(h+.34,.215,.68,ink);band(h+.658,.248,.073,brass);
-       band(h+3.16,.227,.33,wood);
+       band(h+.34,.215,.68,0x2d343b);band(h+.658,.248,.073,h?alloy:ice);
+       band(h+3.16,.227,.33,0x353c42);
        const lamps=i===2?2:3;
        const a=i===0?5:1;
        for(let j=0;j<lamps;j++){
@@ -433,12 +474,15 @@ function createPortSector(S){
      }
      for(let j=0;j<=n;j++){
        const u=w*j/n,edge=!j||j===n;
-       strip(u,0,3.574,edge?.32:.146,edge?.36:.223,7.19,edge?petrol:black);
-       if(!edge&&!mobile)strip(u,.125,3.592,.058,.048,7.036,brass);
-       if(!edge){
-         strip(u,-.116,-1.97,.453,.442,3.68,ink);
-         strip(u,-.128,-.276,.479,.46,.148,sun);
-       }
+       if(!edge&&j===Math.ceil(n*.5)){
+         // The leaning white frame replaces a mullion in each lower
+         // curtain wall. Its foot is on the projecting marine sill.
+         const dx=i===2?1.18:-1.18,dy=2.99,dz=.328;
+         B(side.X(u,-.296),1.986,side.Z(u,-.296),.69,Math.hypot(dx,dy,dz),.21,
+           ivory,side.yaw,-Math.atan2(dx,dy),Math.atan2(dz,Math.hypot(dx,dy)));
+         strip(u,0,5.335,.146,.223,3.59,black);
+       }else strip(u,0,3.574,edge?.32:.146,edge?.36:.223,7.19,edge?ivory:black);
+       if(!edge&&!mobile)strip(u,.125,5.335,.058,.048,3.57,brass);
      }
    }
    // Two rows of warm leather cushions share the window bearings. The
@@ -557,7 +601,7 @@ function createPortSector(S){
    for(const h of [3.68,6.78])B(-41.59,h,58.5,.168,.16,7.15,gold);
    // Polished check-in island. An angular illuminated mark and two
    // downlights behind it are visible from the top of the glass stair.
-   B(-48.61,1.14,55.86,5.28,.116,1.14,coffee);
+   B(-48.61,1.077,55.86,5.28,.116,1.14,coffee);
    B(-48.61,.23,56.407,5.09,.191,.036,brass);
    B(-48.61,.358,56.428,5.08,.033,.031,amber);
    B(-48.61,1.88,53.215,5.09,2.92,.119,0x8d694c);
@@ -566,8 +610,8 @@ function createPortSector(S){
      B(-48.61+s*.391,2.04,53.356,.38,.38,.036,wood,0,turn);
      B(-48.61+s*1.55,3.28,53.62,.318,.083,.24,white);
      patch(-48.61+s*1.55,y,54.4,3.56,2.55,D.pool);
-     B(-48.61+s*1.66,1.43,55.79,.86,.482,.127,black);
-     sign(-48.61+s*1.66,y+1.43,55.717,.763,.397,screen,pi);
+     B(-48.61+s*1.66,1.367,55.79,.86,.482,.127,black);
+     sign(-48.61+s*1.66,y+1.367,55.717,.763,.397,screen,pi);
    }
    // Broken masonry frames the passage onto the truck apron. Fragments
    // cling to the jambs, away from the opening's walking line.
@@ -640,7 +684,7 @@ function createPortSector(S){
         sign(X,y+.84,z,1.84,.32,hazard,p*half);
         for(const q of [-1,1])cyl(X,y+.345,z+.56*q,.293,.092,slate,8,half);
       }
-      B(x,1.24,z,1.37,.18,2.01,sun);B(x,5.44,z,.83,8.43,.93,sun);
+      B(x,1.12,z,1.42,.18,2.12,sun);B(x,5.445,z,.83,8.47,.93,sun);
       B(x,5.48,z,.53,8.25,.96,ochre);
       B(x,2.1,z,.86,.23,.97,ink);
       B(x,8.97,z,.92,.33,1.02,ivory);
