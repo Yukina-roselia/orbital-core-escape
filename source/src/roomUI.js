@@ -1,5 +1,5 @@
 'use strict';
-function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
+function createRoomUI({create,join,team,start,leave,configure,explain,dismiss,setRoomMode}){
  const $=id=>document.getElementById(id);
  const panel=$('roomPanel'),name=$('roomName'),code=$('roomCode'),status=$('roomStatus');
  const manual=$('roomManual'),startButton=$('roomStart');
@@ -52,7 +52,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    startButton.hidden=!host;
  }
  function display(focus){
-   if(!panel.open)panel.showModal();
+   if(!panel.open){panel.showModal();setRoomMode?.(true)}
    if(focus){
      if(focus===name&&matchMedia('(pointer: coarse)').matches)focus=$('roomTitle');
      focus.focus({preventScroll:true});panel.scrollTop=0;
@@ -80,7 +80,7 @@ function createRoomUI({create,join,team,start,leave,configure,explain,dismiss}){
    if(panel.open)panel.close();
  }
  function clear(){
-   hide();state=null;message='';
+   hide();state=null;message='';setRoomMode?.(false);
    autoJoin=code.value=manual.value='';
    meters.clear();network.textContent=$('roomNumber').textContent=$('roomKey').textContent='';
    delete network.dataset.network;

@@ -22,7 +22,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
    $('modeTitle').textContent=team?'玩家对战':hard?'人机对战 · 困难':'人机对战';
    $('modeGoal').textContent=team?'击败对手得 1 分。先达目标分数或到时领先的队伍获胜，同分平局。':
      hard?'清除 '+mission.count(map)+' 名守卫。每局位置随机，敌人会在各自区域巡逻，发现你更快，开火更快、更准。':
-     '清除'+(base?'室内和室外':'全图')+'的 '+map.spawns.length+' 名守卫，用时越短越好。';
+     '清除'+(base?'核心区':'全图')+'的 '+map.spawns.length+' 名守卫，用时越短越好。';
    $('modeLeft').textContent=team?'组队与计分':'行动要领';
    $('modeRight').textContent=team?'对战技巧':base?'特殊兵种':'地图提示';
    const tactical=touch?'点倍率键选 1.25×，开镜后用镭射据枪。':k('KeyC')+' 切换 1.25× 镭射据枪，再按返回原倍率。';
@@ -50,7 +50,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
         (touch?'AWM':k('Digit4')+' AWM')+' 身体 '+slots[3].roomHit+'，爆头 '+slots[3].roomHead+'。'+tactical+'<br>'+recovery+'<br>'+pump+perk);
    }else{
      $('modeBasics').innerHTML=supplies+gear+row('mapIcon','寻找剩余守卫',chart+'和剩余守卫。'+(base?
-       (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。从中心花园向西到码头，沿桥面向西南到发射区，穿过桥下通道向东南到丢包点。':'靠近矮箱按 '+k('Space')+' 攀爬。'));
+       (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。浮力实验池通往离心，蓝室后门通往黑室。南北广场附近有 3 名屋顶狙击兵。':'靠近矮箱按 '+k('Space')+' 攀爬。'));
      if(hard){
        $('modeBasics').innerHTML=
          row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'可设血量和出发位置。选「好友合作」后发链接或邀请码，全队从同一区域出发。阵亡后可观战，全队阵亡则失败。')+

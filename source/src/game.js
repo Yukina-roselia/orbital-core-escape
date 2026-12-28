@@ -6,14 +6,20 @@ const touch=controls.touch;
 const width=()=>touch?.width??innerWidth,height=()=>touch?.height??innerHeight;
 const prefsKey=touch?'orbital.mobile.game.v1':'orbital.executive.v2';
 const actionPopups=createActionPopups($('actionPopups'));
-let L=createLayout(true),hud=createHUD($('hud'),L,key,touch);
+let L=createLayout(false),hud=createHUD($('hud'),L,key,touch);
 const worlds={
  core:{L,hud},
  yard:{L:createYardLayout(),build:yardSections},
  duel:{L:createDuelLayout(),build:duelSections}
 };
 const records={core:0,yard:0,duel:0};
-let selected=lobbyScreen.selected,hardPicked=false;
+let selected=lobbyScreen.selected,hardPicked=false,roomMode=false;
+let fullCore,coreInterior,activeWorld;
+// A room uses the full layout even if the guest last played a normal solo round.
+function worldFor(id=selected,full=hardPicked||roomMode){
+ if(id==='core'&&full)return fullCore??={L:createLayout(true)};
+ return worlds[id];
+}
 const T=THREE,TAU=Math.PI*2,sin=Math.sin,cos=Math.cos,hypot=Math.hypot,rand=Math.random;
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(n,b)),ease=(v,to,k,dt)=>v+(to-v)*(1-Math.exp(-dt*k));
 const defaults={volume:68,sens:95,fov:touch?62:71,quality:1,aimMode:touch?1:0,skin:2,awmSkin:1};
@@ -65,6 +71,7 @@ function previewMap(id,update=true){
  selected=id;best=records[id];
  lobbyScreen.map(id,update);
  $('soloCount').textContent=hardPicked?mission.count(w.L)+' 人 · 可组队':w.L.spawns.length+' 名守卫';
+ if(id==='core')$('mapSpec').textContent=hardPicked?'全图 · 核心区与外围':'核心区 · 总裁室、浮力、离心、蓝室、黑室';
  sync();
 }
 previewMap(selected,false);
@@ -224,14 +231,15 @@ function drawActorEffects(){
 function chooseMap(id){
  if(!Object.hasOwn(worlds,id))return;
  if(id!==selected)previewMap(id);
- if(!building&&worlds[id].loaded)activateMap(id);
+ const w=worldFor(id);
+ if(!building&&w.loaded)activateMap(w);
  else makeScene();
- return worlds[id].L;
+ return w.L;
 }
-function activateMap(id){
- const w=worlds[id];
- if(w.scene===scene&&scene)return;
- ({L,scene,station,actors,route,clearPath}=w);
+function activateMap(w){
+ if(activeWorld===w)return;
+ activeWorld=w;
+ ({L,scene,station,actors,route,clearPath,expansion}=w);
  hud=w.hud??=createHUD($('hud'),L,key,touch);
  renderer.shadowMap.enabled=!!L.arena;
  overlayScene.fog=scene.fog;
@@ -252,8 +260,11 @@ async function buildArena(w){
  w.actors=w.L.spawns.map(([,,type],i)=>addActor(createGuard(type,undefined,w.L.roles[i]),w.scene));
  await bootProgress(78);
 }
-async function buildCore(w){
-   const {scene,L}=w;
+// Share the office, both connecting wings and character pool. Keep the
+// gates, scenery, bullet surfaces, HUD and patrol routes local to each plan.
+async function buildInterior(L){
+   const scene=new T.Scene();
+   scene.matrixAutoUpdate=false;
    let station;
    const job=stationSections(scene,L,!!touch);
    for(let result=job.next();;result=job.next()){
@@ -276,12 +287,19 @@ async function buildCore(w){
    await bootProgress(52);
    east=createEastLink(T,renderer,L.east);
    preparePrograms(east.scene);
-   await bootProgress(57);
-   // One immutable plan drives solo play, PvP, co-op and the host validator.
-   // Never bake paths for doorways a different client will consider closed.
-   w.hardL=L;w.hardHud=w.hud;
-   expansion=await createExpansionScene(T,renderer,L.extra,w.hardL.extra.north,t=>bootProgress(57+8*t));
-   for(const {scene:wing} of [west,east,expansion]){
+   return {scene,station,staticParts:[...scene.children,west.scene,east.scene],
+     actors:L.spawns.map((s,i)=>addActor(createGuard(s[2],undefined,posts[i]),scene))};
+}
+async function buildCore(w){
+   const {L}=w;
+   const first=!coreInterior;
+   const patrol=L.extra.coast&&globalThis.loadFullPatrol?.();
+   coreInterior??=await buildInterior(L);
+   Object.assign(w,coreInterior);
+   await bootProgress(first?57:8);
+   const wingSet=w.expansion=await createExpansionScene(T,renderer,L.extra,L.extra.north,
+     t=>bootProgress(first?57+8*t:8+57*t));
+   for(const {scene:wing} of first?[west,east,wingSet]:[wingSet]){
      // Static groups have their final local transforms after construction.
      // The sky, lights and climbing hands continue to follow the player.
      wing.matrixAutoUpdate=false;
@@ -292,13 +310,12 @@ async function buildCore(w){
    }
    // Match activateMap's core lighting before compiling the wing shaders.
    renderer.shadowMap.enabled=false;
-   preparePrograms(expansion.scene);
+   preparePrograms(wingSet.scene);
    await bootProgress(65);
-   w.surfaces=createImpactSurfaces(T,[scene,west.scene,east.scene,expansion.scene],
-     new Set([vm.grips,vm.brace,...station.supplies.map(s=>s.mesh)]));
-   Object.assign(w,await createNavigation(w.hardL,t=>bootProgress(65+Math.floor(t*6))));
-   w.actors=L.spawns.map((s,i)=>addActor(createGuard(s[2],undefined,posts[i]),scene));
-   w.station=station;
+   w.surfaces=createImpactSurfaces(T,[...w.staticParts,wingSet.scene],
+     new Set([vm.grips,vm.brace,...w.station.supplies.map(s=>s.mesh)]));
+   if(patrol)await patrol;
+   Object.assign(w,await createNavigation(L,t=>bootProgress(65+Math.floor(t*6))));
 }
 async function initGraphics(){
    const ctx=lobbyScreen.context();
@@ -379,22 +396,25 @@ async function warmCurrent(){
 // Build only what is selected. Switching while a load is in progress keeps
 // the last selection. A loaded map stays warm for the rest of the session.
 async function makeScene(){
- if(broken||building||ready&&L.id===selected)return;
+ if(broken||building||ready&&activeWorld===worldFor())return;
  building=true;ready=false;lastProgress=-1;
  $('boot').setAttribute('aria-busy','true');$('roomPrep').hidden=false;
  $('roomCreate').disabled=$('roomJoin').disabled=$('start').disabled=true;
  try{
    if(!renderer)await initGraphics();
    do{
-     const id=selected,w=worlds[id];
+     const w=worldFor();
      if(!w.loaded){
        renderer.shadowMap.enabled=!!w.L.arena;
-       w.scene=new T.Scene();
-       w.scene.matrixAutoUpdate=false;
-       if(w.L.arena)await buildArena(w);else await buildCore(w);
-       activateMap(id);await warmCurrent();w.loaded=true;
-     }else activateMap(id);
-   }while(selected!==L.id);
+       if(w.L.arena){
+         w.scene=new T.Scene();
+         w.scene.matrixAutoUpdate=false;
+         await buildArena(w);
+       }else await buildCore(w);
+       activateMap(w);await warmCurrent();w.loaded=true;
+     }else activateMap(w);
+   }while(activeWorld!==worldFor());
+   if(hardPicked)prepareHard(activeWorld);
    downloaded=false;$('boot').style.setProperty('--done',1);
    building=false;ready=true;$('bootLabel').textContent='系统就绪';$('boot').setAttribute('aria-busy','false');
    $('roomPrep').hidden=true;$('roomCreate').disabled=$('roomJoin').disabled=$('start').disabled=false;
@@ -406,7 +426,9 @@ async function makeScene(){
  }
 }
 view.addEventListener('webglcontextlost',ev=>{ev.preventDefault();pause();message('画面已暂停，正在等待显卡恢复')});
-view.addEventListener('webglcontextrestored',()=>{if(a){expansion?.refreshLight();for(const w of Object.values(worlds))if(w.L.arena)w.station?.refreshLight();warmLink();render(0)}});
+view.addEventListener('webglcontextrestored',()=>{if(a){for(const w of [...Object.values(worlds),fullCore]){
+  w?.expansion?.refreshLight();if(w?.L.arena)w.station?.refreshLight();
+ }warmLink();render(0)}});
 async function warmLink(loading=false){
  // Submit each static batch once before play. A few sample viewpoints
  // leave signs, stair landings and rear-facing surfaces cold on the first turn.
@@ -466,17 +488,13 @@ function placeSupplies(locations){
 // Prepare them once at difficulty selection, with a join-in-progress fallback.
 function prepareHard(w){
  if(w.hardReady)return;
- const layout=w.hardL||w.L,roster=mission.lineup(layout,true);
+ const roster=mission.lineup(w.L,true);
  for(let i=w.actors.length;i<roster.length;i++){
    const {type,role}=roster[i];
    const actor=addActor(createGuard(type,undefined,role),w.scene);
    actor.root.visible=false;w.actors.push(actor);
  }
  w.patrolMap();
- if(w.hardL&&!w.hardHud){
-   w.hardHud=createHUD($('hud'),layout,key,touch);
-   w.hardHud.prepareMap({p:{...layout.spawn,y:0}});
- }
  const wake=w.actors.find(actor=>actor.wake)?.wake;
  if(wake){
    const saved=renderer.getViewport(new T.Vector4());
@@ -488,13 +506,10 @@ function prepareHard(w){
  w.hardReady=true;
 }
 function initRound(options=null){
- const w=worlds[L.id];
+ const w=activeWorld;
  if(options)prepareHard(w);
- L=options&&w.hardL?w.hardL:w.L;
- const nextHud=L===w.hardL?(w.hardHud??=createHUD($('hud'),L,key,touch)):w.hud;
- if(hud!==nextHud){hud=nextHud;hud.resize()}
  const hard=!!options,maxHp=hard?(options.maxHp??mission.defaultHp):100;
- audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(worlds[L.id].surfaces);autoLoad=0;
+ audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(w.surfaces);autoLoad=0;
  p={...L.spawn,size:1,radius:.36,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const randomStart=!!options?.randomStart,solo=hard&&!options.coop;
  const seed=solo?mission.newSeed(L,randomStart):0;
@@ -504,7 +519,7 @@ function initRound(options=null){
    Object.assign(p,{x,z,y,angle,eye:y+1.65});
  }
  const operator=solo?{id:'solo',pos:playerPose(),hp:maxHp,kills:0,deaths:0}:null;
- const wave=solo?createRaid(L,worlds[L.id],new Map([[operator.id,operator]]),maxHp,seed,starts):null;
+ const wave=solo?createRaid(L,w,new Map([[operator.id,operator]]),maxHp,seed,starts):null;
  const bots=wave?.bots||mission.lineup(L,hard).map(({x=0,y=0,z=0,type,sector,role,roof},idx)=>({
    idx,sector,...mission.body(role,type,hard,sector),think:(idx%9)/90,roof,
    x,z,y,homeX:x,homeZ:z,homeY:y,type,angle:roof?(roof.side>0?0:Math.PI):idx?rand()*TAU:-Math.PI/2,side:.55,
@@ -527,7 +542,7 @@ function initRound(options=null){
    tip:0,tipText:'',complete:0,marker:0,headMark:0,headHurt:0,fatal:false,feed:0,shots:0,hits:0,bigMap:false};
  if(randomStart)tip(L.zones[a.zone].name+'出发  ·  清除 '+bots.length+' 名守卫',3);
  else if(touch)tip('清除 '+bots.length+' 名守卫  ·  轻点小地图查看位置',3);
- else tip(L.arena?'清除'+(L.duel?'庭院':'货场')+'的 '+bots.length+' 名守卫  ·  {Space} 攀爬  ·  {Tab} 地图':'清除各区的 '+bots.length+' 名守卫  ·  按住 {Tab} 查看各区剩余人数',4);
+ else tip(L.arena?'清除'+(L.duel?'庭院':'货场')+'的 '+bots.length+' 名守卫  ·  {Space} 攀爬  ·  {Tab} 地图':'清除'+(hard?'各区':'核心区')+'的 '+bots.length+' 名守卫  ·  按住 {Tab} 查看各区剩余人数',4);
  resetInput();
 }
 function stopFire(){fireHeld=false;queued=0}
@@ -641,8 +656,14 @@ function useScan(){
  if(v.scans<1){tip('扫描充能中  ·  '+Math.ceil(v.chargeIn)+' 秒',1);return}
  match.scan(v.used);
 }
-const modeGuide=createModeGuide($,key,()=>worlds[selected].L,patterns,()=>settings.aimMode);
+const modeGuide=createModeGuide($,key,()=>worldFor().L,patterns,()=>settings.aimMode);
 const roomUI=createRoomUI({
+ setRoomMode(enabled){
+   if(roomMode===enabled)return;
+   roomMode=enabled;
+   // An invitation can open the room before the game has finished booting.
+   if(renderer)chooseMap(selected);
+ },
  explain:(next,coop)=>modeGuide.open(coop?'hard':'team',next,next?'entry':'joined'),dismiss:modeGuide.dismiss,
  create:(n,hp,randomStart)=>connectRoom(n,null,hp?{maxHp:hp,randomStart}:null),join:connectRoom,
  team:t=>match?.team(t),configure:rules=>match?.configure(rules),start:()=>match?.start(),leave:leaveRoom
@@ -657,16 +678,16 @@ function leaveRoom(){
  const past=match;match=null;past?.leave();
  if(panel.open)panel.close();
  if(a)a.pvp=a.party=null;
- roomUI.clear();roomLabels(false);ui('home');
+ roomLabels(false);ui('home');roomUI.clear();
 }
 function connectRoom(name,code,operation=null){
  if(match)return;
  if(!ready)makeScene();
  if(!ready){roomUI.error('无法启动游戏，请检查浏览器硬件加速');return}
  warmRoom();
- match=createMatch(worlds[L.id].L,name,code,{
-   coopLayout:id=>worlds[id].hardL||worlds[id].L,
-   selectMap:chooseMap,prepared:id=>ready&&L.id===id,
+ match=createMatch(L,name,code,{
+   coopLayout:id=>worldFor(id,true).L,
+   selectMap:chooseMap,prepared:id=>ready&&activeWorld===worldFor(id,true),
    lobby(state){
      if(mode!=='home'){
        if(panel.open)panel.close();
@@ -684,7 +705,7 @@ function connectRoom(name,code,operation=null){
      }
      roomUI.show(state);modeGuide.refresh();
    },
-   createRaid:(level,roster,hp,seed,starts)=>createRaid(level,worlds[level.id],roster,hp,seed,starts),
+   createRaid:(level,roster,hp,seed,starts)=>createRaid(level,worldFor(level.id,true),roster,hp,seed,starts),
    raidEvents:applyRaidEvents,frame:syncRoom,finish:roomResult,effect:roomEffect,announce:audio.announce,reach:roomUI.reach,notice:roomUI.notice,quality:roomUI.quality,
    error(s){
      const inRound=!!(a.pvp||a.party);
@@ -1209,7 +1230,8 @@ for(const id of ['normal','hard'])$(id).onclick=()=>{
  $('normal').setAttribute('aria-pressed',String(!hardPicked));
  $('hard').setAttribute('aria-pressed',String(hardPicked));
  previewMap(selected,false);
- if(ready&&hardPicked)prepareHard(worlds[selected]);
+ chooseMap(selected);
+ if(ready&&hardPicked)prepareHard(activeWorld);
 };
 $('start').onclick=()=>{
  if(broken){start();return}
@@ -1676,7 +1698,7 @@ function hitGuard(b,damage,critical,absorbed=false,gun=null,grouped=false,kind=n
  a.feed=2.3;a.feedText=(critical?'精准命中   ·   ':'已清除   ·   ')+(b.pattern?.name||['巡逻守卫','警戒守卫','精英守卫'][b.type]);
  if(kind){finishGuard(b,kind);finishMedal(kind,critical)}
  else if(!grouped)a.skinMark=null;
- if(a.kills===a.bots.length){a.burn=null;a.douse=0;a.complete=grouped?1.8:kind==='frost'?1.72:.95;tip(L.duel?'庭院已清空':L.yard?'货场已清空':'核心区和室外已清空',1)}
+ if(a.kills===a.bots.length){a.burn=null;a.douse=0;a.complete=grouped?1.8:kind==='frost'?1.72:.95;tip(L.duel?'庭院已清空':L.yard?'货场已清空':'核心区已清空',1)}
  else if(!a.bots.some(o=>o.hp>0&&o.sector===b.sector)){
    const next=L.sectors.filter((_,i)=>a.bots.some(o=>o.hp>0&&o.sector===i));
    tip(L.sectors[b.sector].name+'已清空  ·  '+(next.length===1?'最后一区  '+next[0].name:'剩余 '+(a.bots.length-a.kills)+' 名，按住 {Tab} 查看位置'),4);

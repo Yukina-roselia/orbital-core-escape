@@ -2,8 +2,20 @@
 // Start all transfers at once, but install classic scripts in dependency order.
 (async files=>{
   'use strict';
-  const $=id=>document.getElementById(id);
-  const total=files.reduce((sum,f)=>sum+f.bytes,0),local=location.protocol==='file:';
+  const $=id=>document.getElementById(id),local=location.protocol==='file:';
+  // The full AI graph is an optional accelerator. Keep file:// self-contained
+  // and let a failed network transfer fall back to the same runtime survey.
+  const patrol=!local&&files.find(f=>f.deferred);
+  if(patrol){
+    files=files.filter(f=>f!==patrol);
+    globalThis.loadFullPatrol=async()=>{
+      try{
+        patrol.code=await transfer(patrol,false);
+        await install(patrol);
+      }catch{/* createNavigation computes the graph if the cache is unavailable. */}
+    };
+  }
+  const total=files.reduce((sum,f)=>sum+f.bytes,0);
   const dom=new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   let last=-1,boot,label,retry;
   function progress(){
@@ -26,7 +38,8 @@
     const ctrl=new AbortController();
     let timer;
     const watchdog=()=>{
-      clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),18000);
+      if(f.deferred&&timer)return;
+      clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),f.deferred?4000:18000);
     };
     watchdog();
     try{
@@ -93,7 +106,7 @@
     clearTimeout(prime);
   }
   if(local)files.unshift({url:'__LOCAL_AUDIO__',optional:true,bytes:0});
-  for(const f of files){
+  async function install(f){
     const tag=document.createElement('script');
     if(local){
       // A downloaded repository can still be opened via file://.
@@ -109,6 +122,7 @@
     }
     tag.remove();
   }
+  for(const f of files)await install(f);
   // Classic script execution errors go to window.onerror, not the loader's
   // promise. The client clears this flag synchronously once handlers exist.
   if($('lobby').hasAttribute('data-loading'))throw new Error('Client did not start');

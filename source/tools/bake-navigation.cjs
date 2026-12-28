@@ -6,8 +6,8 @@ const source=['labFloor','district','coast','portSector','testSector','launchSec
  .map(name=>fs.readFileSync(path.join(__dirname,'..','src',name+'.js'),'utf8')).join('\n');
 const {createLayout,createNavigation}=new Function(source+'\nreturn {createLayout,createNavigation}')();
 
-async function bake(){
- const layout=createLayout(true);
+async function bake(full=true){
+ const layout=createLayout(full);
  let result;
  const nav=await createNavigation(layout,null,({W,H,count,first,floorInfo,samples,Y,island,local,lane})=>{
    // Repeated columns (same stack of surfaces, links and clearance) are
@@ -36,10 +36,11 @@ async function bake(){
  });
  nav.patrolMap();
  // A string keeps the repeated arrays out of the startup JavaScript parser.
- return 'function coreNavigationData(){return JSON.parse('+JSON.stringify(JSON.stringify(result))+')}\n';
+ const name=full?'coreNavigationData':'compactNavigationData';
+ return 'function '+name+'(){return JSON.parse('+JSON.stringify(JSON.stringify(result))+')}\n';
 }
 
-if(require.main===module)bake().then(js=>process.stdout.write(js)).catch(err=>{
+if(require.main===module)bake(!process.argv.includes('--compact')).then(js=>process.stdout.write(js)).catch(err=>{
  console.error(err);
  process.exitCode=1;
 });

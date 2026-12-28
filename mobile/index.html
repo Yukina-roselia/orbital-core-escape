@@ -13,8 +13,20 @@
 // Start all transfers at once, but install classic scripts in dependency order.
 (async files=>{
   'use strict';
-  const $=id=>document.getElementById(id);
-  const total=files.reduce((sum,f)=>sum+f.bytes,0),local=location.protocol==='file:';
+  const $=id=>document.getElementById(id),local=location.protocol==='file:';
+  // The full AI graph is an optional accelerator. Keep file:// self-contained
+  // and let a failed network transfer fall back to the same runtime survey.
+  const patrol=!local&&files.find(f=>f.deferred);
+  if(patrol){
+    files=files.filter(f=>f!==patrol);
+    globalThis.loadFullPatrol=async()=>{
+      try{
+        patrol.code=await transfer(patrol,false);
+        await install(patrol);
+      }catch{/* createNavigation computes the graph if the cache is unavailable. */}
+    };
+  }
+  const total=files.reduce((sum,f)=>sum+f.bytes,0);
   const dom=new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   let last=-1,boot,label,retry;
   function progress(){
@@ -37,7 +49,8 @@
     const ctrl=new AbortController();
     let timer;
     const watchdog=()=>{
-      clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),18000);
+      if(f.deferred&&timer)return;
+      clearTimeout(timer);timer=setTimeout(()=>ctrl.abort(),f.deferred?4000:18000);
     };
     watchdog();
     try{
@@ -104,7 +117,7 @@
     clearTimeout(prime);
   }
   if(local)files.unshift({url:'../static/offline.2027c20a101c6774.js',optional:true,bytes:0});
-  for(const f of files){
+  async function install(f){
     const tag=document.createElement('script');
     if(local){
       // A downloaded repository can still be opened via file://.
@@ -120,10 +133,11 @@
     }
     tag.remove();
   }
+  for(const f of files)await install(f);
   // Classic script execution errors go to window.onerror, not the loader's
   // promise. The client clears this flag synchronously once handlers exist.
   if($('lobby').hasAttribute('data-loading'))throw new Error('Client did not start');
-})([{"url":"../static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"../static/maps.8c98ed4fb253382d.js","bytes":1352963},{"url":"../static/scene.5e86f3bfc43851b0.js","bytes":578646},{"url":"../static/play.90cb397e24aec990.js","bytes":192250},{"url":"../static/client.c0eca09b4bf724bb.js","bytes":203001}]).catch(()=>{
+})([{"url":"../static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"../static/maps.648b2e36bda2b370.js","bytes":930569},{"url":"../static/scene.5e86f3bfc43851b0.js","bytes":578646},{"url":"../static/play.a1ac55cc380e97b2.js","bytes":192292},{"url":"../static/client.971ce5c7910ca845.js","bytes":203756},{"url":"../static/patrol.6e44fe214ef4f865.js","bytes":533589,"deferred":true}]).catch(()=>{
   document.getElementById('bootLabel').textContent='加载失败';
   const retry=document.getElementById('fetchRetry');
   retry.hidden=false;retry.onclick=()=>location.reload();
@@ -1433,7 +1447,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.32.0</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.32.1</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE · MOBILE</small></div></div>
@@ -1563,7 +1577,7 @@ const lobbyScreen=(()=>{
   <button class="close" aria-label="关闭"><svg><use href="#close"/></svg></button>
   <div id="guide" hidden>
     <div class="guide-heading"><h2 id="guideTitle">操作指南</h2><button class="quiet" data-mode-help="solo">人机说明</button><button class="quiet" data-mode-help="team">联机说明</button><button id="guideKeys" class="quiet"><svg><use href="#padHand"/></svg>自定义键位<svg><use href="#arrow"/></svg></button></div>
-    <p>普通模式共 26 名守卫，3 名狙击兵在屋顶。浮力二楼的实验池通往离心，蓝室一楼通往黑室。从中心花园上桥，向东北走能到罐装区，沿轨道往西南走能到发射区。桥下通往丢包点和水平试车间，发射区可乘滑索到码头，再沿南坡返回离心。绿色补给箱可恢复生命和弹药。</p>
+    <p>普通模式只开放核心区，共 26 名守卫，其中 3 名狙击兵在南北广场的屋顶上。总裁室两侧通往浮力和黑室，浮力二楼的实验池通往离心，蓝室一楼通往黑室。绿色补给箱可恢复生命和弹药。</p>
     <div id="bindings"></div>
     <div class="tip"></div>
   </div>

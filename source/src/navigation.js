@@ -29,8 +29,12 @@ async function createNavigation(L,progress,collect){
  }
  // The build tool probes the static base once. Small arenas and builds without
  // Node use the identical survey at runtime. A cell may have several floors.
- const baked=!collect&&L.id==='core'&&L.extra.north&&typeof coreNavigationData==='function'
-   ?coreNavigationData():null;
+ // Graph dimensions and blocked doors differ even though both layouts use "core".
+ let baked=null;
+ if(!collect&&L.id==='core'){
+   if(shore&&typeof coreNavigationData==='function')baked=coreNavigationData();
+   if(!L.extra.north&&typeof compactNavigationData==='function')baked=compactNavigationData();
+ }
  const first=new Uint32Array(W*H+1);
  const table=()=>baked?new Uint32Array(baked.count+1):null;
  let island=table(),local=table(),lane=table();

@@ -225,7 +225,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    return level===2&&L.east.inside(b.x,b.z)&&!E.section(b.x,b.z,b.y)?1:level;
  }
  function soloMapSize(){
-   const tall=coast&&H>W*.97,ratio=tall?.64:arena?1:1.53;
+   const tall=!arena&&H>W*.97,ratio=tall?.64:arena?1:1.53;
    const h=Math.min(tall?965:645,H-142,touch?(W-2*touch.mapEdge/scale-10)/ratio:tall?(W-42)/ratio:W*.6);
    return {w:ratio*h+10,h};
  }
@@ -243,7 +243,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  function floorPanels(a,x,y,w,h,preparing=false){
    if(arena){map(a,x,y,w,h,true,1,false,preparing);return}
    const main=a.mapFloor||onFloor(a.p),other=[1,2,3].filter(i=>i!==main);
-   if(coast&&h>w){
+   if(h>w){
      // Use the free vertical space on narrow phones. Keep the two
      // smaller panes below the main map, clear of the floor controls.
      const top=(h-9)*.70,preview=h-top-9,split=(w-9)/2;
@@ -1255,7 +1255,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    const here=arena?z.name:p.climb?.rail?'黑室 · 检修梯':p.climb?'浮力 · 黄梯':zone===2&&p.z> -20?'浮力 · 连廊':z.name;
    if(touch)touch.update(a,zone===9?'黑室一楼':here,onFloor(p));
    if(v&&a.bigMap){matchMap(a);scanWarning(v,H-42);return}
-   if(coast&&a.bigMap){missionMap(a,here);return}
+   if(!arena&&a.bigMap){missionMap(a,here);return}
    g.save();
    if(camera&&a.party&&!a.bigMap)squadMarks(a,camera);
    if(camera&&!v&&hp>0&&!a.bigMap)warnings(a,camera);
@@ -1554,7 +1554,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
  }
  function missionMap(a,here){
      const {p,bots,kills}=a,cx=W/2,cy=H/2;
-     rect(0,0,W,H,coast?'#030d14e2':'#030d14cc');
+     rect(0,0,W,H,!arena?'#030d14e2':'#030d14cc');
      const {w,h}=soloMapSize(),left=cx-w/2,top=cy-h/2-11;
      floorPanels(a,left,top,w,h);
      text(duel?'日晷庭院   /   '+here:yard?'07 号泊位   /   '+here:'航天基地   /   '+here,left,top-25,19,white);
@@ -1566,9 +1566,9 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
        const x=left+i*row,n=leftByZone[i],q=L.sectors[i],active=L.sectorAt(p.x,p.z,p.y)===i;
        rect(x,bottom+8,row-3,34,active?'#493623':'#0c1f2c');
        if(active)rect(x,bottom+8,3,34,accent);
-       const stack=coast&&row<114,size=stack||row<100?12:15;
-       text(q.name,x+row*(stack?.5:coast?.34:.38),bottom+(stack?17:25),size,n?white:green,'center',false,coast?row*(stack?.88:.56):undefined);
-       text(n?String(n)+' / '+totalByZone[i]:'已清',x+row*(stack?.5:coast?.81:.76),bottom+(stack?33:25),size,n?accent:green,'center',!!n,coast?row*(stack?.88:.28):undefined);
+       const stack=!arena&&row<114,size=stack||row<100?12:15;
+       text(q.name,x+row*(stack?.5:!arena?.34:.38),bottom+(stack?17:25),size,n?white:green,'center',false,!arena?row*(stack?.88:.56):undefined);
+       text(n?String(n)+' / '+totalByZone[i]:'已清',x+row*(stack?.5:!arena?.81:.76),bottom+(stack?33:25),size,n?accent:green,'center',!!n,!arena?row*(stack?.88:.28):undefined);
      }
      const y=bottom+64;
      circle(cx-187,y,4.8,red);text('剩余守卫  '+(bots.length-kills),cx-174,y,14,white);

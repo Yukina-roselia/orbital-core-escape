@@ -24,7 +24,7 @@ if mobile:
     replace('<title>航天基地 · 核心区突围 | 单人挑战与好友联机</title>',
             '<title>核心区突围 · 手机版 | 航天基地</title>\n<meta name="mobile-web-app-capable" content="yes">')
     replace('电脑浏览器里的第一人称射击游戏','支持触控、陀螺仪瞄准和自定义键位的手机射击游戏')
-    page,count=re.subn(r'(?<=id="version" class="mono">VER\. )\d+\.\d+\.\d+', '0.32.0',page)
+    page,count=re.subn(r'(?<=id="version" class="mono">VER\. )\d+\.\d+\.\d+', '0.32.1',page)
     assert count==1
     replace('CORE ESCAPE','CORE ESCAPE · MOBILE')
     page=page.replace('use href="#keys"','use href="#padHand"')
@@ -73,13 +73,17 @@ def inline(js):return '<script>\n'+js.replace('</script','<\\/script')+'\n</scri
 # Keep vendor, common world and mode code identical across desktop and touch.
 # The edition-specific inputs and entrypoint go last. Files are LF-normalized
 # so the decoded byte counts in both release manifests are reproducible.
-chunks={'engine':[],'maps':[],'scene':[],'play':[],'client':[]}
+chunks={'engine':[],'maps':[],'scene':[],'play':[],'client':[],'patrol':[]}
 local_sounds={}
 def script(m):
     path=m[1]
     js=read(path)
     if path=='src/navigation.js' and shutil.which('node') and (root/'tools/bake-navigation.cjs').is_file():
-        js+='\n'+subprocess.check_output(['node',str(root/'tools/bake-navigation.cjs')],cwd=root,encoding='utf-8')
+        baker=['node',str(root/'tools/bake-navigation.cjs')]
+        js+='\n'+subprocess.check_output(baker+['--compact'],cwd=root,encoding='utf-8')
+        patrol=subprocess.check_output(baker,cwd=root,encoding='utf-8')
+        if web:chunks['patrol'].append(patrol)
+        else:js+='\n'+patrol
     if path=='src/sound.js':
         for sound in ('voice/reveal','voice/evade','voice/spin','turbine/scatter','turbine/medal','turbine/rupture'):
             clip=f'assets/{sound}.mp3'
@@ -98,13 +102,15 @@ page=re.sub(r'<script src="(.*?)"></script>',script,page)
 if web:
     files=[]
     for key,scripts in chunks.items():
-        assert scripts,key
+        if key=='patrol' and not scripts:continue
+        assert scripts
         js=('\n;\n'.join(scripts)+'\n').encode()
         path=f'static/{key}.{digest(js)}.js'
         out=root/site/path
         out.parent.mkdir(parents=True,exist_ok=True)
         out.write_bytes(js)
         files.append(dict(url=prefix+path,bytes=len(js)))
+        if key=='patrol':files[-1]['deferred']=True
     # Local file URLs cannot use fetch() for MP3s in Chromium. Only the
     # downloaded folder needs this pack. A live session fetches plain clips.
     audio=('globalThis.localGameSounds='+json.dumps(local_sounds,separators=(',',':'))+';\n').encode()
