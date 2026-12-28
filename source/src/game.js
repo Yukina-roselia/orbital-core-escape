@@ -129,7 +129,7 @@ function bindings(){
    ['疾跑','ShiftLeft'],['按住蹲下 / 疾跑时滑铲','ControlLeft'],['趴下 / 起身','KeyZ'],['跳跃 / 攀爬 / 翻栏','Space'],
    ['左探头 / 右探头','KeyQ','KeyE'],[v?'地图与战绩':'平面图','Tab'],['缩小 / 巨化','KeyO','KeyP'],[v?'对战菜单':'暂停','Esc','KeyL']
  ];
- if(!arena)rows.push([v?'爬梯 / 滑索 / 换向':'爬梯 / 滑索 / 扑火','KeyF']);
+ if(!arena)rows.push([v?'爬梯 / 滑索 / 换向 / 刷卡':'爬梯 / 滑索 / 扑火 / 刷卡','KeyF']);
  if(v)rows.push(['扫描全部玩家','KeyG']);
  for(const [action,...combo] of rows){
    const el=document.createElement('div');el.textContent=action;const k=document.createElement('span');
@@ -512,6 +512,7 @@ function initRound(options=null){
  audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(w.surfaces);autoLoad=0;
  p={...L.spawn,size:1,radius:.36,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const randomStart=!!options?.randomStart,solo=hard&&!options.coop;
+ if(solo)L.extra.north?.staffGate?.reset();
  const seed=solo?mission.newSeed(L,randomStart):0;
  const starts=solo?mission.pads(L,seed,randomStart):null;
  if(solo){
@@ -719,10 +720,10 @@ window.addEventListener('pagehide',()=>{if(match)leaveRoom()});
 function playerPose(){
  return [p.x,p.y,p.z,p.angle,p.poseLow??p.low,p.poseFlat??p.flat,a?.move||0].map(v=>Math.round(v*1000)/1000);
 }
-function sendPose(dir,slot=a.slot){
+function sendPose(dir,slot=a.slot,reliable=false){
  const pitch=a.actions.rotating?Math.round(p.pitch*1000)/1000:undefined;
  const canted=slot===3&&a.ads>.6&&a.cant>.66&&!a.swapT&&a.reload<0;
- match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,false,pitch,a.actions.evade,!!p.slide,canted,!!a.inspect,a.ads>.7,!!selection(slot));
+ match.input(playerPose(),dir,slot,p.peek?.lean,p.mantle?.t,reliable,pitch,a.actions.evade,!!p.slide,canted,!!a.inspect,a.ads>.7,!!selection(slot));
 }
 function setPosition([x,y,z]){
  Object.assign(p,{x,y,z,highJump:false,airBoost:1,vaultUntil:0,grabUntil:0,ride:null,climb:null,mantle:null,release:null,slide:null,slidePose:0,slideReadyAt:0,grip:0,stepLift:0,eye:y+1.65,vx:0,vy:0,vz:0,onGround:true});
@@ -1412,6 +1413,15 @@ function pressCommand(raw){
  }
  if(!a.bigMap&&!a.complete){
    if(code==='KeyF'||code==='Space'){
+     const gate=L.extra.north?.staffGate;
+     if(code==='KeyF'&&gate?.near(p.x,p.y,p.z)){
+       endInspect();
+       if(a.pvp||a.party){
+         sendPose(undefined,a.slot,true);
+         match.interact('staff');
+       }else gate.swipe();
+       return;
+     }
      const rig=L.east.machine?.near(p),ladder=rig||L.lab.ladder;
      const dir=ladder.near(p),line=L.extra.nearRope(p);
      // Space continues an upward approach from the deck. Only interact
@@ -2211,6 +2221,18 @@ function movePlayer(dt){
 function step(dt){
  if(a.complete){a.complete-=dt;if(a.complete<=0){finish(true);return}}else a.t+=dt;
  updateForm(dt);
+ const gate=L.extra.north?.staffGate;
+ if(gate?.unlocked){
+   gate.update();
+   if(!a.sawGate){
+     a.sawGate=true;
+     const atHut=Math.hypot(p.x-gate.reader.x,p.z-gate.reader.z)<5;
+     if(a.hp>0&&(atHut||Math.hypot(p.x-gate.doors[1].x,p.z-gate.doors[1].z)<6)){
+       audio.play('clear',.67);
+       tip(atHut?'刷卡成功  ·  直走到蓝箱，右转攀上黄管':'黄管通道已开放',2.5);
+     }
+   }
+ }
  turbines.advance(dt,p);finishFX.advance(dt,p);
  // Leave a single crystalline tail when the burst actually ends. The next
  // automatic round re-arms this timer, including when a frame is skipped.

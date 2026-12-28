@@ -218,10 +218,10 @@ function createMatch(L,name,invitation,events,operation=null){
    L=level;mapId=next;return true;
  }
  const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
- // Air grabs can end on new container roofs and the west stair opening
- // has changed. Core rooms need the same geometry on both devices.
+ // Every core participant must agree on the pipe approach and its shutters.
+ const bridgeLayout=9;
  const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
-     (next!=='core'||p.bridgeLayout===8&&(!party||p.northRules===1));
+     (next!=='core'||p.bridgeLayout===bridgeLayout&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
  function configure(m){
    if(!isHost||closed||phase!=='lobby'||!validRules(m))return false;
@@ -309,6 +309,7 @@ function createMatch(L,name,invitation,events,operation=null){
    }));
    const m={kind:'state',seq:++tick,round,phase,mapId,bigHead,preparing:phase==='lobby'&&loading(),goal,duration,maxHp,scores:scores.slice(),winner,reason,
      remaining:phase==='lobby'||coop?duration:Math.max(0,deadline-now),players};
+   if(running&&L.extra?.north?.staffGate?.unlocked)m.staffOpen=true;
    if(coop){
      m.coop=true;
      if(phase==='lobby')m.randomStart=randomStart;
@@ -320,7 +321,7 @@ function createMatch(L,name,invitation,events,operation=null){
      }
    }
    if(!running){
-     m.armory=kit.length;m.northRules=1;m.bridgeLayout=8;
+     m.armory=kit.length;m.northRules=1;m.bridgeLayout=bridgeLayout;
      // Do not leave a new slot selected at the results screen of an older guest.
      for(const q of players)if(q.slot===4)q.slot=0;
    }
@@ -396,6 +397,11 @@ function createMatch(L,name,invitation,events,operation=null){
    if(!isHost&&m.phase==='lobby')armory=m.armory===kit.length?kit.length:4;
    if(m.phase==='play'&&phase==='play'&&m.round===round&&next!==mapId)return;
    if(!selectMap(next))return;
+   if(!isHost&&m.phase==='play'){
+     const gate=L.extra?.north?.staffGate;
+     if(phase!=='play'||m.round!==round)gate?.reset();
+     if(m.staffOpen===true)gate?.swipe();
+   }
    if(fx)for(const e of fx)deliver(e);
    lastSnap=m.seq;joined=true;seen=clock();phase=m.phase;round=m.round;
    ({goal,duration,maxHp}=m);
@@ -436,6 +442,7 @@ function createMatch(L,name,invitation,events,operation=null){
      raid=events.createRaid(L,roster,maxHp,seed,pads);
      clockAt=clock();swarmAt=0;
    }else for(const b of roster.values())respawn(b);
+   L.extra?.north?.staffGate?.reset();
    publish(true);
  }
  function finish(why){
@@ -608,6 +615,9 @@ function createMatch(L,name,invitation,events,operation=null){
      if(cost>budget)return;
      // Position is rounded to a millimetre on the wire. Test both sides
      // of a prop edge and allow for the floor falling away on downhill jumps.
+     // A delayed pose must not skip the locked gate, even across a lost frame.
+     const gate=L.extra?.north?.staffGate;
+     if(gate&&!gate.unlocked&&gate.contains(x,y,z))return;
      if(!validSizedPosition(b,x,y,z,low,now))return;
      const sent=Number.isSafeInteger(m.at)?m.at:null;
      const span=sent===null?elapsed:b.sent===null?0:Math.max(0,(sent-b.sent)/1000);
@@ -728,13 +738,13 @@ function createMatch(L,name,invitation,events,operation=null){
    if(scores[b.team]>=goal)finish('达到目标分数');
    else if(hits.size)publish(true);
  }
- function input(pos,dir,slot=0,lean=0,pull=0,paused=false,spinPitch,fast=false,sliding=false,canted=false,inspecting=false,tight=false,themed=false){
+ function input(pos,dir,slot=0,lean=0,pull=0,reliable=false,spinPitch,fast=false,sliding=false,canted=false,inspecting=false,tight=false,themed=false){
    if(closed||phase!=='play'||life<0)return;
    const now=clock();
-   // Deliver the release even when pausing stops the frame loop.
+   // Deliver a final pose before pausing or using a position-bound reader.
    lean=Math.round(lean*1000)/1000;
    pull=Math.round(pull*1000)/1000;
-   const release=paused||themed!==lastThemed||fast!==lastFast||sliding!==lastSlide||canted!==lastCant||inspecting!==lastInspect||(spinPitch==null)!==(lastSpinPitch==null)||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
+   const release=reliable||themed!==lastThemed||fast!==lastFast||sliding!==lastSlide||canted!==lastCant||inspecting!==lastInspect||(spinPitch==null)!==(lastSpinPitch==null)||lastLean!==0&&lean===0||lastSlot!==slot||lastPull>0&&pull===0||lastInput?.[6]>0&&pos[6]===0;
    if(!dir&&!release&&now-lastMove<.016)return;
    if(!dir&&!release&&lastLean===lean&&lastPull===pull&&lastSpinPitch===spinPitch&&lastInput&&
       now-lastMove<.85&&pos.every((n,i)=>n===lastInput[i]))return;
@@ -754,15 +764,22 @@ function createMatch(L,name,invitation,events,operation=null){
    if(isHost){accept(roster.get(id),m);return}
    net.send('host',m);
  }
- // Only submit intentions. The host verifies life, location and burn state.
+ // Only submit intentions. Check the accepted pose and life on the host.
  function fieldAction(b,m){
-   if(!raid||phase!=='play'||m.round!==round||m.life!==b.life||!b.hp)return;
+   if(phase!=='play'||m.round!==round||m.life!==b.life||!b.hp)return;
+   if(m.action==='staff'){
+     const gate=L.extra?.north?.staffGate;
+     if(!gate||!b.pos||b.burning||b.wet||!coop&&clock()>=deadline)return;
+     if(gate.near(b.pos[0],b.pos[1],b.pos[2])&&gate.swipe())publish(true);
+     return;
+   }
+   if(!raid)return;
    if(m.action==='douse')raid.douse(b);
    if(m.action==='pickup')raid.pickup(b,m.index);
    dirty=true;publish();
  }
  function interact(action,index){
-   if(!coop||closed||phase!=='play')return;
+   if((!coop&&action!=='staff')||closed||phase!=='play')return;
    const m={kind:'field',action,index,round,life};
    if(isHost)fieldAction(roster.get(id),m);else net.send('host',m);
  }
@@ -812,6 +829,7 @@ function createMatch(L,name,invitation,events,operation=null){
  function pulse(){
    if(!started||closed)return;
    const now=clock();
+   if(phase==='play')L.extra?.north?.staffGate?.update();
    if(isHost){
      let revived=false;
      for(const b of roster.values()){
@@ -838,7 +856,7 @@ function createMatch(L,name,invitation,events,operation=null){
      if(now-lastPulse>(joined?2.1:1.35)){
        lastPulse=now;
        if(joined&&phase==='play'&&now-lastMove<1.05)return;
-       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout:8});
+       net.send('host',joined?{kind:'ping'}:{kind:'join',name,maps:1,duel:1,mapId,coop:2,northRules:1,bridgeLayout});
      }
    }
  }

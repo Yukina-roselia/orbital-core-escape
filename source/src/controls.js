@@ -62,7 +62,7 @@ function createControls($,panel){
       ['Digit5','KRM-262 霰弹枪'],['KeyY','检视武器']
     ]],
     ['交互与对局',[
-      ['KeyF','爬梯 / 滑索 / 扑火'],['KeyG','扫描玩家'],['Tab','地图 / 战绩'],['KeyO','缩小身体'],['KeyP','巨化身体'],['KeyL','暂停 / 对战菜单']
+      ['KeyF','爬梯 / 滑索 / 扑火 / 刷卡'],['KeyG','扫描玩家'],['Tab','地图 / 战绩'],['KeyO','缩小身体'],['KeyP','巨化身体'],['KeyL','暂停 / 对战菜单']
     ]]
   ];
   const names=new Map(groups.flatMap(([,list])=>list)),buttons=new Map();

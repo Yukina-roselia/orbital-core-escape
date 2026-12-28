@@ -8,7 +8,7 @@ function createImpactSurfaces(T,levels,omit){
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Vector3();
  const local=new T.Vector3(),ray=new T.Ray(),winner=new T.Vector3();
  function include(o){
-   if(omit.has(o))return;
+   if(omit.has(o)||o.userData.retractable)return;
    if(o.isMesh&&!o.isInstancedMesh&&o.material.depthWrite!==false&&o.material.side!==T.BackSide){
      const g=o.geometry,pos=g.attributes.position,index=g.index?.array;
      if(pos?.itemSize===3&&!pos.isInterleavedBufferAttribute){

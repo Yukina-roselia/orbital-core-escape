@@ -136,7 +136,7 @@
   // Classic script execution errors go to window.onerror, not the loader's
   // promise. The client clears this flag synchronously once handlers exist.
   if($('lobby').hasAttribute('data-loading'))throw new Error('Client did not start');
-})([{"url":"./static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"./static/maps.0998a561c263f04d.js","bytes":931865},{"url":"./static/scene.ccdc6713c859860f.js","bytes":579597},{"url":"./static/play.46259bea344f8ded.js","bytes":192611},{"url":"./static/client.c43cc44c99b8f021.js","bytes":162425},{"url":"./static/patrol.f2f1dc77816e9979.js","bytes":527612,"deferred":true}]).catch(()=>{
+})([{"url":"./static/engine.987644a9d5cfec6b.js","bytes":696608},{"url":"./static/maps.19f2eed567ca5d1a.js","bytes":936010},{"url":"./static/scene.946222178b6bce60.js","bytes":583687},{"url":"./static/play.ce0ae71a4cea0695.js","bytes":193661},{"url":"./static/client.78fda50916c86fa3.js","bytes":163195},{"url":"./static/patrol.ce4f6b2e74035915.js","bytes":525627,"deferred":true}]).catch(()=>{
   document.getElementById('bootLabel').textContent='加载失败';
   const retry=document.getElementById('fetchRetry');
   retry.hidden=false;retry.onclick=()=>location.reload();
@@ -1097,7 +1097,7 @@ select{background:#1c3543;color:var(--white);font:inherit;font-size:14px;padding
       </div>
     </div>
   </section>
-  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.30.4</span></footer>
+  <footer id="boot" aria-busy="true"><span><b class="status"></b><span id="bootLabel" role="status">正在下载游戏</span></span><button id="fetchRetry" type="button" hidden>重试</button><div></div><span id="version" class="mono">VER. 0.30.5</span></footer>
 </main>
 <header id="head">
   <div class="brand"><svg viewBox="0 0 60 52"><use href="#mark"/></svg><div>核心区突围<small>CORE ESCAPE</small></div></div>

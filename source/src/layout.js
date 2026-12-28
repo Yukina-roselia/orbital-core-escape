@@ -417,7 +417,7 @@ function attachMovement(layout){
     if(b.w<.4||b.d<.4||rise<(b.caseTop?.21:.29)-1e-6)return;
     // One stacked cell can contain two strongboxes. Its upper tier
     // is reachable from a neighbour, never directly from the floor.
-    if(rise>1.75+1e-6&&!['h1cases','h1cargo','crate','container'].includes(b.style))return;
+    if(rise>1.75+1e-6&&!['h1cases','h1cargo','crate','container','elbows'].includes(b.style))return;
     b.stand=true;tops.push(b);
   }
   for(const b of props)if(['case','bluebox','pallet','coffee','cabinet','bed','fridge'].includes(b.kind))markTop(b);
@@ -1315,6 +1315,7 @@ function createExpansion(zones,hard=false){
      const top=a+(b-a)*(i+.5)/count;
      prop(x,n+dz*(i+.5),style==='exhibit'?.24:.08,dz,Math.min(a,b),top-Math.min(a,b)+1.065,'banister');
    }
+   return f;
  }
  // Continuous north approach. The broad central grade absorbs the difference
  // in height between the original buildings without a move or camera cut.
@@ -1372,9 +1373,9 @@ function createExpansion(zones,hard=false){
    [-48,-48,5,2.65,2.55,lo],[-36,-57.5,6,2.7,2.7,lo],[-31,-47.3,5.4,2.6,2.6,lo],
    [-29.1,-47.44,1.4,1.25,1.3,lo+2.6],[-22,-56,7,3,2.65,lo,'truck'],
    [22,-57,5.6,2.5,2.42,B],[25,-47,2.45,2.21,2.2,B],[30,-56,2.2,1.98,1.98,B],
-   [44.5,-56.7,7,3,2.65,B,'truck'],[50,-47.3,4.8,2.26,2.56,B]
+   [hard?42.5:44.5,-56.7,7,3,2.65,B,'truck'],[50,-47.3,4.8,2.26,2.56,B]
  ])prop(x,z,w,d,y,h,c);
- for(const x of [...(shore?[-51.55]:[-49]),-26,-19,19,33,45,52]){
+ for(const x of [...(shore?[-51.55]:[-49]),-26,-19,19,33,...(hard?[43.1,53.75]:[45,52])]){
    const y=x<0?lo:B;
    // Keep a path behind the parked truck along the northern barricade.
    prop(x,shore&&x===-19?-48.38:-58.38,2.36,2.38,y,.79,'palm');
@@ -2001,7 +2002,11 @@ function createExpansion(zones,hard=false){
  if(north){
    // The stair landings and the two ends of the sloping east bridge
    // must see the same door jambs from either side of each join.
-   const seam=b=>b.z2>=-61&&b.z1<=-59||b.x2>=54&&b.x1<=56&&b.z1< -48&&b.z2> -57;
+   const seam=b=>b.z2>=-61&&b.z1<=-59||
+     // The plaza route to Staff 02 goes around both flights. Include the
+     // south-facing rail so the pathfinder cannot cut across the last tread.
+     b.group==='north'&&b.style==='banister'&&b.z>=-60||
+     b.x2>=54&&b.x1<=56&&b.z1< -48&&b.z2> -57;
    const ends=pieces.road.blocks.filter(seam);
    pieces.road.blocks.push(...pieces.north.blocks.filter(b=>b.x1<56&&seam(b)));
    pieces.road.roofs.push(...pieces.north.roofs.filter(b=>b.x1<56&&seam(b)));

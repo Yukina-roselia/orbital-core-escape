@@ -143,6 +143,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
    if(extras||d.coop)frame.push(extras);
    if(d.coop)frame.push(d.raid);
    if(d.bigHead)frame[14]=1;
+   if(d.staffOpen)frame[15]=1;
    return frame;
  }
  function unpack(d){
@@ -161,7 +162,7 @@ function createRoomNet(code,id,{ready,receive,problem,notice,disconnected,reach,
         sliding:!!(poses&(1<<i)),canted:!!(poses&(256<<i)),inspecting:!!(extras&(256<<i)),themed:!!(extras&(65536<<i))}));
    const fx=Array.isArray(d[9])&&d[9].length<=6?d[9].map(([seq,slot,source,target,flags,origin,dir,dist,also])=>
      ({kind:'effect',round,seq,slot,source,target,head:!!(flags&1),kill:!!(flags&2),fresh:!!(flags&4),themed:!!(flags&8),refills:(flags>>4)&7,tight:!!(flags&128),intercepted:flags>>>8,origin,dir,dist,also})):undefined;
-   return {kind:'state',phase:'play',mapId:d[10]===2?'duel':d[10]===1?'yard':'core',seq,round,goal,duration,maxHp,scores,remaining,winner:null,reason:'',players,fx,bigHead:d[14]===1,...(d[13]?{coop:true,raid:d[13]}:{})};
+   return {kind:'state',phase:'play',mapId:d[10]===2?'duel':d[10]===1?'yard':'core',seq,round,goal,duration,maxHp,scores,remaining,winner:null,reason:'',players,fx,bigHead:d[14]===1,staffOpen:d[15]===1,...(d[13]?{coop:true,raid:d[13]}:{})};
  }
  function active(peer){return !closed&&peers.get(peer.key)===peer}
  function make(key){

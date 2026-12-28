@@ -249,6 +249,8 @@ async function createNavigation(L,progress,collect){
  // Patrol sample bits: accepted, cover corner, and heavy spawn clearance.
  function sample(n,sizes,lanes,lane){
    const x=X[n],y=Y[n],z=Z[n];
+   // Patrols and spawns must be reachable before anyone uses the staff card.
+   if(L.extra.north?.staffGate?.contains(x,y,z))return 0;
    if(sizes[local[n]]<165||!L.can(x,z,y,.48)||L.overhead(x,z,.44,y)<y+1.95)return 0;
    if(!arena&&(L.extra.stairs.some(f=>x>f.l-.56&&x<f.r+.56&&z>f.n-.56&&z<f.s+.56&&
       y>=Math.min(f.h,f.h+f.rise)-.18&&y<=Math.max(f.h,f.h+f.rise)+.18)||

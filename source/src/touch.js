@@ -315,6 +315,7 @@ function createControls($,panel){
     else if(!level.arena){
       if(level.lab.ladder.near(p)||level.east.machine?.near(p))use='爬梯';
       else if(level.extra.nearRope(p))use='滑索';
+      else if(level.extra.north?.staffGate?.near(p.x,p.y,p.z))use='刷卡';
     }
     visible(nodes.use,!!use);
     if(use){updateText(captions.use,use);lit('use',true)}
