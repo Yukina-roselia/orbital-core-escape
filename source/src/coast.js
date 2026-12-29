@@ -95,7 +95,11 @@ function createCoast(zones,{begin,solid,surface,stairs,solids}){
      f.outline=points;solids.at(-1).edges=f.edges=quayEdges(points);
      return save('plaza',f,color);
    }
-   Object.assign(owner,make({slab,plaza,wall,beam,prop,crate,rail,steps,grade}));
+   function liftDeck(l,r,n,s,y){
+     const surface=slab(l,r,n,s,y,false,2);
+     return {surface,deck:solids.at(-1)};
+   }
+   Object.assign(owner,make({slab,plaza,wall,beam,prop,crate,rail,steps,grade,liftDeck}));
    owner.localFloors=floors;
    if(frame){
      owner.frame=frame;
@@ -142,6 +146,34 @@ function createCoast(zones,{begin,solid,surface,stairs,solids}){
  add('pier','#5ed7fc',createPortSector,pier);
  add('testStand','#a5e5a8',createTestSector,testing);
  add('launchPad','#ffb850',createLaunchSector,launch);
+ const westDoor=solid('wall',-105.66,-95.34,-22.1,-21.9,base,base+4.8,'shutter',false);
+ westDoor.area='westShore';
+ const westGate=cardGate('西区大门','西区大门卡',[westDoor],(x,y,z)=>
+   Math.abs(x+100.5)<=5.3&&Math.abs(z+22)<=2.55&&y>=base-.08&&y<=base+1.08,1100);
+ const {A,B,Y,left,right}=liftSpan;
+ const doors=[A,B].map(t=>{
+   const b=solid('wall',left,right,t-.1,t+.1,Y,Y+(B-A)/2,'shutter',false);
+   b.area='railway';return track.move(b);
+ });
+ const {leaves}=areas.get('railway');
+ const drawbridge=cardGate('东区吊桥','东区吊桥卡',doors,(x,y,z)=>{
+   const u=track.U(x,z),v=track.V(x,z);
+   return u>=left&&u<=right&&y>=Y-.1&&y<=Y+1.08&&(v<=A&&v>=A-2.8||v>=B&&v<=B+2.8);
+ },1700,t=>{
+   const angle=(1-t)*Math.PI/2,height=(B-A)/2*Math.sin(angle);
+   for(const [i,{deck,surface,edge,guard}] of leaves.entries()){
+     // The raised leaves seal the approaches. During the lowering animation
+     // ray casts use their actual inclination, with no floor in midair.
+     doors[i].h=t===0?Y+height:Y;
+     surface.raised=t<1;
+     edge.base=guard.base=t===1?Y:Infinity;
+     deck.base=t===0?Infinity:Y-.2;
+     deck.h=Y+height;
+     const slope=(i?-1:1)*Math.tan(angle);
+     deck.plane=t>0&&t<1?[Y+Math.abs(slope)*(B-A)/4,slope*track.s,slope*track.c]:null;
+   }
+ });
+ drawbridge.reset();
  const at=indexFootprints(floorIndex,.0001);
  function region(x,z,y){
    let best,delta=Infinity;
@@ -160,7 +192,7 @@ function createCoast(zones,{begin,solid,surface,stairs,solids}){
    return a?ids.get(a.zone(x,z,y))??ids.get(a.names[0]):ids.get('中心花园');
  }
  const cable=harbourLine(launch.point(-46.8,51.3),pier.point(-41,71.5));
- return {sea,base,regions,areas,region,level,zone,cable,track,breakAt:railBreak.center,
+ return {westGate,drawbridge,sea,base,regions,areas,region,level,zone,cable,track,breakAt:railBreak.center,
    // The 30 cm patrol grid cannot resolve the hairline gaps between the
    // torn shoulders. Keep the AI on the continuous centre deck here.
    tornEdge(x,z){
@@ -404,6 +436,12 @@ function createWestShore(S){
  }
  for(const x of [-106.1,-94.9])prop(x,-22,.93,1.18,b,6.06,ink);
  beam(-106.64,-94.36,-22.84,-21.16,b+4.8,b+6.28,teal);
+ // Seal the immediate gaps against the flanking buildings. Leave
+ // the separate loading yard and the west ring road open for detours.
+ for(const [l,r,n,s] of [[-94.9,-84,-22.14,-21.86],[-111.8,-106.1,-22.14,-21.86]]){
+   wall(l,r,n,s,b,b+4.1,ink);
+   beam(l-.04,r+.04,n-.04,s+.04,b+3.68,b+3.87,teal);
+ }
  // Walk-through guard post. The window is solid, the doors are open.
  wall(-85,-84.76,-55.6,-50.38,y,y+3.12,pale);
  wall(-80.68,-80.44,-55.6,-53.81,y,y+3.12,pale);
@@ -426,7 +464,7 @@ function createWestShore(S){
  return {names,level:(x,z,h)=>h> -6.2?2:1,
    zone(x,z,h){return names[x< -120&&z>=-35?8:h> -6.2||x<=-126&&x>=-141&&z>=-90&&z<=-53?7:x< -125&&z< -62?x> -129&&z> -82&&z< -76?6:0:
      x> -72&&z< -35?2:x> -72&&z<11?4:z< -44?0:z>=-13&&x< -82?3:z>11?5:1]},
-   points:[['西区检查场',-141,-20,b],['宿舍西门',-127,-79,y],['宿舍西翼',-134,-79,up],['西翼南楼',-131.5,-57.3,up],['西区停车场',-130,-101.5,y],['一号员工通道',-63.5,-53,-10.6],['西大门',-100.5,-22,b],
+   points:[['西区检查场',-141,-20,b],['宿舍西门',-127,-79,y],['宿舍西翼',-134,-79,up],['西翼南楼',-131.5,-57.3,up],['西区停车场',-130,-101.5,y],['一号员工通道',-63.5,-53,-10.6],['西大门',-100.5,-24.5,b],
      ['停机坪',-93,-1,b],['离心西栈桥',-63,-2,b],['码头北路',-77,24,b]],
    draw(K,G,D){paintWestShore(K,G,D,cars,units)}};
 }
@@ -626,6 +664,7 @@ const brokenTrackHalfWidth=3.24;
  // Measured along the 225° track from its origin. Share the four joints
  // between the ramp, the torn perimeter, the stranded pod and the HUD.
 const railBreak={start:64,down:73,center:75,up:77,end:90,sag:3.6};
+const liftSpan={A:-46.95,B:-38.15,Y:-4.4,left:-4.9,right:10.85};
 function createRailway(S){
  const {slab,plaza,wall,crate,prop,beam,rail,steps,grade}=S;
  const F=-7.34,U=-3.74,Y=-4.4,metal=0x455564,ash=0x6c7e86,steel=0x9caab0,orange=0xefaa32;
@@ -637,21 +676,32 @@ function createRailway(S){
  const fork=-27.6,foot=-14;
  const profile=[[-61,fork,Y,Y,4.9],[fork,foot,Y,U,6],[foot,start,U,U,6],
    [start,down,U,low,span],[down,up,low,low,span],[up,end,low,U,span]];
- for(const [n,s,a,b,w] of profile){
+ const {A,B,left,right}=liftSpan;
+ const leaves=[A,B].map((v,i)=>{
+   const n=i?(A+B)/2:A,s=i?B:(A+B)/2;
+   const {surface,deck}=S.liftDeck(left,right,n,s,Y);
+   const edge=rail(10.79,n,10.79,s,Y,false);
+   const guard=rail(-4.84,n,-4.84,s,Y,false);
+   return {surface,deck,edge,guard};
+ });
+ for(const [n,s,a,b,w] of [[-61,A,Y,Y,4.9],[B,fork,Y,Y,4.9],...profile.slice(1)]){
    if(a===b)cap(-w,w,n,s,a);
    else grade(-w,w,n,s,a,b,'z',0x566877,w!==span).story=2;
  }
- cap(4.9,10.85,-61,fork,Y,0x606a70);
+ cap(4.9,10.85,-61,A,Y,0x606a70);
+ cap(4.9,10.85,B,fork,Y,0x606a70);
  cap(-6,-4.9,fork-2.5,fork,Y);
  const road=grade(6,10.85,fork,foot,Y,F,'z',0x606a70);
  road.closed=true;road.closedTo=Y;road.story=2;
  // A small lookout outside the parapet over the circular tank gallery.
  cap(10.85,13.33,-52.5,-49.6,Y,0x858b86);
  rail(10.79,-61,10.79,-52.5,Y,steel);
- rail(10.79,-49.6,10.79,fork,Y,steel);
+ rail(10.79,-49.6,10.79,A,Y,steel);
+ rail(10.79,B,10.79,fork,Y,steel);
  rail(10.85,-52.5,13.33,-52.5,Y);rail(10.85,-49.6,13.33,-49.6,Y);
  rail(13.33,-52.5,13.33,-49.6,Y);
- rail(-4.84,-61,-4.84,fork-2.5,Y,steel);
+ rail(-4.84,-61,-4.84,A,Y,steel);
+ rail(-4.84,B,-4.84,fork-2.5,Y,steel);
  rail(-5.94,fork-2.5,-4.84,fork-2.5,Y,steel);
  rail(-5.94,fork-2.5,-5.94,fork,Y,steel);
  const fractures=[];
@@ -832,7 +882,7 @@ function createRailway(S){
    if(level(x,z,y)===2)return names[z< -14?0:z>=start?5:z>=20&&x>6?7:1];
    return names[x< -6?3:x>6?z< -7?7:4:2];
  }
- return {names,zone,level,points:[['东区吊桥',0,-37,Y],['花园西梯',-9,23.31,F],['发射轨道',0,15,U],
+ return {leaves,names,zone,level,points:[['东区吊桥',0,-37,Y],['花园西梯',-9,23.31,F],['发射轨道',0,15,U],
    ['桥下通道',0,15,F],['检修道',.45,25,F],['试车北路',39,-3.24,F],['断桥',0,center,low],['发射辅桥',39.5,82,F]],
    draw:(K,G,D)=>paintRailway(K,G,D,edges,fractures,{profile,booth,vehicles,saddles,screens,beds,sides,entries,sill,house,cases})};
 }

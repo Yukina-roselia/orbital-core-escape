@@ -619,7 +619,7 @@ function paintWestShore(K,G,D,cars,units){
  }
  for(const d of [-1,1]){
    const v=-22+d*.874;
-   signpost(-100.5,b+5.568,v,4.47,'西大门','W1   /   WEST GATE',d<0?pi:0,'#6de7ec');
+   signpost(-100.5,b+5.568,v,4.47,'西区大门','W1   /   WEST GATE',d<0?pi:0,'#6de7ec');
    for(const j of [-1,1]){
      box(-100.5+j*4.42,b+5.595,v,1.439,.101,.027,white);
      box(-100.5+j*5.6,b+2.82,v-d*.274,.233,1.882,.051,amber);
@@ -1086,19 +1086,20 @@ function paintRailway(K,G,D,edges,fractures,{profile,booth,vehicles,saddles,scre
  const span=brokenTrackHalfWidth,Y=profile[0][2],fork=profile[0][1],foot=profile[1][1];
  // The concrete aprons line up with the approach from the tank yard.
  // Blue guide strips stay on the lower steel bed between the two roads.
- for(const t of [-55,-39,-25]){
+ const {A,B}=liftSpan;
+ for(const t of [-55,-36.8,-25]){
    for(const x of [-4.17,4.17]){
      box(x,Y-3.65,t,1.28,6.59,1.76,steel);
      box(x,Y-.79,t,2.23,.85,2.74,ink);
    }
    box(0,Y-.81,t,10.03,.53,1.03,ink);
  }
- for(const [a,b,u,v] of [[-61,fork,Y,Y],[fork,foot,Y,F]]){
+ for(const [a,b,u,v] of [[-61,A,Y,Y],[B,fork,Y,Y],[fork,foot,Y,F]]){
    const theta=Math.atan2(u-v,b-a),len=Math.hypot(b-a,u-v);
    for(const x of [7.166,7.354])box(x,(u+v)*.5+.019,(a+b)*.5,.061,.021,len,0xe6c973,0,0,theta);
    for(const x of [10.72,6.17])box(x,(u+v)*.5-.263,(a+b)*.5,.235,.397,len,ink,0,0,theta);
  }
- for(const [x,t,k] of [[5.91,-40,1],[9.03,-40,-1],[8.24,-31,-1]]){
+ for(const [x,t,k] of [[5.91,-35,1],[9.03,-35,-1],[8.24,-31,-1]]){
    box(x,Y+.016,t,.15,.018,1.96,pale);
    for(const d of [-1,1])box(x+d*.206,Y+.018,t+.61*k,.14,.019,.76,pale,-k*d*.61);
  }
@@ -1145,7 +1146,7 @@ function paintRailway(K,G,D,edges,fractures,{profile,booth,vehicles,saddles,scre
  }
  // The continuous gauge rolls down onto the slumped slab. Only the
  // outer sheeting buckles. The walking and ballistics planes coincide.
- for(const [n,s,a,b,w] of profile){
+ for(const [n,s,a,b,w] of [[-61,A,Y,Y,4.9],[B,fork,Y,Y,4.9],...profile.slice(1)]){
    const theta=Math.atan2(a-b,s-n),length=Math.hypot(b-a,s-n);
    const broken=w===span;
    const strip=(x,y,d,high,c,offset=.5,span=length)=>
@@ -1407,4 +1408,146 @@ function paintRailway(K,G,D,edges,fractures,{profile,booth,vehicles,saddles,scre
    for(const q of [-2.95,0,2.95])beam([x+q,F+.019,a],[u+q,F+.019,b],.041,q===0?pale:gold);
    for(const q of [-2.24,2.24])box(x+q,-9.31,a,1.15,3.48,1.15,ink);
  }
+}
+
+// Keep moving pieces out of static shadow, occlusion and bullet-hole
+// batches. Each leaf is built once in local coordinates around its hinge.
+function buildCardCrossings(T,scene,plan,groups){
+ const holder=new T.Group(),K=campusBuilder(T,holder);
+ const {box,beam,sign,stamp,layer}=K;
+ holder.userData.retractable=true;scene.add(holder);
+ const pending=[],pi=Math.PI,ink=0x243441,metal=0x526876,light=0xb7c9cf,gold=0xf2b331;
+ const cube=new T.BoxGeometry();
+ const badge=stamp((c,w,h)=>{
+   c.fillStyle='#101f29';c.fillRect(0,0,w,h);
+   c.lineWidth=8;c.strokeStyle='#d2faff';c.strokeRect(30,76,75,48);
+   c.fillStyle='#d2faff';c.fillRect(32,85,72,9);
+   for(let i=0;i<3;i++){
+     c.beginPath();c.arc(100,99,30+i*20,-.69,.69);c.stroke();
+   }
+   c.textAlign='center';c.font='bold 38px sans-serif';c.fillText('刷卡',96,205);
+ },192,256);
+ function title(gate,sub){
+   return stamp((c,w,h)=>{
+     c.fillStyle='#142635';c.fillRect(0,0,w,h);
+     c.fillStyle='#edac3a';c.fillRect(0,0,12,h);
+     c.fillStyle='#eaf9ff';c.font='bold 62px sans-serif';c.fillText(gate.name,35,78);
+     c.fillStyle='#93dddd';c.font='bold 32px sans-serif';c.fillText(sub,37,128);
+     c.textAlign='right';c.fillStyle='#ffc861';c.font='bold 41px sans-serif';c.fillText(gate.card,w-30,91);
+   },768,160);
+ }
+ function base(id,x,y,z,angle=0){
+   layer(id);
+   const g=K.groups[id];g.position.set(x,y,z);g.rotation.set(0,angle,0,'YXZ');
+   return g;
+ }
+ function signal(g,m,x,y,z,w,h,d){
+   const s=new T.Mesh(cube,m);s.position.set(x,y,z);s.scale.set(w,h,d);g.add(s);
+ }
+ function reader(g,m,x,z,side){
+   box(x,1.28,z,.369,.56,.125,ink);
+   box(x,1.279,z+side*.063,.337,.509,.026,metal);
+   sign(x,1.295,z+side*.079,.311,.421,badge,side<0?pi:0);
+   signal(g,m,x,1.08,z+side*.082,.218,.029,.025);
+ }
+ function shutter(gate,id,visible){
+   const d=gate.doors[0],h=d.h-d.sill,r=d.w*.5;
+   const g=base(id,d.x,d.sill,d.z);
+   const m=new T.MeshBasicMaterial({color:gold});
+   const west=gate===plan.coast.westGate,depth=west?.61:.26;
+   const label=title(gate,west?'W1   /   WEST GATE':'01   /   STAFF ACCESS');
+   if(!west)box(0,h+.43,0,d.w+.94,.86,.68,ink);
+   for(const side of [-1,1]){
+     box(side*(r+.141),h*.5,0,.296,h,.412,metal);
+     for(const j of [-1,1]){
+       const x=j*(r+(west?.429:.266));
+       box(x,h/2,side*depth,.44,h,.079,ink);
+       for(let i=0;i<4;i++)box(x,.16+.19*i,side*(depth+.048),.349,.074,.036,gold,0,side*j*.25);
+       reader(g,m,x,side*(depth+.104),side);
+       signal(g,m,x,h-.48,side*(depth+.071),.187,.55,.045);
+     }
+     if(!west)sign(0,h+.43,side*.35,3.53,.736,label,side<0?pi:0);
+     signal(g,m,0,h-.038,side*.174,d.w-.23,.073,.073);
+     box(0,h+.055,side*.158,d.w+.16,.127,.151,ink);
+     box(0,.015,side*.91,d.w,.022,.105,gold);
+     for(let i=1;i<d.w/.49;i++)box(i*.49-r,.014,side*.655,.13,.024,.364,light,.51);
+   }
+   const panel=base(id+'-roll',d.x,d.sill,d.z);
+   box(0,h*.5,0,d.w,h,.153,0x839ba7);
+   for(let i=1;i<h/.235;i++){
+     box(0,i*.235,0,d.w,.026,.17,0x425667);
+     box(0,i*.235+.02,0,d.w,.019,.173,light);
+   }
+   box(0,.246,0,d.w,.492,.181,ink);
+   for(let i=.31;i<d.w-.13;i+=.59)box(i-r,.239,0,.255,.46,.191,gold,0,-.51);
+   for(const x of [-r+.16,r-.16,0])box(x,h/2,0,.109,h,.19,metal);
+   for(const side of [-1,1])sign(0,1.725,side*.101,3.32,.69,label,side<0?pi:0);
+   pending.push({gate,g,m,visible,move(t){
+     panel.visible=g.visible&&t<.999;
+     panel.position.y=d.base;panel.scale.y=Math.max(.001,1-t);panel.updateMatrixWorld(true);
+   }});
+ }
+ shutter(plan.north.staffOne,'staff',()=>groups.district_westLink.visible);
+ shutter(plan.coast.westGate,'west',()=>groups['coast-westShore'].visible);
+ const {A,B,left,right,Y}=liftSpan,track=plan.coast.track;
+ const length=(B-A)*.5,width=right-left,mid=(left+right)/2;
+ const bridge=plan.coast.drawbridge,plate=title(bridge,'E2   /   LIFT BRIDGE');
+ for(const side of [-1,1]){
+   const [x,z]=track.point(0,side<0?A:B),id='lift'+side;
+   const g=base(id,x,Y,z,track.yaw);
+   const m=new T.MeshBasicMaterial({color:gold});
+   for(const u of [left+.1,right-.1]){
+     box(u,.947,.71*side,.368,1.889,.401,ink);
+     box(u,.481,.71*side,.389,.3,.413,gold);
+     box(u,.089,.71*side,.452,.178,.433,metal);
+     reader(g,m,u,.96*side,side);
+     signal(g,m,u,1.92,.71*side,.278,.176,.31);
+   }
+   box(mid,.018,.246*side,width,.027,.176,gold);
+   const panel=base(id+'-ramp',x,Y,z,track.yaw);
+   const t=-side*length*.5;
+   box(mid,-.111,t,width,.222,length,ink);
+   box(0,-.011,t,9.8,.024,length,0x35414e);
+   box(7.875,-.009,t,5.95,.02,length,0x606a70);
+   for(const u of [7.166,7.354])box(u,.019,t,.061,.021,length,0xe6c973);
+   box(0,.016,t,.45,.013,length,0x28477a);
+   for(const dir of [-1,1]){
+     for(const [q,r,col] of [[.36,.14,light],[.54,.08,metal],[1.57,.11,ink],[4.31,.095,gold]])
+       box(dir*q,.026,t,r,.022,length,col);
+     for(let i=0;i<2;i++)box(dir*3.3,.009,t*(.5+i),3.16,.021,length/2-.046,0xdce3df);
+   }
+   for(const u of [left+.06,right-.06]){
+     for(const j of [.09,.5,.91])box(u,.53,t*j*2,.086,1.06,.086,metal);
+     for(const h of [.53,1.037])box(u,h,t,.094,.071,length,gold);
+   }
+   for(let i=0;i<8;i++){
+     const u=left+width*(i+.5)/8;
+     box(u,-.299,t,.107,.178,length,metal);
+     beam([u-.82,-.28,-side*.19],[u+.82,-.28,-side*(length-.19)],.115,metal);
+     box(u,.05,t*1.94,1.619,.025,.148,gold);
+   }
+   // Top face points toward the approach while the span is vertical.
+   for(const u of [0,7.7]){
+     const board=new T.Mesh(new T.PlaneGeometry(3.1,.646),plate);
+     board.rotation.order='YXZ';board.rotation.set(-pi/2,side<0?pi:0,0);
+     board.position.set(u,.067,-side*1.84);panel.add(board);
+   }
+   pending.push({gate:bridge,g,m,visible:()=>groups['coast-railway'].visible,move(t){
+     panel.visible=g.visible;
+     panel.rotation.x=side*(1-t)*pi/2;panel.updateMatrixWorld(true);
+   }});
+ }
+ K.flush();
+ holder.traverse(o=>{o.castShadow=false});
+ holder.updateMatrixWorld(true);
+ return ()=>{
+   for(const item of pending){
+     const {gate,g,m}=item;
+     const active=item.visible(),t=gate.progress;
+     if(item.last===t&&item.active===active)continue;
+     g.visible=item.active=active;item.last=t;
+     m.color.set(t===1?0x55ffbd:0xffb12b);
+     item.move(t);
+   }
+ };
 }

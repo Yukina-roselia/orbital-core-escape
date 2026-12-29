@@ -170,7 +170,10 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
        ({victim,head,absorbed,end}=ballisticContact({x,y:eye,z,dir:{x:u,y:v,z:w}},0,wall,bots,null,L));
        nearShot(x,eye,z,u,v,w,end);
      }
-     if(!victim)continue;
+     if(!victim){
+       if(end<gun.reach&&L.devices?.strike(x+u*end,eye+v*end,z+w*end)){mask|=1<<i;dist=min(end,dist)}
+       continue;
+     }
      mask|=1<<i;dist=min(end,dist);
      const b=victim,h=hits.get(b)||{body:0,shield:0,pane:false,head:false};
      const base=gun.pump?pelletDamage(gun.hit,end):(absorbed?gun.shieldHit:head?gun.headHit:null)??gun.hit;
@@ -203,6 +206,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
      }
      result.push([b.idx,(h.head?1:0)|(!b.hp?2:0)|(h.shield?4:0)|(h.pane?8:0)|(fresh?16:0)|(h.shield&&!b.field?32:0)|(h.body?64:0)]);
    }
+   L.devices?.commit();
    const shells=wins&&gun.pump?guerrillaShells(wins,rand):0;
    if(wins&&gun.pump)q.rushEnd=clock+guerrilla.duration;
    emit('p',q.id,slot,[x,eye,z].map(snap),axis.map(n=>round(n*1e5)/1e5),+!!tight,+!!themed,mask,snap(dist),result,shells);
@@ -220,7 +224,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
    const d=hypot(x,y,z)||1;x/=d;y/=d;z/=d;
    const wall=L.trace(b.x,h,b.z,x,y,z,reach);
    const dir={x,y,z};
-   const f={x:b.x,y:h,z:b.z,dir,dist:wall,idx:b.idx,speed:b.role==='sniper'?168:76,damage,traveled:0};
+   const f={x:b.x,y:h,z:b.z,dir,dist:wall,wall:wall<reach,idx:b.idx,speed:b.role==='sniper'?168:76,damage,traveled:0};
    projectiles.push(f);
    const impact=ballisticContact(f,0,wall,null,players,L);
    emit('e',b.idx,sound,[b.x,h,b.z].map(snap),[x,y,z].map(n=>round(n*1e4)/1e4),
@@ -232,6 +236,7 @@ function createRaid(L,nav,roster,maxHp,seed,starts){
      const f=projectiles[i],end=min(f.traveled+dt*f.speed,f.dist);
      const {victim,head}=ballisticContact(f,f.traveled,end,null,players,L);
      if(victim)damage(victim,f.damage,bots[f.idx],head);
+     else if(f.wall&&end>=f.dist&&L.devices?.strike(f.x+f.dir.x*end,f.y+f.dir.y*end,f.z+f.dir.z*end))L.devices.commit();
      if(victim||end>=f.dist)projectiles.splice(i,1);
      else f.traveled=end;
    }

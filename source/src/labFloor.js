@@ -69,6 +69,21 @@ function advanceLadder(p,dt,feetX,z,bottom,endY,rise,duration){
      p.climb=null;p.onGround=true;p.y=c.t===0?bottom:endY;
    }
 }
+// Clear panels are independent from the steel frame. Glass may disappear,
+// but a mullion, transom or low sill remains real cover.
+function windowLights(add,across,at,divisions,bottom,top,post,depth){
+ const make=(a,b,lo,hi,d,clear=false)=>{
+   const line=(a+b)/2;
+   const part=add(across?line:at,across?at:line,across?b-a:d,across?d:b-a,lo,hi);
+   if(clear)part.glazing=true;
+   return part;
+ };
+ for(let i=0;i<divisions.length;i++){
+   const v=divisions[i];
+   make(v-post/2,v+post/2,bottom,top,depth);
+   if(i)make(divisions[i-1]+post/2,v-post/2,bottom,top,.042,true);
+ }
+}
 function createLabFloor(){
  const ladder=labPoolAccess();
  const solids=[],footprint=[],floors=[],blocks=[],roofs=[];
@@ -124,6 +139,8 @@ function createLabFloor(){
  deck(0,-49.76,-46.94,-31.3,-28.5,4.53);
  for(const x of [-49.76,-46.94])balustrade(x,-29.9,.095,2.8,2.8,5.53);
  deck(2,-50,-46,-24.96,-21.45,6.06);
+ // A real landing on top of the steel reveal, reachable through a broken light.
+ deck(0,-46.94,-46,-28,-24.96,6.06,.21);
  balustrade(-46.47,-24.96,.94,.1,6.06,7.08);
  roof(-48,-26.225,4,9.55,11.8);
  wall(-50.08,-26.225,.16,9.55,2.8,11.8);
@@ -181,16 +198,20 @@ function createLabFloor(){
  for(const x of [-35.42,-30.54])Object.assign(prop(x,-43.42,.58,.58,5.3,5.78),{rounding:.29,caseTop:true});
  for(const x of [-35.28,-34.07])prop(x,-43.31,1.14,1.07,10.6,12.02).caseTop=true;
 
- // Control room. The west doorway is the only gap in the window wall.
+ // Only the panes above the counter break. The aisle, monitor stands
+ // and open western doorway are unchanged.
  deck(2,-45.9,-30,-32,-28,7.8,.26);
  roof(-37.95,-30,15.9,4,11.8);
  wall(-40.95,-32.08,9.9,.16,7.8,11.8);
  wall(-45.98,-30,.16,4,7.8,11.8);
  wall(-29.91,-30,.18,4,7.8,11.8);
  wall(-45.815,-28.06,.37,.18,7.8,11.8);
- wall(-36.815,-28.06,13.63,.18,7.8,11.8);
+ const sill=wall(-36.815,-28.06,13.63,.26,7.8,8.66);
+ sill.stand=true;
+ beam(-36.815,-28.06,13.63,.26,11.2,11.8);
+ windowLights(wall,true,-28.06,[-43.44,-40.55,-37.69,-34.88,-32.55,-30.1],8.66,11.2,.145,.24);
  beam(-44.63,-28.06,2,.18,10.8,11.8);
- prop(-36.99,-28.55,12.78,.83,7.8,8.605).caseTop=true;
+ prop(-36.99,-28.55,12.78,.83,7.8,8.66).caseTop=true;
  for(const x of [-42.25,-39.74,-37.8,-34.56,-31.6]){
    prop(x,-28.48,.83,.07,8.605,9.21);
    if(x<-38||x>-34)prop(x,-29.68,.52,.57,7.8,8.85);
@@ -239,7 +260,10 @@ function createLabFloor(){
  }
  wall(-46.1,-14.725,.2,13.45,2.8,21);
  wall(-46.1,-24.725,.2,6.55,11.8,21);
- wall(-46.1,-26.175,.2,3.65,2.8,11.8);
+ wall(-46.1,-26.175,.2,3.65,2.8,6.06);
+ beam(-46.1,-26.175,.24,3.65,9.535,9.725);
+ for(const [b,h] of [[6.06,9.535],[9.725,11.8]])
+   windowLights(wall,false,-46.1,[-27.93,-26.2,-24.41],b,h,.12,.21);
  wall(-46.1,-22.9,.2,2.9,2.8,6.06);
  wall(-22.9,-18,.2,20,2.8,13.18);
  wall(-22.9,-11.25,.2,6.5,13.18,21);
@@ -247,7 +271,9 @@ function createLabFloor(){
  wall(-22.9,-24,.2,8,17.38,21);
  wall(-43.775,-7.9,4.45,.2,2.8,21);wall(-30.585,-7.9,15.17,.2,2.8,21);
  beam(-39.86,-7.9,3.38,.2,8.1,21);
- wall(-34.5,-28.1,23,.2,2.8,7.72);
+ // A player leaving the broken observation window is still over the
+ // foundation as the queried floor switches to the lower pool deck.
+ wall(-34.5,-28.1,23,.2,2.8,7.72).stand=true;
  wall(-26.52,-28.1,6.96,.2,7.72,13.18);
  wall(-41.25,-28.1,9.5,.2,11.8,21);
  wall(-33.25,-28.1,6.5,.2,11.8,13.18);

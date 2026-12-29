@@ -40,7 +40,6 @@ function buildBuoyancy(K,G){
  const lamp=(x,y,z,w=2.1,m=white)=>{
    box(x,y,z,w+.12,.095,.3,graphite);box(x,y-.055,z,w,.026,.17,m);
  };
- const glass=mat(0x5b9bb9,{transparent:true,opacity:.19,depthWrite:false});
  const placard=(title,code,warning=false)=>stamp((c,w,h)=>{
    c.fillStyle=warning?'#efa82d':'#084375';c.fillRect(0,0,w,h);
    c.fillStyle=warning?'#2f251d':'#e5f4ff';
@@ -69,7 +68,7 @@ function buildBuoyancy(K,G){
  // Seal the narrow recesses under both rails, including the reveal
  // below the pool window, so a downward view never exposes the sky.
  box(-48.47,2.64,-30.18,3.06,.24,10.44,graphite);
- box(-46.47,4.29,-26.48,.94,3.46,3.04,steel);
+ box(-46.47,4.31,-26.48,.94,3.5,3.04,steel);
  box(-48.35,4.42,-29.9,2.82,.22,2.8,tile(0x879399,3,3));
  box(-48,5.95,-23.205,4,.22,3.51,tile(0x879399,4,4));
  box(-48.35,6.072,-23.43,1.1,.018,3.05,orange);
@@ -273,7 +272,6 @@ function buildBuoyancy(K,G){
  sign(-44.63,11.28,-27.955,1.84,.575,placard('返回观察室','H2    /    CONTROL ROOM'));
  box(-36.815,8.2,-28.06,13.63,.8,.16,blue);
  box(-36.815,11.53,-28.06,13.63,.59,.16,steel);
- box(-36.815,9.93,-28.06,13.57,2.65,.036,glass);
  for(const x of [-43.44,-40.55,-37.69,-34.88,-32.55,-30.1]){
    box(x,9.95,-28.06,.145,2.64,.24,graphite);
    box(x+.045,9.95,-28.2,.046,2.64,.04,steel);
@@ -329,7 +327,6 @@ function buildBuoyancy(K,G){
  box(-46.1,11.9,-14.725,.2,18.2,13.45,steel);
  box(-46.1,16.4,-24.725,.2,9.2,6.55,steel);
  box(-46.1,4.41,-24.725,.2,3.22,6.55,steel);
- box(-46.1,8.93,-26.175,.08,5.74,3.65,glass);
  for(const z of [-27.93,-26.2,-24.41,-21.52])box(-46.1,8.93,z,.21,5.74,.12,iron);
  box(-46.1,9.63,-24.725,.24,.19,6.55,graphite);
  sign(-45.965,10.18,-22.92,2.45,.7,placard('一楼大厅','01   /   RECEPTION'),pi/2);

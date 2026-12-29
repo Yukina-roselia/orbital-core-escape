@@ -140,7 +140,7 @@ function bindings(){
 document.addEventListener('click',ev=>{
  if(ev.target.closest('button')&&!['start','resume','retry'].includes(ev.target.closest('button').id)){audio.unlock();audio.play('click',.56)}
 });
-let mode='home',ready=false,broken=false,last=0,renderer,camera,scene,vm,turbines,finishFX,finishColors,ballistics,station,actors=[],framePending=false,west,east,expansion;
+let mode='home',ready=false,broken=false,last=0,renderer,camera,scene,vm,turbines,finishFX,finishColors,ballistics,windowsFX,station,actors=[],framePending=false,west,east,expansion;
 let a,p,lockSeen=false,mouseAim=false,fireHeld=false,queued=0,autoLoad=0,flashPool=[],fx=[],keys=new Set(),pauseAt=0;
 // Keep the HUD independent of the 3D buffer. Reduce only that buffer when
 // several frames in a row miss budget, then restore it gradually.
@@ -332,6 +332,7 @@ async function initGraphics(){
    turbines=createTurbineFX(T,!!touch,audio);
    finishFX=createFinishFX(T,!!touch,audio);
    ballistics=createBallisticFX(T,!!touch);
+   windowsFX=createWindowFX(T,!!touch,audio);
    finishColors={arc:new T.MeshBasicMaterial({color:0x69b6ff}),frost:new T.MeshBasicMaterial({color:0x8cfff6})};
    const particle=new T.BoxGeometry(1,1,1),glow=new T.MeshBasicMaterial({color:0xffc377}),ice=new T.MeshBasicMaterial({color:0xfff8d2});
    for(let i=0;i<72;i++){
@@ -505,14 +506,15 @@ function prepareHard(w){
  }
  w.hardReady=true;
 }
-function initRound(options=null){
+function initRound(options=null,joining=false){
  const w=activeWorld;
  if(options)prepareHard(w);
  const hard=!!options,maxHp=hard?(options.maxHp??mission.defaultHp):100;
  audio.clearVoices();vm.reset();turbines.reset();finishFX.reset();ballistics.reset(w.surfaces);autoLoad=0;
  p={...L.spawn,size:1,radius:.36,grip:0,climb:null,mantle:null,release:null,slide:null,slideReadyAt:0,slidePose:0,y:0,vx:0,vy:0,vz:0,low:0,prone:false,flat:0,onGround:true,eye:1.65,step:0,walk:0};
  const randomStart=!!options?.randomStart,solo=hard&&!options.coop;
- if(solo)L.extra.north?.staffGate?.reset();
+ if(!joining)L.devices?.reset();
+ windowsFX.reset(L.devices);
  const seed=solo?mission.newSeed(L,randomStart):0;
  const starts=solo?mission.pads(L,seed,randomStart):null;
  if(solo){
@@ -788,7 +790,7 @@ function syncForm(unit,wire,spawn=false){
 function syncRoom(state,me){
  const first=(state.coop?a.party:a.pvp)?.round!==state.round;
  if(first){
-   roomUI.hide();initRound(state.coop?{coop:true,maxHp:state.maxHp}:null);localLife=-1;
+   roomUI.hide();initRound(state.coop?{coop:true,maxHp:state.maxHp}:null,true);localLife=-1;
    if(!state.coop){
      for(const b of a.bots)b.actor.root.visible=false;
      for(const s of station.supplies)s.mesh.visible=false;
@@ -952,7 +954,7 @@ function roomBallistics(e,gun,kind){
  const socket=!own&&(a.party?a.allies:a.bots).find(q=>q.id===e.source)?.actor.muzzle;
  let impacts=0;
  for(let i=0;i<rays.length;i++){
-   const stopped=gun.pump?!!(e.intercepted&(1<<i)):!!e.target;
+   const stopped=!!(e.intercepted&(1<<i))||!gun.pump&&!!e.target;
    if(stopped&&own)continue;
    const d=new T.Vector3(...rays[i]).normalize();
    const dist=stopped?e.dist:L.trace(x,y,z,d.x,d.y,d.z,gun.reach);
@@ -1413,12 +1415,12 @@ function pressCommand(raw){
  }
  if(!a.bigMap&&!a.complete){
    if(code==='KeyF'||code==='Space'){
-     const gate=L.extra.north?.staffGate;
-     if(code==='KeyF'&&gate?.near(p.x,p.y,p.z)){
+     const gate=code==='KeyF'&&L.devices?.near(p.x,p.y,p.z);
+     if(gate){
        endInspect();
        if(a.pvp||a.party){
          sendPose(undefined,a.slot,true);
-         match.interact('staff');
+         match.interact('staff',gate.id);
        }else gate.swipe();
        return;
      }
@@ -1648,12 +1650,14 @@ function scatterShot(gun,x,y,z,axis){
      }
      groups.set(victim,row);
    }else if(wall<gun.reach){
+     if(L.devices?.strike(x+d.x*wall,y+d.y*wall,z+d.z*wall))continue;
      ballistics.impact(x,y,z,d,wall,gun);
      if(dusted++>=6)continue;
      const gap=Math.max(.01,wall-.04);
      dust(x+d.x*gap,y+d.y*gap,z+d.z*gap,2);
    }
  }
+ if(!a.pvp)L.devices?.commit();
  if(dusted)audio.play('impact',.25);
  if(!groups.size)return;
  let critical=false,heavy=false,factor=1,kills=0,headKill=false,fresh=false,shield=null;
@@ -1683,9 +1687,10 @@ function bladeHit(gun){
  a.shots++;
  if(a.hard){hardShoot(dir,gun);return}
  if(a.pvp){sendPose(dir,a.slot);return}
- const {victim}=bladeContact(L,gun,a.bots,b=>b.hp>0,source,dir);
+ const {victim,dist}=bladeContact(L,gun,a.bots,b=>b.hp>0,source,dir);
  if(victim)hitGuard(victim,gun.hit,false,victim.role==='shield'&&
    (source.x-victim.x)*sin(victim.angle)+(source.z-victim.z)*cos(victim.angle)>.1,gun);
+ else if(dist<gun.reach&&L.devices?.strike(source.x+dir[0]*dist,source.eye+dir[1]*dist,source.z+dir[2]*dist))L.devices.commit();
 }
 function hitGuard(b,damage,critical,absorbed=false,gun=null,grouped=false,kind=null){
  if(b.hp<=0)return;
@@ -1840,7 +1845,8 @@ function updateFx(dt){
        }else hitPlayer(f.damage,f.x,f.z,head);
        done=true;
      }else if(end>=f.dist||f.ttl<=0){
-       if(end>=f.dist&&f.wall){
+       if(end>=f.dist&&f.wall&&L.devices?.strike(x,y,z))L.devices.commit();
+       else if(end>=f.dist&&f.wall){
          ballistics.impact(f.x,f.y,f.z,d,end,f.gun);
          dust(x-d.x*.045,y-d.y*.045,z-d.z*.045,5,f.kind);
          if(f.own)audio.play('impact',.32);
@@ -2221,16 +2227,16 @@ function movePlayer(dt){
 function step(dt){
  if(a.complete){a.complete-=dt;if(a.complete<=0){finish(true);return}}else a.t+=dt;
  updateForm(dt);
- const gate=L.extra.north?.staffGate;
- if(gate?.unlocked){
-   gate.update();
-   if(!a.sawGate){
-     a.sawGate=true;
-     const atHut=Math.hypot(p.x-gate.reader.x,p.z-gate.reader.z)<5;
-     if(a.hp>0&&(atHut||Math.hypot(p.x-gate.doors[1].x,p.z-gate.doors[1].z)<6)){
-       audio.play('clear',.67);
-       tip(atHut?'刷卡成功  ·  直走到蓝箱，右转攀上黄管':'黄管通道已开放',2.5);
-     }
+ if(L.devices){
+   L.devices.update();
+   for(const gate of L.devices.gates){
+     const bit=1<<gate.id;
+     if(!gate.unlocked||a.sawGate&bit)continue;
+     a.sawGate|=bit;
+     if(a.hp<=0||!gate.doors.some(d=>Math.hypot(p.x-d.x,p.z-d.z)<Math.max(6,d.w*.5+3)))continue;
+     audio.play('clear',.67);
+     const hut=gate.reader&&Math.hypot(p.x-gate.reader.x,p.z-gate.reader.z)<5;
+     tip(hut?'刷卡成功  ·  直走到蓝箱，右转攀上黄管':gate.name+'已解锁',2.5);
    }
  }
  turbines.advance(dt,p);finishFX.advance(dt,p);
@@ -2435,6 +2441,7 @@ function render(dt){
  if(!L.arena)expansion.render(camera,v,section);
  if(visible.west)west.render(camera,v,cameraFrustum,a.t,visible.intoWest);
  if(visible.east)east.render(camera,v,cameraFrustum,visible.lowerHall,visible.intoEast);
+ if(L.devices)windowsFX.render(renderer,camera,dt,p,visible.west,expansion);
  drawActorEffects();
  ballistics.render(renderer,camera,dt);
  turbines.render(renderer,camera);finishFX.render(renderer,camera);

@@ -185,16 +185,16 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    if(s==='window'||s==='glass'){
      const sill=s==='glass'?.16:.86;
      slab(0,y+sill/2,0,l,sill,.2,iron);
-     slab(0,y+(H+sill)/2-.33,0,l,H-sill-.66,.05,glass);
+     if(!b.breakable)slab(0,y+(H+sill)/2-.33,0,l,H-sill-.66,.05,glass);
      slab(0,h-.33,0,l,.66,.2,steel);
      const n=Math.ceil(l/2.7);
      for(let i=0;i<=n;i++)slab((i/n-.5)*l,y+H/2,0,.076,H,.218,frame);
-     for(let i=0;i<n;i++){
+     if(!b.breakable)for(let i=0;i<n;i++){
        const t=((i+.5)/n-.5)*l;
        sign(x+(long?t:.03),y+1.27,z+(long?.03:t),l/n,.78,etched,long?0:half);
      }
      for(const k of [y+sill,h-.66])slab(0,k,0,l,.087,.24,frame);
-     slab(0,y+sill+.16,0,l,.035,.072,group==='blue'&&y<-4?red:blue);
+     if(!b.breakable)slab(0,y+sill+.16,0,l,.035,.072,group==='blue'&&y<-4?red:blue);
      return;
    }
    const spin=group==='spin',stair=spin&&x> -24;
@@ -960,6 +960,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
  const district=north&&await buildNorthDistrict(K,G,north,{crate,patch,pool,shade,cyl,white,amber,blue,screen,hazard},checkpoint);
  await checkpoint(.92);
  K.flush();
+ const crossings=coast&&buildCardCrossings(T,scene,plan,groups);
  await checkpoint(.98);
  groups.horizon.position.y=-10;
 
@@ -1223,6 +1224,7 @@ async function createExpansionScene(T,renderer,plan,north=null,progress=()=>{}){
    const shoreSight=onShore||avenue||south||districtView||road||spin&&z>21&&f.intersectsBox(portGate)||spin&&z<4&&f.intersectsBox(cargoGate);
    if(coast)coast.prepare(f,p,shoreSight&&(onShore||f.intersectsBox(southSight)||f.intersectsBox(westSpan)||f.intersectsBox(eastSpan)));
    else groups.southBank.visible=(avenue||canalView||inSouth)&&f.intersectsBox(southSight);
+ if(crossings)crossings();
    groups.eastFacade.visible=canalView||south||avenue;
    if(coast)groups.labRoofs.visible=canalView||south||avenue||road||districtView||garden||inCourt||throughGlass;
    groups.darkExterior.visible=fold||groups.eastFacade.visible;

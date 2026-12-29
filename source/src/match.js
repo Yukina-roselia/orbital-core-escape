@@ -190,6 +190,7 @@ function bladeContact(layout,kit,targets,allowed,source,axis,headTime){
      victim=b;dist=gap;
    });
  }
+ if(!victim&&layout.devices)dist=layout.trace(x,eye,z,ux,uy,uz,kit.reach);
  return {victim,dist};
 }
 // The head zone follows the stance and the camera rather than the top
@@ -218,8 +219,8 @@ function createMatch(L,name,invitation,events,operation=null){
    L=level;mapId=next;return true;
  }
  const inRange=(n,max)=>Number.isSafeInteger(n)&&n>0&&n<=max;
- // Every core participant must agree on the pipe approach and its shutters.
- const bridgeLayout=9;
+ // Both peers must agree about traversable windows and access points.
+ const bridgeLayout=10;
  const compatible=(next,heads,party,p)=>(!heads||p.northRules===1)&&
      (next!=='core'||p.bridgeLayout===bridgeLayout&&(!party||p.northRules===1));
  const validRules=m=>m&&(m.bigHead===undefined||typeof m.bigHead==='boolean')&&inRange(m.goal,999)&&inRange(m.duration,7200)&&m.duration%60===0&&inRange(m.maxHp,9999);
@@ -309,7 +310,7 @@ function createMatch(L,name,invitation,events,operation=null){
    }));
    const m={kind:'state',seq:++tick,round,phase,mapId,bigHead,preparing:phase==='lobby'&&loading(),goal,duration,maxHp,scores:scores.slice(),winner,reason,
      remaining:phase==='lobby'||coop?duration:Math.max(0,deadline-now),players};
-   if(running&&L.extra?.north?.staffGate?.unlocked)m.staffOpen=true;
+   if(running&&L.devices)m.mapBits=L.devices.bits();
    if(coop){
      m.coop=true;
      if(phase==='lobby')m.randomStart=randomStart;
@@ -398,9 +399,8 @@ function createMatch(L,name,invitation,events,operation=null){
    if(m.phase==='play'&&phase==='play'&&m.round===round&&next!==mapId)return;
    if(!selectMap(next))return;
    if(!isHost&&m.phase==='play'){
-     const gate=L.extra?.north?.staffGate;
-     if(phase!=='play'||m.round!==round)gate?.reset();
-     if(m.staffOpen===true)gate?.swipe();
+     if(phase!=='play'||m.round!==round)L.devices?.reset();
+     L.devices?.apply(m.mapBits);
    }
    if(fx)for(const e of fx)deliver(e);
    lastSnap=m.seq;joined=true;seen=clock();phase=m.phase;round=m.round;
@@ -430,10 +430,10 @@ function createMatch(L,name,invitation,events,operation=null){
      b.kills=b.deaths=b.slot=b.scanUntil=b.used=b.morphId=0;resetForms(b);b.pos=null;
      b.headBase=headRules.initial;b.headFrom=clock()+headRules.grace;b.headScale=bigHead?headRules.initial:1;
    }
+   // Reset the host's devices before drawing spawn points or baking paths.
+   if(coop)L=events.coopLayout?.(mapId)||L;
+   L.devices?.reset();
    if(coop){
-     // Select the same hard-only geometry used by the first client frame,
-     // before producing any spawn points, bot paths or movement checks.
-     L=events.coopLayout?.(mapId)||L;
      const seed=mission.newSeed(L,randomStart),pads=mission.pads(L,seed,randomStart);let i=0;
      for(const b of roster.values()){
        const [x,z,y,angle]=pads[i++];
@@ -442,7 +442,6 @@ function createMatch(L,name,invitation,events,operation=null){
      raid=events.createRaid(L,roster,maxHp,seed,pads);
      clockAt=clock();swarmAt=0;
    }else for(const b of roster.values())respawn(b);
-   L.extra?.north?.staffGate?.reset();
    publish(true);
  }
  function finish(why){
@@ -617,7 +616,7 @@ function createMatch(L,name,invitation,events,operation=null){
      // of a prop edge and allow for the floor falling away on downhill jumps.
      // A delayed pose must not skip the locked gate, even across a lost frame.
      const gate=L.extra?.north?.staffGate;
-     if(gate&&!gate.unlocked&&gate.contains(x,y,z))return;
+     if(gate&&!gate.unlocked&&gate.contains(x,y,z)||L.devices?.crosses(u,h,w,x,y,z))return;
      if(!validSizedPosition(b,x,y,z,low,now))return;
      const sent=Number.isSafeInteger(m.at)?m.at:null;
      const span=sent===null?elapsed:b.sent===null?0:Math.max(0,(sent-b.sent)/1000);
@@ -676,6 +675,7 @@ function createMatch(L,name,invitation,events,operation=null){
      const {victim,dist}=bladeContact(L,item,roster.values(),q=>q.hp>0&&q.team!==b.team&&q.shield<=now,{x,eye,z},m.dir,bigHead?now:undefined);
      range=dist;
      if(victim)hits.set(victim,{damage:item.roomHit,head:false});
+     else if(dist<item.reach)L.devices?.strike(x+m.dir[0]*dist,eye+m.dir[1]*dist,z+m.dir[2]*dist);
    }else{
      const view=b.id!=='host'&&Number.isSafeInteger(m.view)?
        history.find(s=>s.seq===m.view&&now-s.time<=.22):null;
@@ -694,7 +694,10 @@ function createMatch(L,name,invitation,events,operation=null){
        const [dx,dy,dz]=axes[i];
        const {dist,victim,head}=rayAvatar(parts,x,eye,z,dx,dy,dz,L.trace(x,eye,z,dx,dy,dz,item.reach));
        range=Math.min(range,dist);
-       if(!victim)continue;
+       if(!victim){
+         if(dist<item.reach&&L.devices?.strike(x+dx*dist,eye+dy*dist,z+dz*dist))intercepted|=1<<i;
+         continue;
+       }
        intercepted|=1<<i;
        const total=hits.get(victim)||{damage:0,head:false};
        const base=head?(item.roomHead??item.roomHit):item.roomHit;
@@ -703,6 +706,7 @@ function createMatch(L,name,invitation,events,operation=null){
        hits.set(victim,total);
      }
    }
+   L.devices?.commit();
    const event={kind:'effect',seq:++effectSeq,round,slot,source:b.id,head:false,kill:false,
      origin:[x,eye,z],dir:m.dir,dist:range};
    // Replicate the fan and the rays stopped by players using the same receipt.
@@ -768,7 +772,9 @@ function createMatch(L,name,invitation,events,operation=null){
  function fieldAction(b,m){
    if(phase!=='play'||m.round!==round||m.life!==b.life||!b.hp)return;
    if(m.action==='staff'){
-     const gate=L.extra?.north?.staffGate;
+     const id=m.index??0;
+     if(!Number.isInteger(id)||id<0)return;
+     const gate=L.devices?.gates[id];
      if(!gate||!b.pos||b.burning||b.wet||!coop&&clock()>=deadline)return;
      if(gate.near(b.pos[0],b.pos[1],b.pos[2])&&gate.swipe())publish(true);
      return;
@@ -829,7 +835,7 @@ function createMatch(L,name,invitation,events,operation=null){
  function pulse(){
    if(!started||closed)return;
    const now=clock();
-   if(phase==='play')L.extra?.north?.staffGate?.update();
+   if(phase==='play')L.devices?.update();
    if(isHost){
      let revived=false;
      for(const b of roster.values()){

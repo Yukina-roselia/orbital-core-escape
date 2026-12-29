@@ -256,3 +256,118 @@ function createBallisticFX(T,mobile){
  }
  return {track,muzzle,impact,reset,warm,render};
 }
+
+// All breakable panes share two instanced surfaces, including the jagged
+// perimeter left in the frame. A bounded pool handles simultaneous hits.
+function createWindowFX(T,mobile,audio){
+ const scene=new T.Scene(),model=new T.Object3D(),plane=new T.PlaneGeometry();
+ const limit=mobile?52:104;
+ function sheet(broken){
+   const canvas=document.createElement('canvas'),w=canvas.width=canvas.height=mobile?256:512;
+   const c=canvas.getContext('2d');
+   c.scale(w/512,w/512);
+   if(!broken){
+     const tint=c.createLinearGradient(0,0,115,512);
+     for(const [v,k] of [[0,'#7bbacc66'],[.23,'#cdecf636'],[.68,'#7bc2da28'],[1,'#3e899f6b']])tint.addColorStop(v,k);
+     c.fillStyle=tint;c.fillRect(0,0,512,512);
+     c.strokeStyle='#c0f6ff80';c.lineWidth=3;c.strokeRect(2,2,508,508);
+     c.save();c.transform(1,0,-.57,1,0,0);
+     c.fillStyle='#defaff14';
+     for(const [u,v] of [[248,27],[302,93],[627,22]])c.fillRect(u,0,v,512);
+     c.restore();
+     // A paired blue safety stripe distinguishes tempered panels in
+     // silhouette, without obscuring a player's sight line.
+     c.fillStyle='#71deefbf';c.fillRect(0,388,512,5);c.fillRect(0,400,512,2);
+     c.fillStyle='#c6faff93';
+     for(let i=0;i<16;i++)c.fillRect(8+i*32,382,7,2);
+     c.translate(41,429);c.rotate(Math.PI*.25);c.lineWidth=3;
+     c.strokeStyle='#c9fbffdb';c.strokeRect(-11,-11,22,22);
+     c.fillStyle='#d0faffbb';c.fillRect(-4,-4,8,8);
+   }else{
+     for(let side=0;side<4;side++){
+       for(let i=0;i<32;i++){
+         const x=i*16,h=3+Math.random()*(Math.abs(i-16)>12?48:13);
+         c.fillStyle=i%2?'#a0dae78a':'#70accb9f';c.strokeStyle='#dbfaffcf';c.lineWidth=1.65;
+         c.beginPath();c.moveTo(x,0);c.lineTo(x+Math.random()*22,h);c.lineTo(x+18,0);c.fill();c.stroke();
+       }
+       c.translate(512,0);c.rotate(Math.PI/2);
+     }
+   }
+   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+   const material=new T.MeshBasicMaterial({map,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true});
+   const batch=new T.InstancedMesh(plane,material,27);
+   batch.frustumCulled=false;batch.count=0;scene.add(batch);return batch;
+ }
+ const clear=sheet(false),rim=sheet(true);
+ const shard=new T.BufferGeometry();
+ shard.setAttribute('position',new T.Float32BufferAttribute([-.5,-.43,0,.49,-.29,0,.17,.64,0],3));
+ const debris=new T.InstancedMesh(shard,new T.MeshBasicMaterial({
+   side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,opacity:.84
+ }),limit);
+ debris.instanceMatrix.setUsage(T.DynamicDrawUsage);debris.frustumCulled=false;debris.count=0;
+ scene.add(debris);
+ const chips=Array.from({length:limit},()=>({life:0}));
+ const color=new T.Color();
+ for(let i=0;i<limit;i++)debris.setColorAt(i,color.set([0xa4d8ed,0xfaffff,0x7bbdd6,0xd7f8ff][i%4]));
+ let devices,last,contents,cursor=0,active=false;
+ function reset(next){
+   devices=next;contents=-1;last=next?.broken||0;active=false;
+   for(const q of chips)q.life=0;
+   debris.count=clear.count=rim.count=0;
+ }
+ function burst(b){
+   const r=Math.random,mid=(b.h+b.sill)/2;
+   const hit=b.point||{x:b.x,y:mid,z:b.z};
+   for(let i=0;i<(mobile?26:48);i++){
+     const q=chips[cursor];cursor=(cursor+1)%limit;
+     const spread=i%3===0?.14:1;
+     q.x=hit.x+(b.x+b.w*(r()-.5)-hit.x)*spread;
+     q.z=hit.z+(b.z+b.d*(r()-.5)-hit.z)*spread;
+     q.y=hit.y+(mid+(b.h-b.sill)*(r()-.5)-hit.y)*spread;
+     q.vx=(r()-.5)*4.4;q.vz=(r()-.5)*4.4;q.vy=r()*3.3-1.85;
+     q.life=.27+r()*.55;q.w=.036+r()*.135;q.h=q.w*(.44+r()*.9);q.spin=5+r()*21;
+   }
+   active=true;
+ }
+ function animate(dt){
+   let n=0;
+   for(const q of chips){
+     if(q.life<=0||(q.life-=dt)<=0)continue;
+     q.vy-=13*dt;q.x+=q.vx*dt;q.z+=q.vz*dt;q.y+=q.vy*dt;
+     const k=Math.min(q.life*6,1),spin=q.spin*q.life;
+     model.position.set(q.x,q.y,q.z);model.rotation.set(spin,spin*.68,q.spin+spin*.33);
+     model.scale.set(q.w*k,q.h*k,1);model.updateMatrix();debris.setMatrixAt(n++,model.matrix);
+   }
+   debris.count=n;debris.instanceMatrix.needsUpdate=true;active=n>0;
+ }
+ function render(renderer,camera,dt,p,west,expansion){
+   if(!devices)return;
+   const broken=devices.broken,changed=broken&~last;
+   const flags=+!!west+2*(+!!expansion.shows('blue'))+4*(+!!expansion.shows('spin'));
+   const key=broken*8+flags;
+   if(key!==contents){
+     clear.count=rim.count=0;
+     let near=32,pan=0;
+     for(const b of devices.panes){
+       const show=flags&(!b.group?1:b.group==='blue'?2:4);
+       const mid=(b.h+b.sill)*.5;
+       if(changed&b.bit){
+         const dx=b.x-p.x,dz=b.z-p.z,range=Math.hypot(dx,mid-p.eye,dz);
+         if(range<near){near=range;pan=(dx*Math.cos(p.angle)+dz*Math.sin(p.angle))/(range||1)}
+         if(show&&range<45)burst(b);
+       }
+       if(!show)continue;
+       const batch=broken&b.bit?rim:clear;
+       model.position.set(b.x,mid,b.z);model.rotation.set(0,b.w>b.d?0:Math.PI/2,0);
+       model.scale.set(Math.max(b.w,b.d),b.h-b.sill,1);model.updateMatrix();
+       batch.setMatrixAt(batch.count++,model.matrix);
+     }
+     if(near<32)audio.play('glass',.88*(1-near/32),pan);
+     clear.instanceMatrix.needsUpdate=rim.instanceMatrix.needsUpdate=true;
+     last=broken;contents=key;
+   }
+   if(active)animate(dt);
+   if(clear.count||rim.count||debris.count)renderer.render(scene,camera);
+ }
+ return {reset,render};
+}

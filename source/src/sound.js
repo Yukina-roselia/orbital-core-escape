@@ -176,7 +176,7 @@ function createSound() {
 
   // Synthesize short cues between scene setup tasks. Each buffer can also
   // be created on demand when audio unlocks after the initial load.
-  const pending=['enemy','hurt','fire','impact','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','slide','deep',...strikes,'iceKill','shatter','iceRing','icePass','iceRelease','iceLock','arcFire','scatter','pump','arcBolt','arcAim','arcDraw','arcCharge','arcKill','arcLift','breath','medal','rupture','insert','cloth','whirl','draw','swish','cycle','ward','wave','deflect','visor','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
+  const pending=['enemy','hurt','fire','impact','glass','hit','kill','head','side','swap','magout','magin','ready','pickup','click','empty','slide','deep',...strikes,'iceKill','shatter','iceRing','icePass','iceRelease','iceLock','arcFire','scatter','pump','arcBolt','arcAim','arcDraw','arcCharge','arcKill','arcLift','breath','medal','rupture','insert','cloth','whirl','draw','swish','cycle','ward','wave','deflect','visor','crack','wind','rapid','heat','flare','char','pat','clear','scan','tagged'];
   // Sound synthesis is CPU work. Transfer PCM, never an AudioContext, and
   // keep the same synchronous path for a blocked worker or an early shot.
   let worker;
@@ -692,6 +692,22 @@ function createSound() {
         room = .63;
         break;
       }
+      case 'glass': {
+        // A brittle snap, a shower of small pieces and the last few
+        // glints landing on the sill. Shared for a whole volley.
+        noise(0, 720, 10820, .028, .91);
+        noise(.019, 2600, 12100, .079, .56);
+        tone(0, 1490, 620, .019, .18);
+        for (let i=0;i<26;i++) {
+          const t=.006+.43*(i/26)**1.6, pitch=2090+Math.random()*4300;
+          const level=(1-i*.026)*(.06+.075*Math.random());
+          tick(t,pitch,level*1.32);
+          tone(t,pitch,pitch*.984,.019+.028*Math.random(),level);
+          tone(t,pitch*1.57,pitch*1.56,.023,level*.43);
+        }
+        room=.44;
+        break;
+      }
       case 'impact':
         noise(0, 670, 8000, .019, .37);
         tone(.002, 1450, 940, .031, .072);
@@ -733,7 +749,7 @@ function createSound() {
     }
     const src = ctx.createBufferSource(), amp = ctx.createGain();
     src.buffer = cache.get(id);
-    if (/^(step2?|impact|fire|side|enemy|land|hurt|rupture)$/.test(id)) {
+    if (/^(step2?|impact|glass|fire|side|enemy|land|hurt|rupture)$/.test(id)) {
       src.playbackRate.value = .955 + Math.random() * .09;
     }
     if(id==='scatter'||id==='arcFire'||ice)src.playbackRate.value=.988+Math.random()*.024;

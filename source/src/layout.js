@@ -389,8 +389,95 @@ function createLayout(full=typeof createCoast==='function'){
     if(z<4.98||Math.abs(x)>=2.43)return ramp;
     return ramp+(office-ramp)*Math.min(1,(2.43-Math.abs(x))/.8);
   }
-  return attachMovement({id:'core',roofs,extra,east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,
+  const devices=createMapDevices(lab,extra);
+  return attachMovement({id:'core',devices,roofs,extra,east,zones,zoneAt,levelAt,inLab,lab,gates,passage,footprint,walls,solids,props,steps,decks,
     floorY,spawns,sectors,sectorAt,spawn,supply,ceiling,hall,landing,office,suite});
+}
+
+// Card access is per crossing. A room sends four persistent gate flags
+// and one bit per pane, independent of shot receipts and movement packets.
+function cardGate(name,card,doors,inRange,duration=810,animate){
+  for(const d of doors)d.sill=d.base;
+  let started=null,progress=0;
+  function set(t){
+    progress=t*t*(3-2*t);
+    if(animate)animate(progress);
+    else for(const d of doors)d.base=d.sill+progress*(d.h-d.sill);
+  }
+  function reset(){started=null;set(0)}
+  function swipe(){
+    if(started!==null)return false;
+    started=performance.now();
+    return true;
+  }
+  function update(){
+    if(started!==null&&progress<1)set(Math.min(1,Math.max(0,(performance.now()-started)/duration)));
+  }
+  return {name,card,doors,reset,swipe,update,near:(x,y,z)=>started===null&&inRange(x,y,z),
+    get unlocked(){return started!==null},get progress(){return progress}};
+}
+function createMapDevices(lab,extra){
+  const gates=extra.north?[extra.north.staffGate,extra.north.staffOne]:[];
+  if(extra.coast)gates.push(extra.coast.westGate,extra.coast.drawbridge);
+  gates.forEach((d,i)=>d.id=i);
+  const panes=lab.solids.filter(b=>b.glazing).concat(extra.solids.filter(b=>b.glazing));
+  if(panes.length>27)throw Error('Too many panels for one room state');
+  panes.forEach((b,i)=>{b.sill=b.base;b.bit=1<<(i+4)});
+  const glassAt=indexFootprints(panes,.01);
+  const doors=gates.flatMap(g=>g.doors);
+  let broken=0,pending=0;
+  function near(x,y,z){return gates.find(g=>g.near(x,y,z))}
+  function update(){for(const g of gates)g.update()}
+  function reset(){
+    for(const g of gates)g.reset();
+    for(const b of panes){b.base=b.sill;b.point=null}
+    broken=pending=0;
+  }
+  function bits(){
+    let state=broken;
+    for(const g of gates)if(g.unlocked)state|=1<<g.id;
+    return state;
+  }
+  // Score a hit only at the first actual stop. Laser range checks,
+  // line of sight and bullets stopped by a person cannot break a pane.
+  function strike(x,y,z){
+    for(const b of glassAt(x,z)){
+      if(y<b.base-1e-6||y>b.h+1e-6||x<b.x1-1e-6||x>b.x2+1e-6||z<b.z1-1e-6||z>b.z2+1e-6)continue;
+      b.point??={x,y,z};pending|=b.bit;
+      return true;
+    }
+    return false;
+  }
+  function commit(){
+    // Every pellet of a shell sees the same pane. Invalidate the solid
+    // in place only after the entire fan has been resolved.
+    if(!pending)return;
+    for(const b of panes)if(pending&b.bit)b.base=Infinity;
+    broken|=pending;pending=0;
+  }
+  function apply(state){
+    if(!Number.isSafeInteger(state)||state<0||state>=2**(panes.length+4))return;
+    for(const g of gates)if(state&(1<<g.id))g.swipe();
+    pending|=state&~broken&~15;
+    commit();
+  }
+  // A burst of missing remote poses cannot hop from one side of a
+  // locked opening to the other. Test the crossing at the actor's torso.
+  function crosses(x0,y0,z0,x,y,z){
+    function cuts(b){
+      if(b.base>=b.h)return false;
+      const across=b.w>b.d,c=b.orient?.c??1,s=b.orient?.s??0;
+      const a=(x0-b.x)*(across?s:c)+(z0-b.z)*(across?c:-s);
+      const v=(x-b.x)*(across?s:c)+(z-b.z)*(across?c:-s);
+      if(a*v>=0)return false;
+      const t=a/(a-v),h=y0+(y-y0)*t;
+      if(h+1.14<b.base||h>=b.h)return false;
+      const dx=x0+(x-x0)*t-b.x,dz=z0+(z-z0)*t-b.z;
+      return Math.abs(across?dx*c-dz*s:dx*s+dz*c)<Math.max(b.w,b.d)/2;
+    }
+    return doors.some(cuts)||panes.some(cuts);
+  }
+  return {gates,panes,near,reset,update,bits,strike,commit,apply,crosses,get broken(){return broken}};
 }
 
 // Keep movement, mantling, player bounds and the ray grid identical in both
@@ -965,6 +1052,7 @@ function attachMovement(layout){
     // One step per crossed grid line, plus the origin and possible end ties.
     for(let remaining=2+Math.ceil(range*(Math.abs(dx)+Math.abs(dz))/cellSize);remaining>0;remaining--){
       for(const b of rayAt((u+.5)*cellSize,(w+.5)*cellSize)){
+       if(b.base>=b.h)continue;
       // A parallel ray lying on a face stays in that slab. Faking a
       // direction makes a shot grazing the lip of a crate skip its far face.
       if(!dx&&(x<b.x1||x>b.x2)||!dy&&(y<b.base||y>b.h)||!dz&&(z<b.z1||z>b.z2))continue;
@@ -1250,6 +1338,24 @@ function createExpansion(zones,hard=false){
  const roof=(l,r,n,s,y,style='roof')=>solid('deck',l,r,n,s,y,y+.2,style);
  const wx=(z,l,r,b,h,c='panel')=>solid('wall',l,r,z-.09,z+.09,b,h,c);
  const wz=(x,n,s,b,h,c='panel')=>solid('wall',x-.09,x+.09,n,s,b,h,c);
+ // Only designated interior partitions are tempered. Exterior and
+ // secure glazing still use the solid window path above.
+ function partition(across,at,l,r,y,h,style){
+   const length=r-l,count=Math.ceil(length/2.7),sill=style==='glass'?.16:.86;
+   const add=(x,z,w,d,b,t)=>solid('wall',x-w/2,x+w/2,z-d/2,z+d/2,b,t,'windowFrame',false);
+   function strip(b,t){
+     const u=(l+r)/2;
+     return add(across?u:at,across?at:u,across?length:.24,across?.24:length,b,t);
+   }
+   const lower=strip(y,y+sill+.0435);
+   // The bottom channel is only ankle high on the glazed doors.
+   if(sill<.2)lower.stand=lower.stepOnly=true;
+   else lower.rail=true;
+   strip(h-.7035,h);
+   windowLights(add,across,at,Array.from({length:count+1},(_,i)=>l+length*i/count),y+sill+.0435,h-.7035,.076,.218);
+   art.push({group,kind:'wall',style,breakable:true,x:across?(l+r)/2:at,z:across?at:(l+r)/2,
+     w:across?length:.2,d:across?.2:length,base:y,h});
+ }
  const head=(z,l,r,b,h)=>solid('beam',l,r,z-.1,z+.1,b,h,'lintel');
  const sideHead=(x,n,s,b,h)=>solid('beam',x-.1,x+.1,n,s,b,h,'lintel');
  function prop(x,z,w,d,b,height,style='crate'){
@@ -1403,7 +1509,7 @@ function createExpansion(zones,hard=false){
  prop(-37.48,-1.19,.74,.74,C,.72,'pot');prop(-30.65,-1.18,.86,.78,C,2.26,'server');
  wx(2,-54,-52.21,C,V+4,'blue');wx(2,-49.03,-41.85,C,V+4,'blue');
  head(2,-52.21,-49.03,C+3.02,V+4);wx(2,-38.15,-30,V-.2,V+4,'blue');
- wx(2,-38.15,-32.67,C,V-.2,'glass');head(2,-32.67,-30.45,C+2.73,V-.2);
+ partition(true,2,-38.15,-32.67,C,V-.2,'glass');head(2,-32.67,-30.45,C+2.73,V-.2);
  wx(2,-30.45,-30,C,V-.2,'blue');wx(2,-30,-24,C,V+4,'blue');
  head(2,-41.85,-38.15,C+3,V+4);
  // A straight view down the west lane puts the test pod on the left,
@@ -1421,7 +1527,9 @@ function createExpansion(zones,hard=false){
  for(const [l,r] of [[-54,-52.96],[-48.94,-48],[-26.92,-24]]){
    wx(20,l,r,C,V,'blue');wx(23,l,r,C,V,'blue');
  }
- for(const [l,r] of [[-48,-43],[-43,-35],[-35,-30]])wx(23,l,r,C,V,l===-43?'window':'blue');
+ for(const [l,r] of [[-48,-43],[-43,-35],[-35,-30]]){
+   if(l===-43)partition(true,23,l,r,C,V,'window');else wx(23,l,r,C,V,'blue');
+ }
  prop(-39,23.96,7.88,1.4,C+1.2,.71,'controlBench');
  for(const x of [-42.29,-38.36,-35.65])prop(x,27.66,.58,.62,C+1.2,.88,'h3chair');
  for(const x of [-42,-39,-36])prop(x,28.49,2.56,.654,C+1.2,.826,'keypad');
@@ -1612,10 +1720,11 @@ function createExpansion(zones,hard=false){
    // The glazed briefings and receiving rooms have separate doors.
    wz(39.96,-45,-43.48,y,y+4,'lounge');wz(39.96,-40.58,-39,y,y+4,'lounge');
    sideHead(39.96,-43.48,-40.58,y+2.81,y+4);
-   wz(34,-36,-31.5,y,y+4,y===U?'window':'green');
+   if(y===U)partition(false,34,-36,-31.5,y,y+4,'window');else wz(34,-36,-31.5,y,y+4,'green');
    wz(34,-29,y===B?-23:-28,y,y+4,y===U?'lounge':'window');
    sideHead(34,-31.5,-29,y+2.82,y+4);
-   wx(-28,24,28.8,y,y+4,y===U?'green':'window');wx(-28,31.2,34,y,y+4,'glass');
+   if(y===B)partition(true,-28,24,28.8,y,y+4,'window');else wx(-28,24,28.8,y,y+4,'green');
+   partition(true,-28,31.2,34,y,y+4,'glass');
    head(-28,28.8,31.2,y+2.79,y+4);
    for(const [n,s] of [[-39,-35.4],[-32.4,-27.4],[-24.7,-23]])wz(38,n,s,y,y+4,'green');
    for(const [n,s] of [[-35.4,-32.4],[-27.4,-24.7]])sideHead(38,n,s,y+2.8,y+4);
@@ -2040,7 +2149,7 @@ function createExpansion(zones,hard=false){
  function support(k,x,z,y){
    let best=-Infinity,next=Infinity;
    for(const f of pieces[k].floorsAt(x,z)){
-     if(!onSurface(f,x,z))continue;
+     if(f.raised||!onSurface(f,x,z))continue;
      const h=f.elevation?f.elevation(x,z):f.h+f.rise*(f.axis==='x'?(x-f.l)/f.w:(z-f.n)/f.d);
      if(f.closed&&h<=f.closedTo+.00001)return h;
      if(h<=y+.185)best=Math.max(best,h);else next=Math.min(next,h);

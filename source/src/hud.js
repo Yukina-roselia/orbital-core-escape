@@ -99,6 +99,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    const plan=plans[level],lo=[0,-10.59,-5.59,.01][level],hi=[0,-8.1,-2.8,1.9][level];
    plan.rooms=L.lab.footprint.filter(b=>b.level===level);
    plan.edges=L.lab.solids.filter(b=>{
+     if(b.glazing)return false;
      const hatch=b.z>=-20&&b.z<=-14.5&&b.x>=-25.6&&b.x<=-19&&b.base>=-.23;
      if(level===3&&(b.x< -36.6||b.z> -28&&b.x< -23.2&&!hatch)||level===1&&b.z> -30.9&&!(b.x< -46&&b.z<=-29.9))return false;
      if(b.x< -46&&b.z>=-35.4&&b.kind==='step')return level===(b.z< -29.9?1:2);
@@ -189,7 +190,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
    }
  }
  for(const b of E.solids){
-   if(b.kind==='deck'||b.kind==='beam'||b.style==='shutter')continue;
+   if(b.glazing||b.kind==='deck'||b.kind==='beam'||b.style==='shutter')continue;
    if(b.group==='coast'){
      // Use the floor under a solid, not the level at its centre. A rail
      // can straddle two decks. The flight already includes its banisters.
@@ -627,17 +628,21 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      text(title,posX,Z(v),font,color,'center');
    }
    }
-   // Shutters can open while the same map tile stays cached.
-   const gate=E.north?.staffGate;
-   if(gate&&level===1&&(expanded||Math.abs(mx-gate.reader.x)<29&&Math.abs(mz+74)<34)){
-     const ink=gate.unlocked?green:'#ffc34e';
-     for(const d of gate.doors){
-       const dw=Math.max(2,d.w*k),dh=Math.max(2,d.d*k);
-       rect(X(d.x)-dw/2,Z(d.z)-dh/2,dw,dh,ink);
+   // The live layer tracks individual panes and gates across cached tiles.
+   if(L.devices){
+     if(!expanded)for(const b of L.devices.panes){
+       if(!Number.isFinite(b.base)||Math.abs(mx-b.x)>22||Math.abs(mz-b.z)>22)continue;
+       const story=b.group==='spin'?1:b.group==='blue'?b.sill< -2?1:2:2;
+       if(level===story)footprint(b,'#91e6fb',1.5,0);
      }
-     if(!expanded&&!gate.unlocked){
-       const x=X(gate.reader.x)-4,y=Z(gate.reader.z);
-       rect(x-6,y-4.5,12,9,'#101f2b');rect(x-5,y-3.5,10,7,ink);rect(x-5,y-2,10,2,'#101f2b');
+     for(const gate of L.devices.gates){
+       if(level!==(gate===coast?.drawbridge?2:1))continue;
+       const ink=gate.unlocked?green:'#ffc34e';
+       for(const d of gate.doors)footprint(d,ink,expanded?2:3,0);
+       if(!expanded&&!gate.unlocked){
+         const r=gate.reader||gate.doors[0],x=X(r.x)-(gate.reader?4:0),y=Z(r.z);
+         rect(x-6,y-4.5,12,9,'#101f2b');rect(x-5,y-3.5,10,7,ink);rect(x-5,y-2,10,2,'#101f2b');
+       }
      }
    }
    // Do not stamp a clipped waypoint on the edge of the moving radar,
@@ -1447,7 +1452,7 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      text(a.feedText,W-42,y,15,white,'right',false,w-28);g.globalAlpha=1;
    }
    const ladder=p.climb?.rail||L.east.machine?.near(p)||L.lab.ladder,climb=p.climb||p.ride,ladderDir=p.climb?.dir||ladder.near(p),ropeDir=p.ride?.dir||E.nearRope(p);
-   const gate=E.north?.staffGate,card=gate?.near(p.x,p.y,p.z),exit=gate&&!gate.unlocked&&gate.doors[1];
+   const gate=E.north?.staffGate,card=L.devices?.near(p.x,p.y,p.z),exit=gate&&!gate.unlocked&&gate.doors[1];
    if(hp>0&&a.burn){
      const y=cy+H*.148,k=a.douse,w=k?232:282,edge=cx-w/2;
      rect(edge,y-20,w,40,'#1e1010ed');rect(edge,y-20,3,40,'#ff6b30');
@@ -1463,12 +1468,13 @@ function createHUD(canvas,L,key=code=>code.replace(/^(Key|Digit)/,''),touch){
      const y=cy+H*.25,t=p.mantle.t;
      rect(cx-47,y,94,3,'#091721aa');rect(cx-47,y,94*t,3,accent);
    }else if(hp>0&&(card||exit&&p.z>=exit.z&&p.z<exit.z+3.8&&Math.abs(p.x-exit.x)<3.4&&Math.abs(p.y-exit.sill)<1.1)){
-     const y=cy+H*.2,w=card?220:264,left=cx-w/2,ink='#ffd16b';
+     const y=cy+H*.2,w=card?Math.min(324,W-16):264,left=cx-w/2,ink='#ffd16b';
+     const use=card&&(card===E.coast?.drawbridge?'放下吊桥':card===gate?'开启黄管通道':'开门');
      rect(left,y-20,w,40,'#061420eb');rect(left,y-20,3,40,ink);
      if(card&&!touch){
        rect(left+12,y-11,44,22,ink);text(key('KeyF'),left+34,y+.3,17,'#101d28','center',true,40);
-       text('刷卡开启黄管通道',left+70,y,16,white);
-     }else text(card?'点击「刷卡」开启黄管通道':'黄管未开放，请在二员小屋内刷卡',cx,y,16,white,'center',false,w-16);
+       text(card.card+'  ·  刷卡'+use,left+70,y,16,white,'left',false,w-78);
+     }else text(card?card.card+'  ·  点「刷卡」'+use:'黄管未开放，请在二员小屋内刷卡',cx,y,16,white,'center',false,w-16);
    }else if(hp>0&&(ladderDir||ropeDir)){
      const y=cy+H*.2,w=climb?246:218,left=cx-w/2,up=(ladderDir||ropeDir)>0;
      const crossing=ropeDir&&p.z< -60&&E.north?.lineAt(p.z);

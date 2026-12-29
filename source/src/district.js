@@ -362,6 +362,15 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  Z(staffEast-.1,-82,-74.2,-12.2,floor-.035,'pier');
  for(const [l,r] of [[-83,-67],[-61,-55.97],[-51.35,staffEast]])rail(l,r,-74.12,-74.01,floor);
  X(-74.1,-55.97,-51.35,floor,floor+1.86,'perimeter');
+ // Staff 01 opens across the head of the ramp. The reader on the return
+ // side follows the ramp down to the low quay.
+ const firstDoor=solid('wall',-67,-61,-74.75,-74.55,floor,floor+3.34,'shutter',false);
+ const staffOne=cardGate('一号员工通道','员工通道卡',[firstDoor],(x,y,z)=>{
+   const h=floor-Math.max(0,z+74)*2.6/6;
+   return x>=-67&&x<=-61&&Math.abs(z+74.65)<=2.35&&y>=h-.09&&y<=h+1.09;
+ });
+ for(const [l,r] of [[-70.25,-67],[-61,-57.75]])X(-74.65,l,r,floor,floor+3.78,'perimeter');
+ solid('beam',-67,-61,-74.99,-74.31,floor+3.34,floor+4.2,'rig',false);
  rail(staffEast-.1,staffEast,-82,-74,floor);
  rise(-67,-61,-74,-68,floor,low);
  slab(-67,-27,-68,-60,low,'quay');
@@ -404,29 +413,14 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
      solid('wall',x-.079,x+.079,z-1.45,z+1.45,floor,floor+2.84,'shutter',false),
      solid('wall',46.5,52.5,-60.089,-59.911,high,high+3.24,'shutter',false)
    ];
-   for(const d of doors)d.sill=d.base;
-   let started=null,progress=0;
    function near(xp,y,zp){
-     return started===null&&y>=floor-.05&&y<floor+1.1&&xp<=x-.1&&xp>=x-2.24&&
+     return y>=floor-.05&&y<floor+1.1&&xp<=x-.1&&xp>=x-2.24&&
        zp>=reader.z-.44&&zp<=z+1.31;
    }
    function contains(u,y,v){
      return y>=floor-.09&&(v>=-91.8&&v<=-82&&u>x&&u<55.75||v> -82&&v< -60&&u>=46.5&&u<=52.5);
    }
-   function set(t){
-     progress=t*t*(3-2*t);
-     for(const d of doors)d.base=d.sill+progress*(d.h-d.sill);
-   }
-   function reset(){started=null;set(0)}
-   function swipe(){
-     if(started!==null)return false;
-     started=performance.now();
-     return true;
-   }
-   function update(){
-     if(started!==null&&progress<1)set(Math.min(1,Math.max(0,(performance.now()-started)/530)));
-   }
-   return {doors,reader,near,contains,reset,swipe,update,get unlocked(){return started!==null},get progress(){return progress}};
+   return Object.assign(cardGate('二员黄管通道','员工通道卡',doors,near,530),{reader,contains});
  }
  const staffGate=createStaffGate();
  // The vertical elbows start inside a fenced service court, not on the
@@ -1546,5 +1540,5 @@ function createNorthDistrict(zones,{begin,solid,surface,flight,roadY,shore,solid
  }
  for(let j=startBlock;j<solids.length;j++)(j<tankBlock?factory:tanks).move(solids[j]);
  for(let j=startFloor;j<floors.length;j++)(j<tankFloor?factory:tanks).move(floors[j]);
- return {staffGate,art,worldArt,factory,tanks,bridgeDeck,transfer,approach,shoulders,parcels,grades,flights,level,zone,spanEnd,spanStart,cable,river,lineAt,docks,southSpan,multilevel,inNorth,inWorks,shore,top:northLimit,right:eastLimit};
+ return {staffGate,staffOne,art,worldArt,factory,tanks,bridgeDeck,transfer,approach,shoulders,parcels,grades,flights,level,zone,spanEnd,spanStart,cable,river,lineAt,docks,southSpan,multilevel,inNorth,inWorks,shore,top:northLimit,right:eastLimit};
 }

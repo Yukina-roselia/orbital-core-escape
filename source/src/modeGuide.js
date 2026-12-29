@@ -37,7 +37,9 @@ function createModeGuide($,key,world,patterns,aimToggle){
    const climb=row('climbIcon','攀爬与探头',(touch?'靠近低栏或矮箱点跳跃翻越。用左右探头键观察拐角，前推摇杆疾跑时点蹲下滑铲。':'靠近矮箱或低栏，按 '+k('Space')+' 攀上或翻越。按住 '+k('KeyQ')+' 或 '+k('KeyE')+' 向左或向右探头。')+catchTip);
    const supplies=row('aid','回血与补弹',(hard?'每局随机刷新 '+mission.supplyCount(map)+' 个绿色补给箱。每个最多回复 '+mission.supplyHp+' 点生命，补满所有枪的弹匣和备弹。':'靠近绿色补给箱，血包自动回满生命，同时补满备用弹药。')+'按 '+k('KeyR')+' 换弹。<br>'+recovery);
    const chart=touch?'轻点小地图查看全图':'按住 '+k('Tab')+' 查看地图';
-   const pipeGuide=touch?'在二员小屋内点「刷卡」，出门踩箱上黄管。':'在二员小屋内按 '+k('KeyF')+' 刷卡，出门踩箱上黄管。';
+   const glassGuide='浮力二楼、蓝室和离心的蓝纹玻璃可以打碎。先破窗，再射击。';
+   const pipeGuide='随身带有三种通道卡。靠近西区大门、一员闸门、二员小屋内的读卡器或东区吊桥，'+
+     (touch?'点「刷卡」':'按 '+k('KeyF')+' 刷卡')+'。一员和二员共用员工通道卡，分开刷。二员出门踩箱上黄管。'+glassGuide;
    if(team){
      $('modeBasics').innerHTML=
        row('squad',guest?'已加入房间':'和朋友开一局',guest?'选择橙队或蓝队，等待房主开始。房主可调整地图、目标分数、时长和生命上限。':
@@ -51,7 +53,7 @@ function createModeGuide($,key,world,patterns,aimToggle){
         (touch?'AWM':k('Digit4')+' AWM')+' 身体 '+slots[3].roomHit+'，爆头 '+slots[3].roomHead+'。'+tactical+'<br>'+recovery+'<br>'+pump+perk);
    }else{
      $('modeBasics').innerHTML=supplies+gear+row('mapIcon','寻找剩余守卫',chart+'和剩余守卫。'+(base?
-       (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。浮力实验池通往离心，蓝室后门通往黑室。南北广场附近有 3 名屋顶狙击兵。':'靠近矮箱按 '+k('Space')+' 攀爬。'));
+       (touch?'点楼层号切层，':'滚轮切换楼层，')+'靠近黄梯或滑索按 '+k('KeyF')+' 上下，途中再按可换向。浮力实验池通往离心，蓝室后门通往黑室。南北广场附近有 3 名屋顶狙击兵。'+glassGuide:'靠近矮箱按 '+k('Space')+' 攀爬。'));
      if(hard){
        $('modeBasics').innerHTML=
          row('squad',guest?'已加入小队':'单人或组队',guest?'与队友一起清场。每人一条命，阵亡后可观战，全队阵亡则失败。':'可设血量和出发位置。选「好友合作」后发链接或邀请码，全队从同一区域出发。阵亡后可观战，全队阵亡则失败。')+
